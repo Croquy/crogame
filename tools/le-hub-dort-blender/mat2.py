@@ -2,14 +2,16 @@
 import bpy,os,json
 import numpy as np
 G='wallA wallB floor bench drawers frame door debris'.split()
+SC=os.environ.get('SC','a'); TX={'a':'tex','b':'tex_neuf'}[SC]
 def load():
-    bpy.ops.wm.open_mainfile(filepath='scene_fix.blend')
+    global G
+    bpy.ops.wm.open_mainfile(filepath=f'scene_{SC}.blend'); G=[g for g in G if g in bpy.data.objects]
     o=bpy.data.objects.get('carton2')
     if False: o.data.transform(__import__('mathutils').Matrix.Translation((0,0,.433-min(v.co.z for v in o.data.vertices))))
     for g in G:
         m=bpy.data.materials.new('B_'+g); m.use_nodes=True; t=m.node_tree; b=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED')
         for k,s in (('C','Base Color'),('R','Roughness')):
-            n=t.nodes.new('ShaderNodeTexImage'); n.image=bpy.data.images.load(os.path.abspath(f'tex/{g}_{k}.png'))
+            n=t.nodes.new('ShaderNodeTexImage'); n.image=bpy.data.images.load(os.path.abspath(f'{TX}/{g}_{k}.png'))
             if k=='R': n.image.colorspace_settings.name='Non-Color'
             t.links.new(n.outputs[0],b.inputs[s])
         n=t.nodes.new('ShaderNodeTexImage'); n.name='BK'
