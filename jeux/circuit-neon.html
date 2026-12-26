@@ -13,7 +13,7 @@
 <script src="../pwa.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 Jeu.antiZoom('button');
 </script>
 <!-- Three.js par CDN, version figée. sw.js le garde en cache : le jeu installé marche hors connexion après une première ouverture. -->
@@ -1124,11 +1124,12 @@ function lance(neuf) {
   jeu.table = jeu.horloge ? Circuit.horaire(piste) : null; jeu.rythme = jeu.horloge ? jeu.table.T / 60 : 1; DUREE = .75 / Math.min(1, jeu.rythme);
   if (jeu.horloge) { ecritHeure(maintenant()); jeu.dizaine = dizaine(maintenant()); }                    // avant le cadrage, qui se cale sous l'heure
   jeu.mode = 'suivi'; suitBille(); prise = null; geste = null; sel = null; choisit(); videGaine(surApercu); surChoc.visible = false; groupeEdition.visible = false; tait(); remetBille(); majBoutons();
+  placeSecondes10();
   if (fixe) { orbite.enabled = true; if (neuf) cadre(true, true); else recadre(); }   // depuis l'édition, la vue ne bouge que si le circuit en sort
 }
 function edite() {
   const cale = jeu.recul || jeu.arret ? piste.depart + jeu.b.loin - (genre === 'libre' ? 4 : 0) : null;   // la bille a calé : on montre où mettre le booster
-  jeu.mode = 'edition'; jeu.horloge = false; jeu.rythme = 1; DUREE = .75; groupeEdition.visible = true; tait(); remetBille();
+  jeu.mode = 'edition'; jeu.horloge = false; placeSecondes10(); jeu.rythme = 1; DUREE = .75; groupeEdition.visible = true; tait(); remetBille();
   if (cale === null) sel = null;
   else if (genre === 'libre') { const s = mod(cale, piste.L), q = piste.boucles.find(q => s > q.a - 5 && s < q.b + 2); sel = { quoi: 'rail', s: mod(q ? q.a - 6 : s, piste.L) }; }
   else { const i = Circuit.avantCale(piste, piste.ouverte ? cale : mod(cale, piste.L)); sel = i < 0 ? null : { quoi: 'piece', i }; }
@@ -1148,6 +1149,20 @@ function ecritHeure(t) {
   const d = new Date(t), h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); $('heure').textContent = h; $('heure').dateTime = h;
   const x = toileHeure.getContext('2d'); x.clearRect(0, 0, 512, 192); x.font = '700 150px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#9a5cff'; x.shadowBlur = 14; x.fillStyle = '#a8ecff'; x.fillText(h, 256, 100); x.fillText(h, 256, 100); enseigne.material.map.needsUpdate = true;
 }
+/* Un anneau doré, avec son chiffre, là où la bille passe à :10, :20… :50. Le portail de départ fait le :00. Les boosters rapetissent, pour ne pas s'y mêler. */
+const DORE = 0xffa826, secondes10 = [10, 20, 30, 40, 50].map(s => {
+  const g = anneau(DORE, 2.2), c = document.createElement('canvas'); c.width = 128; c.height = 96; g.scale.setScalar(1.3); g.visible = false;
+  const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, color: couleur(0xffffff, .9) })); n.visible = false; scene.add(g, n); return { s, g, c, n };
+});
+function placeSecondes10() {
+  groupeBoosters.children.forEach(g => g.scale.setScalar(jeu.horloge ? .8 : 1));
+  for (const { s, g, c, n } of secondes10) {
+    g.visible = n.visible = jeu.horloge; if (!jeu.horloge) continue;
+    pose(g, piste.depart + jeu.table.lis(s / 60).d); const x = c.getContext('2d'); x.clearRect(0, 0, 128, 96); x.font = '700 72px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#ff8a00'; x.shadowBlur = 10; x.fillStyle = '#ffe2a6'; x.fillText(s, 64, 50); n.material.map.needsUpdate = true;
+  }
+}
+/* Les chiffres grossissent vus de loin et s'effacent de tout près. */
+function chiffres() { for (const { g, n } of secondes10) { const d = camera.position.distanceTo(g.position), k = borne(d / 32, 1, 5); n.scale.set(1.9 * k, 1.42 * k, 1); n.position.copy(g.position); n.position.y += 1.9 + .75 * k; n.material.opacity = borne((d - 5) / 4, 0, 1); } }
 function gagneMinute() {
   portail.userData.eclat = arrivee.userData.eclat = 1; for (let i = 0; i < 40; i++) etincelle(12);
   $('plus').animate(CALME ? [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 0 }] : [{ opacity: 0, transform: 'translateY(26px) scale(.4)' }, { opacity: 1, transform: 'translateY(0) scale(1.35)', offset: .16 }, { opacity: 1, transform: 'translateY(-6px) scale(1)', offset: .6 }, { opacity: 0, transform: 'translateY(-34px) scale(1)' }], { duration: 2200, easing: 'ease-out' });
@@ -1159,6 +1174,7 @@ function suitHeure() {
   jeu.minute = minute; $('minute').style.transform = `scaleX(${f.toFixed(4)})`;
   const tours = piste.ouverte ? 0 : (avant === null ? 0 : Math.floor(b.d / piste.L + 1e-9) + minute - avant), d = tours * piste.L + ici.d, saut = avant === null || Math.abs(d - b.d) > 6;
   b.d = b.loin = d; b.v = ici.v; b.pousse = piste.boosters.findIndex(q => Math.abs(ecart(mod(piste.depart + d, piste.L), q, piste.L)) < 1.6);
+  const dix = Math.floor(f * 6); if (!saut && dix !== jeu.dix && dix) { secondes10[dix - 1].g.userData.eclat = 1; for (let i = 0; i < 14; i++) etincelle(8); } jeu.dix = dix;
   if (minute !== avant) { ecritHeure(t); if (avant !== null && minute === avant + 1) jeu.gagne = true; }
   return !saut;
 }
@@ -1231,7 +1247,8 @@ function image(dt) {
     camera.updateMatrixWorld(); regard.copy(orbite.target); if (jeu.mode === 'edition') majEdition(jeu.t);
   }
   dessineTrace(jeu.t); bougeEtincelles(dt);
-  [...groupeBoosters.children, portail, arrivee].forEach((g, i) => {
+  if (jeu.horloge) chiffres();
+  [...groupeBoosters.children, portail, arrivee, ...secondes10.map(q => q.g)].forEach((g, i) => {
     const u = g.userData, pres = borne((camera.position.distanceTo(g.position) - 1.5) / 6, .2, 1);   // moins fort quand la caméra passe dedans
     u.eclat = Math.max(0, u.eclat - dt * 1.8);
     u.neon.material.color.copy(couleur(u.hex, u.force * pres * (1 + .12 * Math.sin(jeu.t * 2.4 + i) + u.eclat * 1.6))); u.voile.material.opacity = (.22 + u.eclat * .7) * pres; u.fin.scale.setScalar(.92 + .06 * Math.sin(jeu.t * 3 + i * 2) + u.eclat * .1);
@@ -1272,7 +1289,7 @@ function boucle(t) {
   taille(); construit(); placeBille(); cadre(false); majBoutons(); $('attente').remove(); if (genre === 'horloge') { lance(); setTimeout(prepare, 1500); }   // l'appli rouverte (ou rechargée à minuit par pwa.js) reste une horloge
   requestAnimationFrame(boucle);
   addEventListener('DOMContentLoaded', () => { taille(); cadre(false); });   // pwa.js pose le zoom du mode ordinateur à ce moment-là, après ce module
-  if (new URLSearchParams(location.search).has('test')) window.essai = { orbite, rendu, get reserve() { return reserve; }, get fixe() { return fixe; }, jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get genre() { return genre; }, autour, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
+  if (new URLSearchParams(location.search).has('test')) window.essai = { orbite, secondes10, rendu, get reserve() { return reserve; }, get fixe() { return fixe; }, jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get genre() { return genre; }, autour, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
 }
 /* Première visite : le service worker arrive après Three.js. On lui fait repasser les fichiers du CDN pour qu'il les garde (jeu hors connexion). */
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.ready.then(() => new Promise(r => { if (navigator.serviceWorker.controller) r(); else navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); }))
