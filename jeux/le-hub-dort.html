@@ -9,7 +9,7 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.1.0'; window.HUB_VERSION = VERSION;
+const VERSION = '0.1.1'; window.HUB_VERSION = VERSION;
 Jeu.antiZoom('button,select,textarea');
 </script>
 <script src="../pwa.js"></script>
@@ -33,18 +33,20 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:600 17px/1 inherit;font-family:inherit;color:#0d1210;background:#dfe7dd;border:0;border-radius:6px;padding:16px 28px;cursor:pointer}button:hover{background:#fff}button:focus-visible{outline:3px solid #8fc7b8;outline-offset:3px}button[disabled]{background:#56605a;color:#cfd6cf;cursor:default}
 #bar{width:min(420px,80vw);height:3px;background:#ffffff2a;margin:0 0 20px}#bar i{display:block;height:100%;width:0;background:#a9cfc2}
 #opts{margin:18px 0 0;font-size:14px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}#opts select{font:inherit;color:#e9ebe4;background:#151a17;border:1px solid #ffffff44;border-radius:4px;padding:5px 8px}#opts button{background:none;color:#dfe7dd;padding:4px 0;font-size:14px;font-weight:400;text-decoration:underline}
+#essai{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:6;background:#0b0d0ce0;padding:12px 20px;border-radius:6px;font-size:18px;white-space:nowrap}
 #diag{position:fixed;inset:0;z-index:9;display:none;place-content:center;justify-items:start;padding:5vmin;background:#0b0d0cf2;overflow:auto}#diag.on{display:grid}#diag h2{font:600 32px/1.15 Georgia,serif;margin:0 0 10px}#diag p{margin:0 0 16px;max-width:60ch}#diag textarea{width:min(680px,88vw);height:210px;font:13px/1.45 Consolas,monospace;color:#dfe7dd;background:#151a17;border:1px solid #ffffff33;border-radius:6px;padding:12px;resize:vertical}#diag div{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}#diag .alt{background:#29302c;color:#e9ebe4}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud"><div id="dot"></div><div id="tip"></div><div id="fps"></div><div id="card"><h2></h2><p></p><span></span></div><ul id="list"></ul><div id="bag"></div><div id="keys">Z Q S D marcher · C se baisser · F lampe · I sac · G qualité · M son · P diagnostic · Échap souris</div></div>
 <div id="haut"><button id="maison" aria-label="Retour aux jeux" title="Retour aux jeux"><i data-ic="house"></i></button><button id="maj" aria-label="Recharger" title="Recharger"><i data-ic="arrow-clockwise"></i></button></div>
 <div id="start"><h1>Le Hub dort</h1><p id="pourquoi">Un établi, dix tiroirs, et personne depuis longtemps. Clique pour regarder autour de toi, E ou clic gauche pour ouvrir et ramasser.</p><div id="bar"><i></i></div><button id="go" disabled>Chargement…</button><div id="opts"><label>Détail des images <select id="tier"><option value="0">minimal</option><option value="1">prudent (conseillé)</option><option value="2">fin (carte graphique costaude)</option></select></label><button id="son"></button><button id="eco"></button><button id="why">Diagnostic</button></div></div>
-<div id="diag" role="dialog" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><textarea id="dx" readonly aria-label="Diagnostic"></textarea><div><button id="dc">Copier le diagnostic</button><button id="dr" class="alt">Relancer</button><button id="df" class="alt">Fermer</button></div></div>
+<div id="essai" hidden></div>
+<div id="diag" role="dialog" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><textarea id="dx" readonly aria-label="Diagnostic"></textarea><div><button id="dc">Copier le diagnostic</button><button id="dr" class="alt">Relancer</button><button id="dt2" class="alt">Chercher la cause</button><button id="df" class="alt">Fermer</button></div></div>
 <script type="importmap">{"imports":{"three":"./le-hub-dort/vendor/three.module.js"}}</script>
 <script>
 /* Téléphone en « site pour ordinateur » : la page est zoomée, on cale l'accueil sur la taille utile (voir CLAUDE.md). */
 const cale = () => { const z = parseFloat(document.body.style.zoom) || 1, s = document.getElementById('start').style; s.right = s.bottom = z > 1 ? 'auto' : ''; s.width = z > 1 ? Jeu.largeurUtile() + 'px' : ''; s.height = z > 1 ? Jeu.hauteurUtile() + 'px' : ''; s.padding = z > 1 ? '28px' : ''; document.querySelector('h1').style.fontSize = z > 1 ? '38px' : ''; };
 addEventListener('resize', () => requestAnimationFrame(cale)); addEventListener('DOMContentLoaded', () => requestAnimationFrame(cale));
 document.getElementById('maison').onclick = () => MT.hub(); document.getElementById('maj').onclick = () => MT.refresh();</script>
-<script type="module" src="le-hub-dort/game.js?v=0.1.0"></script>
+<script type="module" src="le-hub-dort/game.js?v=0.1.1"></script>
 </body></html>

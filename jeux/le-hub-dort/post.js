@@ -32,7 +32,7 @@ export class Post {
     this.fxaa = mk(`varying vec2 v; uniform sampler2D t; uniform vec2 px; void main(){ vec4 m=texture2D(t,v); float a=texture2D(t,v+vec2(-1,-1)*px).a,b=texture2D(t,v+vec2(1,-1)*px).a,c=texture2D(t,v+vec2(-1,1)*px).a,d=texture2D(t,v+vec2(1,1)*px).a;
       float lo=min(m.a,min(min(a,b),min(c,d))),hi=max(m.a,max(max(a,b),max(c,d))); if(hi-lo<max(.035,hi*.1)){ gl_FragColor=vec4(m.rgb,1.); return; }
       vec2 k=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); k=clamp(k/(min(abs(k.x),abs(k.y))+max((a+b+c+d)*.03,.008)),-8.,8.)*px; vec3 A=.5*(texture2D(t,v+k*(-1./6.)).rgb+texture2D(t,v+k/6.).rgb); vec4 B1=texture2D(t,v-k*.5),B2=texture2D(t,v+k*.5); vec3 B=A*.5+.25*(B1.rgb+B2.rgb); float l=dot(B,vec3(.299,.587,.114)); gl_FragColor=vec4(l<lo||l>hi?A:B,1.); }`, { t: T(), px: { value: new THREE.Vector2() } });
-    this.msaa = 0;
+    this.msaa = 0; this.rayons = this.halo = this.lisse = true;
   }
   size(w, h) {
     this.w = w; this.h = h; for (const t of this.rts || []) t.dispose();
@@ -44,13 +44,13 @@ export class Post {
   pass(m, target, clear = true) { this.quad.material = m; this.r.setRenderTarget(target); this.r.autoClear = clear; this.r.render(this.sc, this.cam); this.r.autoClear = true; }
   render(scene, camera, light, t, sunDir, box) {
     const r = this.r; r.setRenderTarget(this.main); r.render(scene, camera); const info = { calls: r.info.render.calls, tris: r.info.render.triangles };
-    const u = this.ray.uniforms; if (light.shadow.map) {
+    const u = this.ray.uniforms; if (this.rayons && light.shadow.map) {
       u.tD.value = this.main.depthTexture; u.tS.value = light.shadow.map.depthTexture; u.uInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.uShadow.value.copy(light.shadow.matrix); u.uCam.value.setFromMatrixPosition(camera.matrixWorld); u.uMin.value = box.min; u.uMax.value = box.max; u.uSun.value = sunDir; u.uT.value = t; this.pass(this.ray, this.rA);
       const B = this.blur.uniforms; for (let i = 0; i < 2; i++) { B.t.value = this.rA.texture; B.d.value.set((1 + i * .6) / this.rA.width, 0); this.pass(this.blur, this.rB); B.t.value = this.rB.texture; B.d.value.set(0, (1 + i * .6) / this.rA.height); this.pass(this.blur, this.rA); }
     }
-    let src = this.main; this.b.forEach(([a, b], i) => { const D = this.down.uniforms; D.t.value = src.texture; D.px.value.set(.5 / src.width, .5 / src.height); D.th.value = i ? 0 : 1.6; this.pass(this.down, a); const B = this.blur.uniforms; B.t.value = a.texture; B.d.value.set(1 / a.width, 0); this.pass(this.blur, b); B.t.value = b.texture; B.d.value.set(0, 1 / a.height); this.pass(this.blur, a); src = a; });
-    for (let i = 4; i > 0; i--) { this.add.uniforms.t.value = this.b[i][0].texture; this.add.uniforms.k.value = 1.1; this.pass(this.add, this.b[i - 1][0], false); }
-    const C = this.comp.uniforms; C.tC.value = this.main.texture; C.tB.value = this.b[0][0].texture; C.tR.value = this.rA.texture; C.uT.value = t; this.pass(this.comp, this.ldr);
+    let src = this.main; if (this.halo) this.b.forEach(([a, b], i) => { const D = this.down.uniforms; D.t.value = src.texture; D.px.value.set(.5 / src.width, .5 / src.height); D.th.value = i ? 0 : 1.6; this.pass(this.down, a); const B = this.blur.uniforms; B.t.value = a.texture; B.d.value.set(1 / a.width, 0); this.pass(this.blur, b); B.t.value = b.texture; B.d.value.set(0, 1 / a.height); this.pass(this.blur, a); src = a; });
+    if (this.halo) for (let i = 4; i > 0; i--) { this.add.uniforms.t.value = this.b[i][0].texture; this.add.uniforms.k.value = 1.1; this.pass(this.add, this.b[i - 1][0], false); }
+    const C = this.comp.uniforms; C.tC.value = this.main.texture; C.tB.value = this.b[0][0].texture; C.tR.value = this.rA.texture; C.uT.value = t; this.pass(this.comp, this.lisse ? this.ldr : null); if (!this.lisse) return info;
     this.fxaa.uniforms.t.value = this.ldr.texture; this.fxaa.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.fxaa, null); return info;
   }
 }

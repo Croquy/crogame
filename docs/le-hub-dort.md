@@ -17,15 +17,16 @@ Lancé le 26/12/2026. Un coin d'atelier abandonné, réaliste, à fouiller à la
 - Son fabriqué en code, coupé par défaut. Aucune vibration.
 
 ## Pièges
-- **Écran blanc (vécu le 26/12/2026, sur PC)** : le navigateur avait perdu l'image. Cause probable, pas prouvée : 900 Mo d'images envoyés d'un coup. Depuis : niveau prudent, envoi une par une, message clair, diagnostic à copier, et un niveau plus léger au lancement suivant.
+- **Écran blanc (vécu le 26/12/2026, RTX 3060 Ti, Chrome, Direct3D 11)** : le navigateur perd l'image 0,2 s après la première image, réussie. Alléger les images (900 à 370 Mo) n'a pas suffi : ce n'est pas la mémoire. Cause cherchée avec l'essai guidé.
+- **Essai guidé** : `le-hub-dort.html?essai` (`essai.js`) allume les éléments un par un et note celui qui fait tout perdre ; il reste éteint ensuite (`hub-coin-sans`). Le relancer efface la liste.
 - Le `.blend` (85 Mo) n'est pas dans le dépôt. Les scripts sont là pour référence : ils s'enchaînent `fetch`, `build`, `fix`, les cuissons (`btex`, `bake1*`, `lbake`, `pano`), puis `export`, `tex`, `lmout`, `pack`.
 
 ## Sauvegarde
-`localStorage` : `hub-coin-1` (objets ramassés), `hub-coin-image` (niveau d'image), `hub-coin-essai` (repère de plantage), `hubDortSon`.
+`localStorage` : `hub-coin-1` (objets ramassés), `hub-coin-image` (niveau d'image), `hub-coin-essai` (repère de plantage), `hub-coin-sans` et `hub-coin-suivi` (essai guidé), `hubDortSon`.
 
 ## Licences
 Objets et matières : Poly Haven, CC0. Three.js : MIT. Liste complète dans `jeux/le-hub-dort/LICENCES.md`.
 
 ## Tests
 - `jeux/tests/le-hub-dort.test.js` (à la publication) : chaque objet a son texte, chaque fichier utile est là.
-- `jeux/tests/outils/hub-dort-robot.mjs` : joue avec de vraies touches (tiroirs, objets, rechargement). `hub-dort-perte.mjs` : simule la perte d'image. Tous deux demandent un serveur local à la racine du dépôt, port 8124 (`python3 -m http.server 8124`).
+- `jeux/tests/outils/hub-dort-robot.mjs` : joue avec de vraies touches (tiroirs, objets, rechargement). `hub-dort-perte.mjs` : simule la perte d'image. `hub-dort-essai.mjs` : vérifie l'essai guidé. Tous demandent un serveur local à la racine du dépôt, port 8124 (`python3 -m http.server 8124`).
