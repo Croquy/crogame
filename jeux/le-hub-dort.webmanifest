@@ -1,0 +1,31 @@
+{
+  "id": "./le-hub-dort.html",
+  "name": "Le Hub dort",
+  "short_name": "Le Hub dort",
+  "description": "Fouille un atelier abandonné, tiroir par tiroir. Sur ordinateur.",
+  "lang": "fr",
+  "start_url": "./le-hub-dort.html",
+  "scope": "./le-hub-dort.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b0d0c",
+  "theme_color": "#0b0d0c",
+  "icons": [
+    {
+      "src": "../icons/le-hub-dort-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../icons/le-hub-dort-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "../icons/le-hub-dort-mask-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
