@@ -45,6 +45,29 @@ Récupéré le 2026-12-26 sur Poly Haven. Les teintes orange des photos ont ét�
 - potted_plant_04 : https://polyhaven.com/a/potted_plant_04
 - binder_notebook : https://polyhaven.com/a/binder_notebook
 
+## Objets de la réserve et du sas (Poly Haven, CC0, certains repeints)
+- Barrel_01 : https://polyhaven.com/a/Barrel_01
+- SchoolChair_01 : https://polyhaven.com/a/SchoolChair_01
+- Television_01 : https://polyhaven.com/a/Television_01
+- bolt_cutters_01 : https://polyhaven.com/a/bolt_cutters_01
+- caged_hanging_light : https://polyhaven.com/a/caged_hanging_light
+- crowbar_01 : https://polyhaven.com/a/crowbar_01
+- industrial_caged_sconce : https://polyhaven.com/a/industrial_caged_sconce
+- metal_office_desk : https://polyhaven.com/a/metal_office_desk
+- metal_trash_can : https://polyhaven.com/a/metal_trash_can
+- old_drill_press : https://polyhaven.com/a/old_drill_press
+- old_military_compressor : https://polyhaven.com/a/old_military_compressor
+- old_tyre : https://polyhaven.com/a/old_tyre
+- painted_wooden_cabinet : https://polyhaven.com/a/painted_wooden_cabinet
+- painted_wooden_chair_01 : https://polyhaven.com/a/painted_wooden_chair_01
+- portable_generator : https://polyhaven.com/a/portable_generator
+- tool_cart : https://polyhaven.com/a/tool_cart
+- wooden_bookshelf_worn : https://polyhaven.com/a/wooden_bookshelf_worn
+- wooden_crate_01 : https://polyhaven.com/a/wooden_crate_01
+- wooden_crate_02 : https://polyhaven.com/a/wooden_crate_02
+- wooden_ladder : https://polyhaven.com/a/wooden_ladder
+- wooden_table_02 : https://polyhaven.com/a/wooden_table_02
+
 ## Photos de matières (Poly Haven, CC0)
 - blue_plaster_weathered : https://polyhaven.com/a/blue_plaster_weathered
 - cracked_concrete_wall : https://polyhaven.com/a/cracked_concrete_wall
@@ -60,7 +83,7 @@ Récupéré le 2026-12-26 sur Poly Haven. Les teintes orange des photos ont ét�
 - lush_dirt_path (vue dehors) : https://polyhaven.com/a/lush_dirt_path
 
 ## Faits maison
-Pièce, établi, tiroirs, fenêtre, verrière, porte, tuyaux, panneau à outils, gravats, papiers, planches, tôles, carreaux, pot de peinture : modélisés par script dans Blender. Sac à dos et toile : modélisés par script aussi.
+Pièce, établi, tiroirs, fenêtre, verrière, porte, tuyaux, panneau à outils, gravats, papiers, planches, tôles, carreaux, pot de peinture, rouleaux de câble, portes blindées : modélisés par script dans Blender. Sac à dos et toile : modélisés par script aussi.
 
 ## Sons (tous CC0, dossier `son/`, recoupés et filtrés)
 - Vent : « Park ambiences », thimras, https://opengameart.org/content/park-ambiences
