@@ -13,7 +13,7 @@
 <script src="../pwa.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 Jeu.antiZoom('button');
 </script>
 <!-- Three.js par CDN, version figée. sw.js le garde en cache : le jeu installé marche hors connexion après une première ouverture. -->
@@ -57,9 +57,19 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
 .palette button:active:not(:disabled){background:rgba(189,147,249,.35);border-color:var(--cyan)}
 .palette svg{width:40px;height:32px;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .palette .a{stroke:var(--cyan);stroke-width:7}.palette .b{stroke:#1b1538;stroke-width:3.4}.palette .c{stroke:var(--pink);stroke-width:3}.palette .d{stroke:var(--purple);stroke-width:2}
+.genres{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 48px);transform:translateX(-50%);display:flex;padding:3px;gap:3px;border-radius:13px}
+.genres button{height:40px;padding:0 16px;border:0;border-radius:10px;background:none;color:var(--mid);font-size:13px;white-space:nowrap}
+.genres button[aria-pressed=true]{background:rgba(189,147,249,.3);color:var(--ink)}
+.horloge{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 46px);transform:translateX(-50%);text-align:center;pointer-events:none}
+.horloge time{display:block;font-size:68px;font-weight:700;line-height:1.05;letter-spacing:1px;font-variant-numeric:tabular-nums;text-shadow:0 0 10px rgba(139,233,253,.9),0 0 34px rgba(154,92,255,.95)}
+.horloge i{display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--cyan),var(--purple),var(--pink));transform-origin:left;transform:scaleX(0);box-shadow:0 0 12px var(--purple)}
+.horloge span{position:absolute;left:100%;top:4px;margin-left:8px;font-size:40px;font-weight:700;color:var(--pink);text-shadow:0 0 12px var(--pink),0 0 30px #9a5cff;opacity:0}
+.haut,.bas{transition:opacity .6s}
+.repos .haut,.repos .bas{opacity:0}.repos .haut *,.repos .bas *{pointer-events:none}
 .eclair{position:absolute;inset:0;background:radial-gradient(circle,#e9dcff,#9a5cff 60%,#3a1a80);opacity:0;pointer-events:none}
-.gros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.gros button{height:50px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;white-space:nowrap}
+.gros{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.gros button{height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 4px;white-space:nowrap;font-size:12.5px;line-height:1.1}
+@media (min-width:900px) and (pointer:fine){.gros button{flex-direction:row;gap:8px;font-size:14px;height:50px}}
 .gros svg{width:20px;height:20px;flex:none}
 #b-mode{border:0;background:linear-gradient(135deg,var(--purple),var(--pink) 55%,var(--cyan));color:#1a1030}
 .vitesse{align-self:flex-start;position:relative;width:132px;height:104px;pointer-events:none}
@@ -68,7 +78,7 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
 .vitesse #arc{stroke:url(#deg)}
 .vitesse b{position:absolute;left:0;right:0;top:32px;text-align:center;font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
 .vitesse small{position:absolute;left:0;right:0;top:67px;text-align:center;color:var(--mid);font-size:12px}
-.message{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 58px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);padding:10px 16px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.message{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 98px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);padding:10px 16px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
 .message.la{opacity:1}
 .voile{position:absolute;inset:0;background:rgba(7,6,20,.55);display:flex;align-items:center;justify-content:center;padding:18px}
 .fen{width:100%;max-width:360px;padding:16px;background:rgba(26,21,48,.94);display:flex;flex-direction:column;gap:10px}
@@ -97,6 +107,8 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
     <h1><span>Circuit Néon</span></h1>
     <button class="ib verre" id="b-reglages" aria-label="Réglages"><i data-ic="gear-six"></i></button>
   </div>
+  <div class="genres verre" id="genres" role="group" aria-label="Genre de circuit"><button id="g-libre">Montagnes russes</button><button id="g-pieces">Créateur</button></div>
+  <div class="horloge" id="horloge" hidden><time id="heure"></time><i id="minute"></i><span id="plus" aria-hidden="true">+1</span></div>
   <div class="eclair" id="eclair"></div>
   <div class="message verre" id="message" role="status"></div>
   <div class="bas" id="bas">
@@ -120,6 +132,7 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
     </div>
     <div class="gros">
       <button id="b-mode" class="verre"></button>
+      <button id="b-horloge" class="verre"><i data-ic="clock"></i>Mode horloge</button>
       <button id="b-hasard" class="verre"><i data-ic="shuffle"></i>Circuit aléatoire</button>
     </div>
   </div>
@@ -127,7 +140,6 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
     <div class="fen verre" role="dialog" aria-label="Réglages">
       <header>Réglages<button class="ib verre" id="b-ferme" aria-label="Fermer"><i data-ic="x"></i></button></header>
       <button id="b-eco"></button>
-      <button id="b-type"></button>
       <button id="b-vide"><i data-ic="trash"></i>Tout effacer</button>
       <button id="b-depart"><i data-ic="arrow-counter-clockwise"></i>Reprendre le circuit de départ</button>
       <button id="b-maj"><i data-ic="arrow-clockwise"></i>Recharger le jeu</button>
@@ -148,6 +160,7 @@ const Circuit = (() => {
   const POUSSEE = 20, ZONE = 1.6;                              // booster : accélération, sur ± ZONE le long du rail
   const ELAN = 3, ELAN_PIECES = 5, PAS = 1 / 240;
   const BORNES = { xz: 28, bas: 1, haut: 24 }, MAX_POINTS = 28, MIN_POINTS = 4, MAX_BOOSTERS = 14, ECART_BOOSTERS = 3;
+  const TAU = Math.PI * 2;
   const mod = (a, n) => ((a % n) + n) % n;
   const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -205,7 +218,7 @@ const Circuit = (() => {
   /* ── Pièces : le circuit est une suite de pièces mises bout à bout. ──
      Chaque pièce se décrit dans son repère (entrée en 0, vers +z, la gauche en +x) : position et normale pour u de 0 à 1. Elle entre et sort
      à plat et droit, sauf entre deux pentes ou deux virages identiques, qui s'enchaînent sans palier. Tout tombe sur une grille : une boucle peut se refermer. */
-  const CASE = 4, ETAGE = 3, BOUCLE = 2.6, PENCHE = .6, MAX_PIECES = 80, TAU = Math.PI * 2;
+  const CASE = 4, ETAGE = 3, BOUCLE = 2.6, PENCHE = .6, MAX_PIECES = 80;
   const lisse = x => { x = borne(x, 0, 1); return x * x * (3 - 2 * x); };
   const rampe = (u, a, b, k) => Math.min(a ? 1 : lisse(u * k), b ? 1 : lisse((1 - u) * k));                 // 0 → 1 → 0, sans palier du côté où la même pièce continue
   const pente = h => ({ z: 2 * CASE, y: h, pas: 24, forme(u, a, b) { const m = a ? 1 : 0, n = b ? 1 : 0; return [0, h * ((u ** 3 - 2 * u * u + u) * m + (3 - 2 * u) * u * u + (u ** 3 - u * u) * n), u * 2 * CASE, 0, 1, 0]; } });
@@ -307,8 +320,23 @@ const Circuit = (() => {
   /* Fait rouler la bille `tours` tours. Rend -1 si elle y arrive, sinon la distance où elle a calé (ou est passée sous `vmin`). */
   function essaie(p, tours, vmin = 0) {
     const b = bille(p);
-    for (let i = 0; i < 240 * 240; i++) { avance(b, p, PAS); if (b.d >= p.L * tours) return -1; if (b.v <= (b.d > 8 && b.d < p.L * tours - 2 ? vmin : 0)) return b.loin; }
+    for (let i = 0; i < 240 * 240; i++) { avance(b, p, PAS); if (b.d >= p.L * tours) return -1; if (b.v <= (b.d > Math.max(8, p.L * .05) && b.d < p.L * tours - 2 ? vmin : 0)) return b.loin; }
     return b.loin;
+  }
+
+  /* Mode horloge : la même course, étirée ou resserrée pour durer pile une minute. On simule un tour (en boucle : après assez de tours pour que
+     la vitesse au départ se répète), puis on range position et vitesse à intervalles réguliers. La position se lit donc à partir de l'heure, sans
+     dérive. Une bille qui calerait est poussée à VMIN : l'horloge ne s'arrête jamais. */
+  function horaire(p) {
+    const VMIN = 1.5, N = 2400, b = bille(p); let t, d;
+    for (let tour = 0; tour < 20; tour++) {
+      const v0 = b.v; b.d = b.loin = 0; t = [0]; d = [0]; const v = [b.v];
+      while (b.d < p.L && t.length < 240 * 600) { avance(b, p, PAS); if (b.v < VMIN) { b.v = VMIN; b.d = d[d.length - 1] + VMIN * PAS; } t.push(t.length * PAS); d.push(b.d); v.push(b.v); }
+      if (!p.ouverte && Math.abs(b.v - v0) > .01 && tour < 19) continue;
+      const k = d.length - 1, T = t[k - 1] + PAS * (p.L - d[k - 1]) / (d[k] - d[k - 1]), D = new Float64Array(N + 1), W = new Float64Array(N + 1);
+      for (let i = 0; i <= N; i++) { const x = Math.min(k - 1e-9, i / N * T / PAS), q = Math.floor(x); D[i] = Math.min(p.L, d[q] + (d[q + 1] - d[q]) * (x - q)); W[i] = v[q] + (v[q + 1] - v[q]) * (x - q); }
+      D[N] = p.L; return { T, lis(f) { const x = borne(f, 0, 1) * N, q = Math.min(N - 1, Math.floor(x)); return { d: D[q] + (D[q + 1] - D[q]) * (x - q), v: W[q] + (W[q + 1] - W[q]) * (x - q) }; } };
+    }
   }
 
   /* Circuit au hasard : une boucle qui s'enroule deux fois autour du centre, descend par vagues puis remonte.
@@ -322,6 +350,30 @@ const Circuit = (() => {
       const y = haut + (3 - haut) * douce + (i % 2 && u < montee ? vague : 0);
       return [Math.cos(th * sens + a0) * r * large, borne(y, 2, BORNES.haut), Math.sin(th * sens + a0) * r / large].map(v => Math.round(v * 100) / 100);
     });
+  }
+  /* Grand circuit pour l'horloge : la bille met à peu près une minute à en faire le tour, donc elle garde sa vraie allure. Même principe, avec
+     plus d'enroulements, plus larges et plus hauts. */
+  function tireLong(alea) {
+    const [w, m] = [[4, 1], [4, 3], [5, 1], [5, 2], [5, 3], [6, 1]][Math.floor(alea() * 6)], sens = alea() < .5 ? -1 : 1, a0 = alea() * TAU, moyen = 104 / w + alea() * 3, creux = moyen * (.3 + alea() * .16), large = 1 + alea() * .2;
+    const n = Math.round(48 + alea() * 6), haut = 26 + w * 2 + alea() * 4, montee = .74 + alea() * .05, vague = 1.2 + alea() * 1.8, rythme = 2 + Math.floor(alea() * 2);
+    return Array.from({ length: n }, (_, i) => {
+      const u = i / n, th = u * w * TAU + (alea() - .5) * .16, r = moyen + creux * Math.cos(m * th / w) + (alea() - .5) * 2.4;
+      const x = u < montee ? u / montee : 1 - (u - montee) / (1 - montee), douce = x * x * (3 - 2 * x) * .3 + x * .7;
+      return [Math.cos(th * sens + a0) * r * large, haut + (3 - haut) * douce + (u < montee && i % rythme ? vague : 0), Math.sin(th * sens + a0) * r / large].map(v => Math.round(v * 100) / 100);
+    });
+  }
+  function hasardLong(alea, faisCourbe) {
+    for (let essai = 0; essai < 1500; essai++) {
+      const points = tireLong(alea), p = piste(faisCourbe(points), points.length); if (!valable(p)) continue;
+      for (let k = 0; k < 24; k++) {
+        const cale = essaie(p, 2, 6);
+        if (cale < 0) { const { T } = horaire(p); if (T < 48 || T > 72) break; return { points, boosters: p.boosters.map(s => Math.round(p.uDe(s) * 1000) / 1000) }; }
+        let s = mod(p.depart + cale - 4, p.L), t = 0;
+        while (t++ < 40 && (p.boosters.some(b => Math.abs(ecart(s, b, p.L)) < 6) || Math.abs(ecart(s, p.depart, p.L)) < 5)) s = mod(s - 2, p.L);
+        p.boosters.push(s);
+      }
+    }
+    return null;
   }
   function valable(p) {
     const pas = 3, { pos, tan, N, ds, L } = p;
@@ -363,13 +415,14 @@ const Circuit = (() => {
       boosters: c.boosters.map(b => { const j = Math.floor(b), g = b - j; return j === avant ? fusion + g / 2 : j === i ? fusion + .5 + g / 2 : j > i ? b - 1 : b; }) };
   }
   /* Relit un circuit enregistré : rend null s'il est inutilisable. */
-  function nettoie(c) {
-    if (!c || !Array.isArray(c.points) || c.points.length < MIN_POINTS || c.points.length > MAX_POINTS) return null;
+  function nettoie(c, long) {                                  // long : circuit d'horloge, plus grand que ce qu'on peut dessiner
+    const BORNES = long ? { xz: 80, bas: 0, haut: 80 } : { xz: 28, bas: 1, haut: 24 };
+    if (!c || !Array.isArray(c.points) || c.points.length < MIN_POINTS || c.points.length > (long ? 80 : MAX_POINTS)) return null;
     if (!c.points.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return null;
     const points = c.points.map(p => [borne(p[0], -BORNES.xz, BORNES.xz), borne(p[1], BORNES.bas, BORNES.haut), borne(p[2], -BORNES.xz, BORNES.xz)]);
-    return { points, boosters: (Array.isArray(c.boosters) ? c.boosters : []).filter(b => Number.isFinite(b) && b >= 0 && b < points.length).slice(0, MAX_BOOSTERS) };
+    return { points, boosters: (Array.isArray(c.boosters) ? c.boosters : []).filter(b => Number.isFinite(b) && b >= 0 && b < points.length).slice(0, long ? 30 : MAX_BOOSTERS) };
   }
-  return { R, TIGE, ECART, ASSISE, PAS, BORNES, MAX_POINTS, MIN_POINTS, MAX_BOOSTERS, ECART_BOOSTERS, mod, borne, ecart, piste, bille, avance, essaie, valable, hasard, insere, retire, nettoie,
+  return { R, TIGE, ECART, ASSISE, PAS, BORNES, MAX_POINTS, MIN_POINTS, MAX_BOOSTERS, ECART_BOOSTERS, mod, borne, ecart, piste, bille, avance, essaie, horaire, valable, hasard, hasardLong, insere, retire, nettoie,
     CASE, BOUCLE, PIECES, MAX_PIECES, assemble, chocs, avantCale, hasardPieces, nettoiePieces };
 })();
 </script>
@@ -483,7 +536,7 @@ chrome.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('
 const lueur = (hex, force) => new THREE.MeshBasicMaterial({ color: couleur(hex, force) });
 
 /* ── Circuit ── */
-let genre = 'pieces';                                          // 'pieces' : pièces à enchaîner · 'libre' : points de contrôle
+let genre = 'pieces';                                          // 'libre' : montagnes russes (points de contrôle) · 'pieces' : créateur · 'horloge' : grand circuit du mode horloge, non modifiable
 let circuit, piste, tiges = [], attaches = null;
 const groupeBoosters = new THREE.Group(), groupeEdition = new THREE.Group(); scene.add(groupeBoosters, groupeEdition);
 const courbeDe = pts => new THREE.CatmullRomCurve3(pts.map(p => V(...p)), true, 'centripetal');
@@ -502,12 +555,12 @@ function construit() {
   if (genre === 'pieces') piste = Circuit.assemble(circuit.pieces);
   else { piste = Circuit.piste(courbeDe(circuit.points), circuit.points.length); piste.boosters = circuit.boosters.map(u => piste.sDe(u)); }
   tiges.forEach(t => { scene.remove(t); t.geometry.dispose(); });
-  tiges = [-1, 1].map(c => { const m = new THREE.Mesh(new THREE.TubeGeometry(new Tige(c), Math.min(1400, Math.round(piste.L * (piste.ouverte === undefined || genre === 'libre' ? 2.2 : 3))), TIGE, 10, !piste.ouverte), chrome); m.frustumCulled = false; scene.add(m); return m; });
+  tiges = [-1, 1].map(c => { const m = new THREE.Mesh(new THREE.TubeGeometry(new Tige(c), Math.min(1900, Math.round(piste.L * (piste.ouverte === undefined || genre === 'libre' ? 2.2 : 3))), TIGE, 10, !piste.ouverte), chrome); m.frustumCulled = false; scene.add(m); return m; });
   const n = Math.round(piste.L / 2.6);
   if (attaches) { scene.remove(attaches); attaches.dispose(); }
   attaches = new THREE.InstancedMesh(geoAttache, chrome, n); attaches.frustumCulled = false; scene.add(attaches);
   for (let i = 0; i < n; i++) { repere(i / n * piste.L); base.makeBasis(B, N.negate(), T.negate()).setPosition(P); attaches.setMatrixAt(i, base); }
-  placeBoosters(); placePortail(); placeTubes(); if (genre === 'libre') placePoints();
+  placeBoosters(); placePortail(); placeTubes(); if (genre === 'libre') placePoints(); poussieres.scale.setScalar(genre === 'horloge' ? 1.5 : 1);
   let bas = 1e9; for (let i = 1; i < piste.pos.length; i += 3) bas = Math.min(bas, piste.pos[i]);
   grille.position.y = genre === 'libre' ? 0 : bas - 3; grille.position.x = genre === 'libre' ? 0 : Math.round(piste.pos[Math.floor(piste.N / 2) * 3] / 4) * 4; grille.position.z = genre === 'libre' ? 0 : Math.round(piste.pos[Math.floor(piste.N / 2) * 3 + 2] / 4) * 4;
   montreChocs();
@@ -579,7 +632,8 @@ bille.add(coeur, feu, halo); scene.add(bille);
 
 /* ── Traînée : des rubans tournés vers la caméra, tressés derrière la bille ── */
 // [rayon de la tresse, décalage, sens et vitesse de rotation, demi-largeur, couleur]
-const TRACE_MAX = 90, FINESSE = .2, DUREE = .75, BRINS = [[0, 0, 1, .5, couleur(0x7a4dff, .55)], [.3, 0, 1, .13, couleur(CYAN, 2.2)], [.3, 3.14, 1, .13, couleur(ROSE, 2.6)], [.4, 1.2, -.6, .05, couleur(0x9fc8ff, 1.6)], [.22, 4, -.8, .05, couleur(0xff9ade, 1.6)]];
+let DUREE = .75;                                               // plus longue en mode horloge, où la bille va moins vite
+const TRACE_MAX = 90, FINESSE = .2, BRINS = [[0, 0, 1, .5, couleur(0x7a4dff, .55)], [.3, 0, 1, .13, couleur(CYAN, 2.2)], [.3, 3.14, 1, .13, couleur(ROSE, 2.6)], [.4, 1.2, -.6, .05, couleur(0x9fc8ff, 1.6)], [.22, 4, -.8, .05, couleur(0xff9ade, 1.6)]];
 const trace = [], geoTrace = new THREE.BufferGeometry();
 {
   const n = TRACE_MAX * BRINS.length * 2, idx = [];
@@ -666,7 +720,7 @@ function majEdition(t) {
   const pt = sel && sel.quoi === 'point' && points.children[sel.i];
   poignee.visible = !!pt; if (pt) {
     const u = parPx(pt.position) * 11, ou = projette(pt.position);
-    if (!prise && ou) sensPoignee = ou[1] < 140 ? -1 : 1;       // point tout en haut de l'écran : la flèche passe dessous, sinon elle sort
+    if (!prise && ou) sensPoignee = ou[1] < 170 ? -1 : 1;       // point tout en haut de l'écran : la flèche passe dessous, sinon elle sort
     poignee.scale.set(u, u * sensPoignee, u); poignee.position.copy(pt.position); poignee.position.y += u * 5 * sensPoignee;
   }
   const s = sel && (sel.quoi === 'rail' ? sel.s : sel.quoi === 'booster' ? piste.boosters[sel.i] : null);
@@ -680,22 +734,28 @@ function coule(t) {
 }
 
 /* ── État du jeu, sauvegarde, annulation ── */
-const jeu = { mode: 'edition', b: Circuit.bille(), reste: 0, t: 0, recul: false, arret: 0 };
-const CLES = { libre: 'circuitNeon', pieces: 'circuitNeonPieces', genre: 'circuitNeonGenre' }; let histoire = [];
+const jeu = { mode: 'edition', b: Circuit.bille(), reste: 0, t: 0, recul: false, arret: 0, horloge: false, table: null, minute: null, rythme: 1, touche: 0 };
+const CLES = { libre: 'circuitNeon', pieces: 'circuitNeonPieces', horloge: 'circuitNeonHorloge', genre: 'circuitNeonGenre', avant: 'circuitNeonAvant' }; let histoire = [];
 const copie = c => JSON.parse(JSON.stringify(c));
 function garde() { try { localStorage.setItem(CLES[genre], JSON.stringify(circuit)); localStorage.setItem(CLES.genre, genre); } catch (e) {} }
 function memo() { histoire.push(copie(circuit)); if (histoire.length > 60) histoire.shift(); }
 function change(c) { if (c) circuit = c; construit(); videGaine(surApercu); choisit(); if (jeu.mode === 'edition') remetBille(); garde(); majBoutons(); }
 const PREMIER = ['droite', 'descente', 'descente', 'looping', 'virage-g', 'tube', 'virage-g', 'booster', 'looping', 'bosse', 'spirale-d', 'droite', 'virage-d', 'descente', 'virage-d', 'droite'];
-const depart = () => genre === 'pieces' ? { pieces: [...PREMIER] } : Circuit.hasard(Jeu.alea(26), courbeDe);
-const auHasard = () => genre === 'pieces' ? Circuit.hasardPieces(Math.random) : Circuit.hasard(Math.random, courbeDe);
-function lisCircuit() { let c = null; try { c = JSON.parse(localStorage.getItem(CLES[genre])); } catch (e) {} return (genre === 'pieces' ? Circuit.nettoiePieces(c) : Circuit.nettoie(c)) || depart(); }
+const depart = () => genre === 'pieces' ? { pieces: [...PREMIER] } : genre === 'horloge' ? auHasard() || Circuit.hasard(Jeu.alea(26), courbeDe) : Circuit.hasard(Jeu.alea(26), courbeDe);
+const auHasard = () => genre === 'horloge' ? Circuit.hasardLong(Math.random, courbeDe) : genre === 'pieces' ? Circuit.hasardPieces(Math.random) : Circuit.hasard(Math.random, courbeDe);
+function lisCircuit() { let c = null; try { c = JSON.parse(localStorage.getItem(CLES[genre])); } catch (e) {} return (genre === 'pieces' ? Circuit.nettoiePieces(c) : Circuit.nettoie(c, genre === 'horloge')) || depart(); }
 function choisit() { videGaine(surChoix); if (sel && sel.quoi === 'piece') gaine(surChoix, piste.s[sel.i], piste.s[sel.i + 1]); }
-/* Passe des pièces au dessin libre et retour. Chaque genre garde son propre circuit enregistré. */
+/* Passe du créateur aux montagnes russes et retour. Chaque genre garde son propre circuit enregistré. */
 function changeGenre(g) { garde(); genre = g; histoire = []; sel = null; if (jeu.mode === 'suivi') edite(); change(lisCircuit()); cadre(true); }
+/* L'horloge a son propre circuit ; en sortant, on retrouve celui qu'on modifiait. */
+function entreHorloge() {
+  if (genre !== 'horloge') { garde(); try { localStorage.setItem(CLES.avant, genre); } catch (e) {} genre = 'horloge'; }
+  histoire = []; sel = null; circuit = lisCircuit(); construit(); garde(); lance();
+}
+function sortHorloge() { garde(); genre = 'libre'; try { if (localStorage.getItem(CLES.avant) === 'pieces') genre = 'pieces'; } catch (e) {} circuit = lisCircuit(); construit(); garde(); cadre(false); edite(); }
 function nouveau(c) {
   if (!c) return dit('Pas trouvé de circuit qui roule, réessaie.');
-  memo(); sel = null; change(c);
+  if (genre !== 'horloge') memo(); sel = null; change(c);
   if (jeu.mode === 'suivi') lance(); else cadre(true);
 }
 window.save = garde;                                           // pwa.js l'appelle avant de recharger la page
@@ -707,8 +767,9 @@ function tait() { $('message').classList.remove('la'); finMessage = 0; }
 function majBoutons() {
   const ed = jeu.mode === 'edition';
   $('b-mode').innerHTML = ed ? MT.icon('play') + 'Lancer la bille' : MT.icon('pencil-simple') + 'Mode édition';
-  const pc = genre === 'pieces'; $('outils').hidden = !ed || pc; $('palette').hidden = $('actions').hidden = !ed || !pc; $('aide').hidden = !ed; $('vitesse').hidden = ed;
-  $('b-type').textContent = pc ? 'Passer au dessin libre (points)' : 'Passer aux pièces'; $('b-vide').hidden = !pc;
+  const pc = genre === 'pieces'; $('outils').hidden = !ed || pc; $('palette').hidden = $('actions').hidden = !ed || !pc; $('aide').hidden = !ed; $('vitesse').hidden = ed || jeu.horloge;
+  $('genres').hidden = !ed; $('g-libre').setAttribute('aria-pressed', !pc); $('g-pieces').setAttribute('aria-pressed', pc); $('b-vide').hidden = !pc;
+  $('b-horloge').hidden = genre === 'horloge'; $('horloge').hidden = !jeu.horloge;
   $('b-annule').disabled = $('b-annulep').disabled = !histoire.length;
   if (pc) {
     const q = sel && circuit.pieces[sel.i]; $('b-supprp').disabled = circuit.pieces.length < 2; $('b-retourne').disabled = !q || !Circuit.PIECES[q].miroir;
@@ -746,9 +807,10 @@ PALETTE.forEach(([nom, titre, dessin]) => {
 appui('b-supprp', () => { memo(); const i = sel ? sel.i : circuit.pieces.length - 1; sel = sel && i > 0 ? { quoi: 'piece', i: i - 1 } : null; change({ pieces: circuit.pieces.filter((_, k) => k !== i) }); });
 appui('b-retourne', () => { if (!sel) return; memo(); change({ pieces: circuit.pieces.map((q, k) => k === sel.i ? Circuit.PIECES[q].miroir : q) }); recadre(); });
 appui('b-annulep', () => annule());
-appui('b-type', () => { $('reglages').hidden = true; changeGenre(genre === 'pieces' ? 'libre' : 'pieces'); });
+for (const g of ['libre', 'pieces']) appui('g-' + g, () => { if (genre !== g) changeGenre(g); });
 appui('b-vide', () => { $('reglages').hidden = true; if (jeu.mode === 'suivi') edite(); nouveau({ pieces: ['droite'] }); });
-appui('b-mode', () => jeu.mode === 'edition' ? lance() : edite());
+appui('b-mode', () => jeu.mode === 'edition' ? lance() : genre === 'horloge' ? sortHorloge() : edite());
+appui('b-horloge', entreHorloge);
 appui('b-hasard', () => { nouveau(auHasard()); });
 const ici = () => {                                            // où ajouter : la sélection, sinon le rail le plus proche du centre de l'écran
   if (sel) return sel.quoi === 'rail' ? sel.s : sel.quoi === 'booster' ? piste.boosters[sel.i] + 5 : piste.sDe(sel.i + .5);
@@ -774,7 +836,7 @@ appui('b-reglages', () => { $('reglages').hidden = false; });
 appui('b-ferme', () => { $('reglages').hidden = true; });
 // pointerdown et pas click : au doigt, le clic qui suit l'ouverture tombe sur le voile et refermait aussitôt la fenêtre.
 $('reglages').addEventListener('pointerdown', e => { if (e.target === $('reglages')) $('reglages').hidden = true; });
-appui('b-depart', () => { $('reglages').hidden = true; nouveau(depart()); });
+appui('b-depart', () => { $('reglages').hidden = true; if (genre === 'horloge') sortHorloge(); nouveau(depart()); });
 if (MT.hub) { appui('b-hub', MT.hub); appui('b-maj', MT.refresh); } else { $('b-hub').style.visibility = 'hidden'; $('b-maj').hidden = true; }   // fichier seul, hors du site
 $('version').textContent = 'Version ' + VERSION;
 addEventListener('keydown', e => {
@@ -855,16 +917,18 @@ orbite.enableDamping = true; orbite.dampingFactor = .09; orbite.minDistance = 8;
 /* Les trois boutons tournent la vue (gauche dans le vide, molette ou droit n'importe où) ; Maj + glisser la déplace. Au doigt : un doigt tourne, deux zooment et déplacent. */
 orbite.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE };
 toile.addEventListener('contextmenu', e => e.preventDefault());
+function lisZoom() { try { return localStorage.getItem('circuitNeonZoom'); } catch (e) {} }
+function zoome(k) { autour.zoom = borne(autour.zoom * k, .4, 5); try { localStorage.setItem('circuitNeonZoom', autour.zoom.toFixed(3)); } catch (e) {} }
 /* Pendant que la bille roule : glisser tourne autour d'elle, molette ou deux doigts rapprochent. La vue se remet derrière la bille après un moment. */
-const autour = { lacet: 0, tangage: 0, zoom: 1, repos: 9, doigts: new Map(), ecart: 0 };
+const autour = { lacet: 0, tangage: 0, zoom: borne(parseFloat(lisZoom()) || 1, .4, 5), repos: 9, doigts: new Map(), ecart: 0 };
 toile.addEventListener('pointerdown', e => { if (jeu.mode !== 'suivi') return; toile.setPointerCapture(e.pointerId); autour.doigts.set(e.pointerId, lieu(e)); autour.ecart = 0; e.preventDefault(); });
 toile.addEventListener('pointermove', e => {
   const a = autour.doigts.get(e.pointerId); if (!a || jeu.mode !== 'suivi') return; const b = lieu(e); autour.doigts.set(e.pointerId, b);
-  if (autour.doigts.size === 2) { const [p, q] = [...autour.doigts.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (autour.ecart) autour.zoom = borne(autour.zoom * autour.ecart / d, .55, 3); autour.ecart = d; return; }
+  if (autour.doigts.size === 2) { const [p, q] = [...autour.doigts.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (autour.ecart) zoome(autour.ecart / d); autour.ecart = d; return; }
   autour.lacet -= (b[0] - a[0]) * .008; autour.tangage = borne(autour.tangage + (b[1] - a[1]) * .006, -1, 1.1); autour.repos = 0;
 });
 for (const n of ['pointerup', 'pointercancel']) toile.addEventListener(n, e => { autour.doigts.delete(e.pointerId); autour.ecart = 0; });
-toile.addEventListener('wheel', e => { if (jeu.mode === 'suivi') { e.preventDefault(); autour.zoom = borne(autour.zoom * Math.exp(e.deltaY * .001), .55, 3); } }, { passive: false });
+toile.addEventListener('wheel', e => { if (jeu.mode === 'suivi') { e.preventDefault(); zoome(Math.exp(borne(e.deltaY, -200, 200) * .0012)); } }, { passive: false });
 
 /* ── Caméras ── */
 let retour = null;                                             // trajet de la caméra vers la vue d'édition
@@ -874,7 +938,7 @@ const reperes = () => { const l = []; for (let i = 0; i < piste.N; i += 5) l.pus
 const murEcran = () => { const b = $('palette'); return !b.hidden && b.offsetWidth < 220 ? 2 * (b.offsetLeft + b.offsetWidth) / ecran.w - 1 : -1; };
 const solEcran = () => 1 - 2 * $('bas').offsetTop / ecran.h;    // haut des boutons, de -1 (bas de l'écran) à 1
 /* Après une pièce ajoutée : on ne bouge la vue que si le circuit en sort, et on garde l'angle choisi. */
-function recadre() { camera.updateMatrixWorld(); const sol = solEcran(); if (retour || !reperes().every(p => { a1.set(...p).project(camera); return a1.z < 1 && a1.x < .93 && a1.x > murEcran() + .05 && a1.y < .86 && a1.y > sol; })) cadre(true, true); }
+function recadre() { camera.updateMatrixWorld(); const sol = solEcran(); if (retour || !reperes().every(p => { a1.set(...p).project(camera); return a1.z < 1 && a1.x < .93 && a1.x > murEcran() + .05 && a1.y < .76 && a1.y > sol; })) cadre(true, true); }
 function cadre(doux, memeAngle) {
   const l3 = reperes(), boite = new THREE.Box3(); l3.forEach(p => boite.expandByPoint(a1.set(...p)));
   const c = boite.getCenter(V(0, 0, 0)), vue = new THREE.PerspectiveCamera(55, camera.aspect, .1, 400);
@@ -888,8 +952,8 @@ function cadre(doux, memeAngle) {
   };
   for (; d < 165; d += 3) {
     c.copy(milieu);                                              // centrer en hauteur change la perspective : on ajuste puis on revérifie
-    for (let k = 0; k < 3; k++) { const e = etendue(), u = d * Math.tan(55 * Math.PI / 360); c.y += borne(((e.haut + e.bas) / 2 - (.76 + sol) / 2) * u / plat, -d, d); c.addScaledVector(droite, borne(((e.g + e.dr) / 2 - (.86 + mur) / 2) * u * camera.aspect, -d, d)); }
-    const e = etendue(); if (e.devant && e.g > mur - .03 && e.dr < .89 && e.haut < .8 && e.bas > sol - .04) break;
+    for (let k = 0; k < 3; k++) { const e = etendue(), u = d * Math.tan(55 * Math.PI / 360); c.y += borne(((e.haut + e.bas) / 2 - (.69 + sol) / 2) * u / plat, -d, d); c.addScaledVector(droite, borne(((e.g + e.dr) / 2 - (.86 + mur) / 2) * u * camera.aspect, -d, d)); }
+    const e = etendue(); if (e.devant && e.g > mur - .03 && e.dr < .89 && e.haut < .73 && e.bas > sol - .04) break;
   }
   vueEdition.c.copy(c); vueEdition.p.copy(c).addScaledVector(sens, d);
   if (doux) { retour = { t: 0, p: camera.position.clone(), c: (jeu.mode === 'edition' ? orbite.target : regard).clone() }; orbite.enabled = false; }
@@ -905,25 +969,28 @@ function cible(p, c) {
     c.set(e.x + dx * 4, e.y + Circuit.BOUCLE, e.z + dz * 4); p.copy(c); p.x += (-dx * 5 + dz * 6.5) * k; p.z += (-dz * 5 - dx * 6.5) * k; p.y += 1.2; c.lerp(bille.position, .55);
   } else {
     cote.crossVectors(T, HAUT).normalize().negate();
-    p.copy(bille.position).addScaledVector(T, -4.6).addScaledVector(cote, -(1 + 1.3 * etroit)).addScaledVector(HAUT, 2.3);
-    c.copy(bille.position).addScaledVector(T, 3.4).addScaledVector(HAUT, .15);
+    p.copy(bille.position).addScaledVector(T, -7.4).addScaledVector(cote, -(1.4 + 1.9 * etroit)).addScaledVector(HAUT, 3.5);
+    c.copy(bille.position).addScaledVector(T, 3.6).addScaledVector(HAUT, .1);
   }
-  if (Math.abs(autour.lacet) + Math.abs(autour.tangage) > .001 || autour.zoom !== 1) {
+  const tourne = Math.abs(autour.lacet) + Math.abs(autour.tangage) > .001;
+  if (tourne || autour.zoom !== 1) {
     recul.copy(p).sub(bille.position).multiplyScalar(autour.zoom).applyAxisAngle(HAUT, autour.lacet);
     cote.crossVectors(recul, HAUT).normalize(); const pente = Math.asin(borne(recul.y / recul.length(), -1, 1)); recul.applyAxisAngle(cote, borne(autour.tangage + pente, -1.2, 1.4) - pente);
     p.copy(bille.position).add(recul); c.lerp(bille.position, borne(Math.abs(autour.lacet) + Math.abs(autour.tangage), 0, 1));
   }
 }
 
-function remetBille() { jeu.b = Circuit.bille(piste); jeu.reste = 0; jeu.recul = false; jeu.arret = 0; trace.length = 0; placeBille(); }
+function remetBille() { jeu.b = Circuit.bille(piste); jeu.minute = null; jeu.reste = 0; jeu.recul = false; jeu.arret = 0; trace.length = 0; placeBille(); }
 function placeBille() { repere(piste.depart + jeu.b.d); bille.position.copy(P).addScaledVector(N, ASSISE); }
 function lance() {
   if (jeu.mode === 'edition') { if (!retour) { vueEdition.p.copy(camera.position); vueEdition.c.copy(orbite.target); } regard.copy(orbite.target); }
+  jeu.horloge = genre === 'horloge'; if (jeu.horloge) jeu.touche = jeu.t;
+  jeu.table = jeu.horloge ? Circuit.horaire(piste) : null; jeu.rythme = jeu.horloge ? jeu.table.T / 60 : 1; DUREE = .75 / Math.min(1, jeu.rythme);
   jeu.mode = 'suivi'; retour = null; prise = null; geste = null; sel = null; choisit(); videGaine(surApercu); surChoc.visible = false; Object.assign(autour, { lacet: 0, tangage: 0, repos: 9 }); autour.doigts.clear(); orbite.enabled = false; groupeEdition.visible = false; tait(); remetBille(); majBoutons();
 }
 function edite() {
   const cale = jeu.recul || jeu.arret ? piste.depart + jeu.b.loin - (genre === 'libre' ? 4 : 0) : null;   // la bille a calé : on montre où mettre le booster
-  jeu.mode = 'edition'; groupeEdition.visible = true; tait(); remetBille();
+  jeu.mode = 'edition'; jeu.horloge = false; jeu.rythme = 1; DUREE = .75; groupeEdition.visible = true; tait(); remetBille();
   if (cale === null) sel = null;
   else if (genre === 'libre') sel = { quoi: 'rail', s: mod(cale, piste.L) };
   else { const i = Circuit.avantCale(piste, piste.ouverte ? cale : mod(cale, piste.L)); sel = i < 0 ? null : { quoi: 'piece', i }; }
@@ -932,19 +999,52 @@ function edite() {
   if (cale !== null && sel) $('aide').textContent = 'Un booster ici aiderait la bille à monter';
 }
 
+/* ── Mode horloge : un tour par minute, calé sur l'heure de l'appareil ── */
+let decalage = Date.now() - performance.now();
+/* performance.now() avance sans saccade ; on le recale sur l'heure dès qu'il s'en écarte (veille, changement d'heure). */
+function maintenant() { const t = performance.now() + decalage, vrai = Date.now(); if (Math.abs(t - vrai) > 40) { decalage += vrai - t; return vrai; } return t; }
+const toileHeure = document.createElement('canvas'); toileHeure.width = 512; toileHeure.height = 192;
+const enseigne = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(toileHeure), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: couleur(0xffffff, .8) })); enseigne.scale.set(6.4, 2.4, 1); scene.add(enseigne);
+function ecritHeure(t) {
+  const d = new Date(t), h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); $('heure').textContent = h; $('heure').dateTime = h;
+  const x = toileHeure.getContext('2d'); x.clearRect(0, 0, 512, 192); x.font = '700 150px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#9a5cff'; x.shadowBlur = 14; x.fillStyle = '#a8ecff'; x.fillText(h, 256, 100); x.fillText(h, 256, 100); enseigne.material.map.needsUpdate = true;
+}
+function gagneMinute() {
+  portail.userData.eclat = arrivee.userData.eclat = 1; for (let i = 0; i < 40; i++) etincelle(12);
+  $('plus').animate(CALME ? [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 0 }] : [{ opacity: 0, transform: 'translateY(26px) scale(.4)' }, { opacity: 1, transform: 'translateY(0) scale(1.35)', offset: .16 }, { opacity: 1, transform: 'translateY(-6px) scale(1)', offset: .6 }, { opacity: 0, transform: 'translateY(-34px) scale(1)' }], { duration: 2200, easing: 'ease-out' });
+  if (!CALME) $('heure').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.28)', filter: 'brightness(1.8)', offset: .2 }, { transform: 'scale(1)' }], { duration: 800, easing: 'ease-out' });
+}
+/* Place la bille d'après l'heure. Rend faux si la bille vient de sauter (arrivée au portail, retour de veille). */
+function suitHeure() {
+  const b = jeu.b, t = maintenant(), minute = Math.floor(t / 60000), f = t / 60000 - minute, ici = jeu.table.lis(f), avant = jeu.minute;
+  jeu.minute = minute; $('minute').style.transform = `scaleX(${f.toFixed(4)})`;
+  const tours = piste.ouverte ? 0 : (avant === null ? 0 : Math.floor(b.d / piste.L + 1e-9) + minute - avant), d = tours * piste.L + ici.d, saut = avant === null || Math.abs(d - b.d) > 6;
+  b.d = b.loin = d; b.v = ici.v; b.pousse = piste.boosters.findIndex(q => Math.abs(ecart(mod(piste.depart + d, piste.L), q, piste.L)) < 1.6);
+  if (minute !== avant) { ecritHeure(t); if (avant !== null && minute === avant + 1) jeu.gagne = true; }
+  return !saut;
+}
+/* Sans toucher à rien, les boutons s'effacent : il ne reste que l'heure et la bille. */
+const reveille = () => { jeu.touche = jeu.t; }; for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(n, reveille, { capture: true, passive: true });
+
 /* ── Une image de jeu ── */
 const axe = V(0, 0, 0), q = new THREE.Quaternion(), pc = V(0, 0, 0), rc = V(0, 0, 0);
 let kmhVu = -1;
+/* La caméra saute avec la bille d'un portail à l'autre, sous un éclair. */
+function traverse() { Object.assign(autour, { lacet: 0, tangage: 0 }); cible(camera.position, regard); if (!CALME) $('eclair').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); }
 function roule(dt) {
-  const b = jeu.b, avantV = b.v, dAvant = b.d; jeu.reste = Math.min(jeu.reste + dt, .25);
-  while (jeu.reste >= Circuit.PAS) { jeu.reste -= Circuit.PAS; Circuit.avance(b, piste, Circuit.PAS); if (b.pousse >= 0) { const g = groupeBoosters.children[b.pousse].userData; if (g.eclat < .8) for (let i = 0; i < 16; i++) etincelle(9); g.eclat = 1; } }
-  if (piste.ouverte && b.d >= piste.L) {                       // portail d'arrivée : la bille ressort au départ
-    remetBille(); portail.userData.eclat = arrivee.userData.eclat = 1; Object.assign(autour, { lacet: 0, tangage: 0 }); cible(camera.position, regard);
-    if (!CALME) $('eclair').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); return;
+  const b = jeu.b, avantV = b.v; let dAvant = b.d;
+  if (jeu.horloge) {
+    const passage = piste.ouverte && jeu.minute !== null && Math.floor(maintenant() / 60000) !== jeu.minute;
+    if (!suitHeure()) { dAvant = b.d; trace.length = 0; placeBille(); if (passage) { traverse(); } }
+    if (b.pousse >= 0) groupeBoosters.children[b.pousse].userData.eclat = Math.max(.75, groupeBoosters.children[b.pousse].userData.eclat);
+  } else {
+    jeu.reste = Math.min(jeu.reste + dt, .25);
+    while (jeu.reste >= Circuit.PAS) { jeu.reste -= Circuit.PAS; Circuit.avance(b, piste, Circuit.PAS); if (b.pousse >= 0) { const g = groupeBoosters.children[b.pousse].userData; if (g.eclat < .8) for (let i = 0; i < 16; i++) etincelle(9); g.eclat = 1; } }
+    if (piste.ouverte && b.d >= piste.L) { remetBille(); portail.userData.eclat = arrivee.userData.eclat = 1; traverse(); return; }   // portail d'arrivée : la bille ressort au départ
   }
-  placeBille();
+  placeBille(); if (jeu.gagne) { jeu.gagne = false; gagneMinute(); }
   /* raccourci : la bille tourne à 35 % de sa vraie vitesse de roulement, sinon le plasma clignote au lieu de tourner. */
-  axe.copy(B).negate(); coeur.quaternion.premultiply(q.setFromAxisAngle(axe, b.v * dt / R * .35));
+  axe.copy(B).negate(); coeur.quaternion.premultiply(q.setFromAxisAngle(axe, b.v * jeu.rythme * dt / R * .35));
   /* La traînée se pose tous les FINESSE le long du rail, pas une fois par image : à 30 images/s elle ferait des angles. */
   const n = Math.min(12, Math.ceil(Math.abs(b.d - dAvant) / FINESSE));
   for (let i = 1; i <= n; i++) {
@@ -953,6 +1053,7 @@ function roule(dt) {
   }
   if (trace.length > TRACE_MAX) trace.length = TRACE_MAX;
   if (Math.abs(b.v) > 9 && Math.random() < dt * Math.abs(b.v) * 1.6) etincelle(4);
+  if (jeu.horloge) return;
   if (b.v < -.4 && avantV < 0 && !jeu.recul) { jeu.recul = true; dit('Pas assez d\'élan pour cette montée. Ajoute un booster en mode édition.', 7); }
   if (jeu.recul && b.v > 0 && b.d >= b.loin - .01) { jeu.recul = false; tait(); }
   if (b.v === 0) { if ((jeu.arret += dt) > .5 && jeu.arret - dt <= .5 && !jeu.recul) dit('La bille s\'est arrêtée. Ajoute un booster en mode édition.', 7); } else jeu.arret = 0;
@@ -961,11 +1062,13 @@ function suit(dt) {
   if (!autour.doigts.size && (autour.repos += dt) > 2.5) { const k = Math.exp(-dt * 1.6); autour.lacet = Math.atan2(Math.sin(autour.lacet), Math.cos(autour.lacet)) * k; autour.tangage *= k; }
   cible(pc, rc); const kp = 1 - Math.exp(-dt * 5.5), kr = 1 - Math.exp(-dt * 9);
   camera.position.lerp(pc, kp); regard.lerp(rc, kr); camera.lookAt(regard);
-  const voulu = (camera.aspect < 1 ? 66 : 56) + (CALME ? 0 : borne(Math.abs(jeu.b.v) - 6, 0, 18) * .6);
+  const voulu = (camera.aspect < 1 ? 66 : 56) + (CALME ? 0 : (jeu.horloge ? 0 : borne(Math.abs(jeu.b.v) - 6, 0, 18) * .6));
   camera.fov += (voulu - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix();
 }
 function image(dt) {
   jeu.t += dt; tempsCommun.value = jeu.t;
+  $('ecran').classList.toggle('repos', jeu.horloge && jeu.t - jeu.touche > 5 && $('reglages').hidden);
+  enseigne.visible = jeu.horloge; if (enseigne.visible) { enseigne.position.copy(portail.position); enseigne.position.y += 3.4; }
   if (aRefaire) { aRefaire = false; construit(); remetBille(); }
   if (jeu.mode === 'suivi') { roule(dt); suit(dt); }
   else {
@@ -1014,9 +1117,10 @@ function boucle(t) {
 
 /* ── Démarrage ── */
 {
-  try { if (localStorage.getItem(CLES.genre) === 'libre') genre = 'libre'; } catch (e) {}
+  try { const g = localStorage.getItem(CLES.genre); if (g === 'horloge') genre = g; else if (g === 'libre' || (!g && localStorage.getItem(CLES.libre))) genre = 'libre'; /* un circuit d'avant les pièces : on rouvre dessus */ } catch (e) {}
   circuit = lisCircuit(); MT.fillIcons();
-  taille(); construit(); placeBille(); cadre(false); majBoutons(); $('attente').remove(); requestAnimationFrame(boucle);
+  taille(); construit(); placeBille(); cadre(false); majBoutons(); $('attente').remove(); if (genre === 'horloge') lance();   // l'appli rouverte (ou rechargée à minuit par pwa.js) reste une horloge
+  requestAnimationFrame(boucle);
   addEventListener('DOMContentLoaded', () => { taille(); cadre(false); });   // pwa.js pose le zoom du mode ordinateur à ce moment-là, après ce module
   if (new URLSearchParams(location.search).has('test')) window.essai = { jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get genre() { return genre; }, autour, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
 }

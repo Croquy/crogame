@@ -25,7 +25,7 @@ Ce CLAUDE.md l'emporte en cas de désaccord. Le mode appli mobile est décrit l�
 | Timbres cachés (prototype : objets cachés, on plonge de timbre en timbre) | `jeux/timbres-caches.html` + `.js` | `docs/timbres-caches.md` |
 | La Bille de Minuit (prototype : circuits à bille, dominos, atelier libre) | `jeux/bille-de-minuit.html` + `.js` | `docs/bille-de-minuit.md` |
 | Le Hub dort (prototype pour ordinateur : pièce 3D réaliste à fouiller) | `jeux/le-hub-dort.html` + dossier `jeux/le-hub-dort/` | `docs/le-hub-dort.md` |
-| Circuit Néon (prototype 3D : circuit de billes en pièces à enchaîner, rails chromés, caméra qui suit) | `jeux/circuit-neon.html` | `docs/circuit-neon.md` |
+| Circuit Néon (prototype 3D : circuit de billes, montagnes russes à dessiner ou pièces à enchaîner, mode horloge) | `jeux/circuit-neon.html` | `docs/circuit-neon.md` |
 | Idées de jeux à venir (feuille de route, ordre conseillé) | — | `docs/idees-jeux.md` |
 | Images générées (Flux) : consignes, prompts, quota | `jeux/img/` | `docs/images-flux.md` |
 
