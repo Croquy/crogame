@@ -13,7 +13,7 @@
 <script src="../pwa.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 Jeu.antiZoom('button');
 </script>
 <!-- Three.js par CDN, version figée. sw.js le garde en cache : le jeu installé marche hors connexion après une première ouverture. -->
@@ -67,7 +67,12 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
 .fen header{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:700}
 .fen>button{height:46px;border-radius:11px;border:1px solid var(--line);background:rgba(189,147,249,.12);display:flex;align-items:center;justify-content:center;gap:8px}
 .fen small{color:var(--mid);text-align:center}
-#attente{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;background:var(--bg);color:var(--mid)}
+#attente{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:30px;background:var(--bg);color:var(--mid)}
+#attente b{font-size:17px;color:var(--ink);max-width:460px}
+#attente ol{text-align:left;max-width:460px;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+#attente button{height:46px;padding:0 24px;border-radius:12px;border:1px solid var(--purple);background:rgba(189,147,249,.18)}
+#attente small{max-width:460px;overflow-wrap:anywhere;font-size:12px}
+#attente li,#attente small{user-select:text;-webkit-user-select:text}
 </style>
 </head>
 <body>
@@ -245,8 +250,32 @@ const Circuit = (() => {
   }
   return { R, TIGE, ECART, ASSISE, PAS, BORNES, MAX_POINTS, MIN_POINTS, MAX_BOOSTERS, ECART_BOOSTERS, mod, borne, ecart, piste, bille, avance, essaie, valable, hasard, insere, retire, nettoie };
 })();
-/* La 3D n'a pas pu se charger (CDN injoignable). */
-function echec3D() { document.getElementById('attente').textContent = 'La 3D n\'a pas pu se charger. Il faut une connexion à la première ouverture : vérifie-la, puis recharge la page.'; }
+</script>
+<script>
+/* Écran d'échec : ce qui s'est passé, quoi faire, et le détail technique du navigateur (à recopier dans un message). */
+let enEchec = false;
+function echec(titre, etapes, detail) {
+  if (enEchec) return; enEchec = true;
+  let a = document.getElementById('attente');
+  if (!a) { a = document.createElement('div'); a.id = 'attente'; document.getElementById('ecran').append(a); }
+  a.textContent = ''; const met = (balise, texte, ou) => { const e = document.createElement(balise); e.textContent = texte; (ou || a).append(e); return e; };
+  met('b', titre); const l = met('ol', ''); etapes.forEach(t => met('li', t, l));
+  met('button', 'Réessayer').onclick = () => location.reload();
+  if (detail) met('small', 'Détail : ' + String(detail).slice(0, 400));
+}
+function echec3D() { echec('La 3D n\'a pas pu se télécharger.', ['Il faut une connexion à la première ouverture : vérifie-la.', 'Un bloqueur de scripts peut aussi couper cdn.jsdelivr.net : autorise-le pour cette page.']); }
+/* La carte graphique n'a pas donné d'image. `raison` : le message du navigateur. */
+function echecWebGL(raison, webgl1) {
+  const u = navigator.userAgent, nom = navigator.brave ? 'brave' : /Edg\//.test(u) ? 'edge' : /Firefox\//.test(u) ? '' : 'chrome';
+  /* Après plusieurs plantages de la carte graphique, Chrome coupe la 3D partout jusqu'à son redémarrage, même avec l'accélération cochée.
+     Fermer la fenêtre ne suffit pas toujours (il reste en arrière-plan) : chrome://restart, si. */
+  const relance = nom ? 'Ferme les autres pages 3D, puis tape ' + nom + '://restart dans la barre d\'adresse : ça redémarre vraiment le navigateur.' : 'Ferme toutes les fenêtres du navigateur, puis rouvre-le.';
+  const reglage = nom ? 'Vérifie que « accélération graphique » est activée dans ' + nom + '://settings/system. L\'état de la 3D se lit dans ' + nom + '://gpu, ligne WebGL.' : 'Vérifie l\'accélération graphique dans Paramètres > Général > Performances.';
+  if (/context loss|blocked/i.test(raison)) return echec('Le navigateur a coupé la 3D pour ce site, après un plantage de l\'image 3D.', [relance, 'Ouvre ce jeu en premier, sans autre page 3D à côté.'], raison);
+  if (webgl1) return echec('Ce navigateur n\'a que l\'ancienne 3D (WebGL 1), le jeu a besoin de WebGL 2.', ['Mets le navigateur à jour.', 'Mets à jour le pilote de la carte graphique.'], raison);
+  echec('Le navigateur refuse d\'afficher la 3D (WebGL 2).', [relance, 'Essaie en navigation privée. Si le jeu y marche, une extension bloque sans doute la 3D : coupe-les une par une.', reglage, 'Sinon, mets à jour le pilote de la carte graphique ou essaie un autre navigateur.'], raison);
+}
+addEventListener('error', e => { if (e.error && document.getElementById('attente')) echec('Le jeu a planté au démarrage.', ['Recharge la page.', 'Si ça recommence, envoie-moi une capture de cet écran.'], e.message); });
 </script>
 
 <!-- ───────────── Scène, édition, suivi ───────────── -->
@@ -265,10 +294,15 @@ const CYAN = 0x35d8ff, VIOLET = 0x9a5cff, ROSE = 0xff4fb4;
 const TACTILE = matchMedia('(pointer:coarse)').matches, CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ── Rendu ── */
-const toile = $('vue');
-let rendu;
-try { rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: false, powerPreference: 'high-performance' }); }
-catch (e) { $('attente').textContent = 'Ce navigateur n\'arrive pas à afficher la 3D (WebGL désactivé ou indisponible).'; throw e; }
+/* Trois essais, du plus rapide au moins exigeant, chacun sur un canevas neuf : un canevas refusé peut le rester. */
+let toile = $('vue'), rendu = null, raison = '', essaisRates = 0;
+for (const powerPreference of ['high-performance', 'default', 'low-power']) {
+  const c = toile.cloneNode(false); toile.replaceWith(c); toile = c;
+  c.addEventListener('webglcontextcreationerror', e => { raison = e.statusMessage || raison; });
+  try { rendu = new THREE.WebGLRenderer({ canvas: c, antialias: false, powerPreference }); break; } catch (e) { raison = raison || e.message; essaisRates++; }
+}
+if (!rendu) { echecWebGL(raison, !!document.createElement('canvas').getContext('webgl')); throw new Error('WebGL 2 refusé : ' + raison); }
+toile.addEventListener('webglcontextlost', e => echec('La carte graphique a lâché l\'image 3D.', ['Ton circuit est enregistré : réessaie.', 'Si ça recommence, ferme les autres pages 3D et rouvre le navigateur.'], e.statusMessage || 'webglcontextlost'));
 rendu.toneMapping = THREE.ACESFilmicToneMapping; rendu.toneMappingExposure = 1.15;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 400);
 
@@ -723,7 +757,7 @@ const cibleRendu = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType
 const composer = new EffectComposer(rendu, cibleRendu), bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .4, .5, .95);
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
 /* Netteté : on part haut et on descend d'un cran si l'appareil ne suit pas (le bloom coûte cher sur téléphone). */
-const CRANS = [2, 1.5, 1.15, .85]; let cran = 0, lentes = 0, comptees = 0;
+const CRANS = [2, 1.5, 1.15, .85]; let cran = essaisRates ? 2 : 0, lentes = 0, comptees = 0;
 function taille() {
   document.documentElement.style.setProperty('--h', Jeu.hauteurUtile() + 'px');
   const w = ecran.w = Math.max(1, Math.round(Jeu.largeurUtile())), h = ecran.h = Math.max(1, Math.round(Jeu.hauteurUtile())), px = Math.min(Jeu.nettete(CRANS[cran], 1.15), CRANS[cran]);

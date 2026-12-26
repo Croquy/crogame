@@ -29,6 +29,9 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 - Téléphone à l'horizontale : `pwa.js` le prend pour le mode ordinateur et grossit tout. L'appli installée est donc bloquée en portrait, comme les autres jeux.
 - Les écouteurs du doigt sont posés avant `OrbitControls`, pour pouvoir le couper quand on attrape un point.
 
+- **« Le navigateur refuse la 3D » (vécu le 26/12/2026, PC de l'utilisatrice)** : pas un bug du jeu, get.webgl.org ne marchait pas non plus, accélération pourtant cochée, mais le jeu marchait en navigation privée (Brave) : extension soupçonnée, pas prouvée. Le jeu fait
+  trois essais (`high-performance`, `default`, `low-power`), puis `echecWebGL()` dit quoi faire et recopie le message du navigateur. Une image perdue en cours de jeu a aussi son écran.
+
 ## Sauvegarde
 `localStorage`, clé `circuitNeon` : `{ points: [[x, y, z]…], boosters: [u…] }`, relue par `nettoie()`.
 
