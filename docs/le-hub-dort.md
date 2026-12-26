@@ -1,15 +1,17 @@
 # Le Hub dort (prototype)
 
 Page : `jeux/le-hub-dort.html` · code, images et lumière : `jeux/le-hub-dort/` · scripts Blender : `tools/le-hub-dort-blender/` · appli : `jeux/le-hub-dort.webmanifest`.
-Lancé le 26/12/2026. Un coin d'atelier abandonné, réaliste, à fouiller à la première personne. But : voir si ce niveau d'image tient avant de construire tout un bâtiment à réparer pièce par pièce.
+Lancé le 26/12/2026. Un bâtiment abandonné, réaliste, à fouiller et à réparer pièce par pièce, à la première personne. Depuis la 0.5.0 : l'atelier (pièce centrale) et la réserve (dans le noir), reliés par un sas.
 
 **Sur ordinateur seulement** (clavier et souris). Au téléphone, la page le dit et ne télécharge rien.
 
 ## Le jeu
-- Boucle (demandée par l'utilisateur) : fouiller, **ranger** outils et objets à leur place, **dépenser le matériel** à l'établi, lancer la réparation d'un clic, dormir, se réveiller dans la même pièce remise en état. Pas de jet d'eau.
-- 10 tiroirs, 35 choses à trouver : 9 outils, 10 objets, 11 matériaux, 5 papiers à lire. Liste, places et recettes dans `items.js`.
+- Boucle (demandée par l'utilisateur) : fouiller, **ranger** outils et objets à leur place, **fabriquer des outils** à l'établi, **démonter** meubles et débris, **donner le matériel** à la boîte à disjoncteurs de la pièce, lancer la réparation d'un clic, dormir (le lit est dans l'atelier), découvrir la pièce remise en état. Pas de jet d'eau.
+- Atelier : 10 tiroirs, 35 choses à trouver (9 outils, 10 objets, 11 matériaux, 5 papiers). Réserve : 10 tiroirs et portes, 10 choses à trouver (7 matériaux, 3 papiers), 12 choses à démonter. Objets et recettes dans `items.js`, pièces, besoins et choses démontables dans `pieces.js`.
 - Ranger : une silhouette claire attend chaque chose (panneau au mur, dessus de l'établi, tiroirs étiquetés). E quand on l'a dans le sac. Un tiroir n'accepte rien tant qu'il contient encore ce qu'on n'a pas ramassé. Rien de punitif.
-- Un outil **rangé** sert aux fabrications de l'établi. Quatre fabrications, puis « Lancer la réparation », puis le lit.
+- Un outil **rangé** sert aux fabrications de l'établi : le pied-de-biche (caisses, meubles, fûts) et la grande pince (machines à câbles). Les chaises, la télé, la poubelle et les gravats se démontent à la main. On maintient la touche, l'objet tombe en vrais morceaux.
+- **Rien ne peut bloquer la partie** : un test joue 3 000 parties dans un ordre au hasard et vérifie qu'on peut toujours tout réparer. Le refaire passer dès qu'un besoin, une recette ou une trouvaille change.
+- Stock = trouvé + démonté − donné aux boîtiers − dépensé à l'établi, toujours recalculé. Sauvegarde `hub-coin-suite` : `range`, `fab`, `donne`, `demonte`, `lance`/`neuf` (atelier), `reserve` {lance, neuf}. Avant la 0.5.0, l'établi fabriquait quatre lots pour la pièce : ils comptent comme donnés (`ANCIENS`).
 - À la réparation, ce qui n'a pas été trouvé arrive dans le sac : on peut finir de ranger dans la pièce neuve.
 - Les tiroirs disent seulement « Ouvrir », jamais ce qu'ils contiennent.
 - Écran épuré : point de visée, bulle d'action, petits logos du sac et de la lampe, bouton Menu. L'objectif ne s'affiche que quelques secondes quand il change, et quand le sac est ouvert.
@@ -20,6 +22,12 @@ Lancé le 26/12/2026. Un coin d'atelier abandonné, réaliste, à fouiller à la
 - Style : réaliste, usé, soleil franc. Pas d'orange, pas de néon, pas de look jouet.
 
 ## Technique
+- **Une seule pièce en mémoire à la fois**, plus le sas (`data/sas/`), toujours chargé : il garde aussi les modèles des choses que le sac doit savoir montrer partout. On entre dans le sas, la porte se referme, l'autre pièce remplace la première, l'autre porte s'ouvre. Les fichiers de la pièce voisine sont téléchargés d'avance pendant qu'on joue.
+- **Ajouter une pièce** : une entrée dans `PIECES` (dossiers, limites, blocs, boîtier, besoins, démontables), ses données dans `data/<pièce>/` et `data/<pièce>/neuf/`, une porte dans `PORTES`. Aujourd'hui un seul sas entre deux pièces : `AUTRE`, `SAS` et `zones()` sont à généraliser pour la troisième.
+- La réserve n'a pas de soleil : lampe torche avec ombres et une petite lumière de rebond là où elle frappe (`rebond`). Allumer ou éteindre une lumière change les matières : c'est préparé dans le sas, jamais pendant le jeu.
+- **Ombre des choses démontables** : la lumière du décor est calculée sans elles, elles n'ont que leur propre lumière. Rien ne reste donc au sol quand elles disparaissent.
+- Réserve et sas dans Blender : `r_build.py`, `r_uv.py`, `r_notes.py`, puis `r_bake.py tex`, `r_noir.py`, `r_bake.py lum`, `r_export.py tex`. Vérifier le **sens des faces** avant de cuire : un mur à l'envers sort noir et invisible dans le jeu.
+- Test : `hub-dort-robot.mjs` joue la partie entière avec de vraies touches (deux pièces, sas, démontage, deux réparations, nuit).
 - Three.js 0.188. Rebonds de lumière calculés d'avance dans Blender ; un seul soleil en direct, dont l'ombre n'est redessinée que si quelque chose bouge.
 - `game.js` (jeu), `materials.js` (matières et lumière cuite), `post.js` (rayons, halo, couleurs), `diag.js` (niveaux d'image, diagnostic), `items.js` (objets, textes, recettes).
 - **Deux états de la même pièce** : `data/` (abîmée) et `data/neuf/` (remise en état), chacun avec sa scène et sa lumière. Mêmes meubles et mêmes UV ; images `n_*` pour l'état neuf. `load(neuf)` vide l'un avant de charger l'autre, pendant le noir de la nuit.

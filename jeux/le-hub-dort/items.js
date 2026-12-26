@@ -38,12 +38,29 @@ export const ITEMS = {
   verre3: ['Carreau de verre', 'Coupé à la bonne taille. Quelqu’un avait commencé la réparation.', 'mat', 'verre'],
   platre: ['Sac d’enduit', 'Encore sec. Ton dos s’en souviendra.', 'mat', 'platre'],
   peinture: ['Pot de peinture', 'Bleu-vert, comme le bas des murs. Il en reste assez.', 'mat', 'peinture'],
+  // ---- la réserve
+  note6: ['Bon de sortie', '« Sorti de la réserve : une échelle, deux ampoules, ma patience.\nRendu : l’échelle. G. »', 'note', '', 'G'],
+  note7: ['Étiquette au crayon', '« Ne jette rien. Une chose cassée, c’est une chose qui attend.\nJ’ai rangé les pièces qui attendent dans le tiroir du haut. M. »', 'note', '', 'M'],
+  note8: ['Page arrachée', '« Compté les îles sur la carte, puis par la lucarne.\nLa carte en a plus. Je préfère croire la carte. M. »', 'note', '', 'M'],
+  metal4: ['Chute de tôle', 'Rangée là par quelqu’un qui jetait peu.', 'mat', 'metal'],
+  metal5: ['Chute de tôle', 'Glissée au fond d’un tiroir. Comme si on allait la voler.', 'mat', 'metal'],
+  metal6: ['Chute de tôle', 'Froide, plate, utile. Tout ce qu’on lui demande.', 'mat', 'metal'],
+  bois4: ['Planche', 'Tombée d’une étagère. L’étagère s’en remettra.', 'mat', 'bois'],
+  bois5: ['Planche', 'Bien sèche. Le noir conserve.', 'mat', 'bois'],
+  cable1: ['Rouleau de câble', 'Enroulé avec soin. Le dernier geste de quelqu’un.', 'mat', 'cable'],
+  cable2: ['Rouleau de câble', 'Gaine intacte. Il a encore du chemin à faire.', 'mat', 'cable'],
+  // ---- fabriqués à l'établi
+  pied: ['Pied-de-biche', 'Pour convaincre ce qui est cloué.', 'fait', ''],
+  pince: ['Grande pince', 'Elle coupe les câbles et les discussions.', 'fait', ''],
 };
-export const MATIERES = { bois: 'planche', metal: 'chute de tôle', verre: 'carreau de verre', platre: 'sac d’enduit', peinture: 'pot de peinture' };
-// À l'établi : ce qu'on fabrique, avec quel matériel et quels outils (rangés à leur place).
+// Ce qui se trouve dans la réserve ; tout le reste est dans l'atelier.
+export const RESERVE = new Set(['note6', 'note7', 'note8', 'metal4', 'metal5', 'metal6', 'bois4', 'bois5', 'cable1', 'cable2']);
+export const pieceDe = (id) => ITEMS[id][2] === 'fait' ? '' : RESERVE.has(id) ? 'reserve' : 'atelier';
+export const MATIERES = { bois: 'planche', metal: 'chute de tôle', verre: 'carreau de verre', platre: 'sac d’enduit', peinture: 'pot de peinture', cable: 'rouleau de câble' };
+// À l'établi : les outils qu'on fabrique, avec quel matériel et quels outils (rangés à leur place).
 export const RECETTES = [
-  { id: 'vitres', nom: 'Vitres neuves', quoi: 'Les carreaux cassés de la fenêtre.', mat: { verre: 3 }, outils: ['pinces'] },
-  { id: 'bois', nom: 'Bois remis à plat', quoi: 'Le plateau de l’établi et les étagères.', mat: { bois: 3 }, outils: ['scie', 'marteau', 'rabot'] },
-  { id: 'toles', nom: 'Tôles redressées', quoi: 'Les tiroirs, la porte et la fenêtre.', mat: { metal: 3 }, outils: ['cle_plate', 'cle_molette', 'burette'] },
-  { id: 'murs', nom: 'Murs repris', quoi: 'Enduit, puis peinture. Le ruban fait la limite.', mat: { platre: 1, peinture: 1 }, outils: ['tournevis', 'ruban'] },
+  { id: 'pied', nom: 'Pied-de-biche', quoi: 'Pour démonter les caisses, les meubles et les fûts.', mat: { metal: 2 }, outils: ['marteau', 'cle_plate'] },
+  { id: 'pince', nom: 'Grande pince', quoi: 'Pour démonter les machines pleines de câbles.', mat: { metal: 2, bois: 1 }, outils: ['scie', 'pinces', 'burette'] },
 ];
+// Jusqu'à la 0.4.0, l'établi fabriquait ces quatre lots pour la première pièce : le matériel compte maintenant comme donné au boîtier.
+export const ANCIENS = { vitres: { verre: 3 }, bois: { bois: 3 }, toles: { metal: 3 }, murs: { platre: 1, peinture: 1 } };
