@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Circuit Néon</title>
+<meta name="theme-color" content="#070614">
+<link rel="manifest" href="circuit-neon.webmanifest">
+<link rel="apple-touch-icon" href="../icons/circuit-neon-180.png">
+<link rel="icon" type="image/png" href="../icons/circuit-neon-192.png">
+<script src="../icons.js"></script>
+<script src="jeu-mobile.js"></script>
+<script src="../pwa.js"></script>
+<script>
+/* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
+const VERSION = '0.1.0';
+Jeu.antiZoom('button');
+</script>
+<!-- Three.js par CDN, version figée. sw.js le garde en cache : le jeu installé marche hors connexion après une première ouverture. -->
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+}}</script>
+<style>
+/* Circuit Néon (prototype). Fiche : docs/circuit-neon.md. */
+@font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Matemasie;src:url(../fonts/matemasie-latin-400-normal.woff2) format("woff2");font-display:swap}
+:root{--bg:#070614;--line:rgba(189,147,249,.28);--ink:#f1eefc;--mid:#c9c2e0;--purple:#bd93f9;--pink:#ff79c6;--cyan:#8be9fd}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{overflow:hidden;background:var(--bg);color:var(--ink);font:600 14px/1.35 Quicksand,'Segoe UI',system-ui,sans-serif}
+button{font:inherit;font-weight:700;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+[hidden]{display:none!important}
+/* hauteur calée en JS (--h) : 100vh × zoom casse le mode « site pour ordinateur » de Brave */
+.ecran{position:relative;height:var(--h,100vh);overflow:hidden}
+#vue{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.verre{background:rgba(24,18,52,.46);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3)}
+.haut{position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px;pointer-events:none}
+.haut button{pointer-events:auto}
+h1{flex:1;text-align:center;pointer-events:none}
+h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradient(135deg,#a855f7,#ec4899 55%,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+.ib svg{width:21px;height:21px}
+.bas{position:absolute;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.bas>*{pointer-events:auto}
+.aide{align-self:center;padding:7px 14px;font-size:13px;text-align:center;color:var(--mid);pointer-events:none}
+.outils{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px}
+.outils button{height:52px;border:0;border-radius:11px;background:rgba(189,147,249,.12);font-size:12px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0}
+.outils svg{width:19px;height:19px}
+.outils button:active:not(:disabled),.ib:active{background:rgba(189,147,249,.35)}
+.gros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gros button{height:50px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;white-space:nowrap}
+.gros svg{width:20px;height:20px;flex:none}
+#b-mode{border:0;background:linear-gradient(135deg,var(--purple),var(--pink) 55%,var(--cyan));color:#1a1030}
+.vitesse{align-self:flex-start;position:relative;width:132px;height:104px;pointer-events:none}
+.vitesse svg{position:absolute;left:10px;top:8px;width:110px;height:88px}
+.vitesse path{fill:none;stroke-width:6;stroke-linecap:round;stroke:rgba(189,147,249,.2)}
+.vitesse #arc{stroke:url(#deg)}
+.vitesse b{position:absolute;left:0;right:0;top:32px;text-align:center;font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
+.vitesse small{position:absolute;left:0;right:0;top:67px;text-align:center;color:var(--mid);font-size:12px}
+.message{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 58px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);padding:10px 16px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.message.la{opacity:1}
+.voile{position:absolute;inset:0;background:rgba(7,6,20,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+.fen{width:100%;max-width:360px;padding:16px;background:rgba(26,21,48,.94);display:flex;flex-direction:column;gap:10px}
+.fen header{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:700}
+.fen>button{height:46px;border-radius:11px;border:1px solid var(--line);background:rgba(189,147,249,.12);display:flex;align-items:center;justify-content:center;gap:8px}
+.fen small{color:var(--mid);text-align:center}
+#attente{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;background:var(--bg);color:var(--mid)}
+</style>
+</head>
+<body>
+<div class="ecran" id="ecran">
+  <canvas id="vue" tabindex="-1" aria-label="Circuit de billes en 3D"></canvas>
+  <div class="haut">
+    <button class="ib verre" id="b-hub" aria-label="Retour aux jeux"><i data-ic="house"></i></button>
+    <h1><span>Circuit Néon</span></h1>
+    <button class="ib verre" id="b-reglages" aria-label="Réglages"><i data-ic="gear-six"></i></button>
+  </div>
+  <div class="message verre" id="message" role="status"></div>
+  <div class="bas">
+    <div class="vitesse verre" id="vitesse" hidden>
+      <svg viewBox="0 0 110 88" aria-hidden="true"><defs><linearGradient id="deg"><stop stop-color="#8be9fd"/><stop offset=".5" stop-color="#bd93f9"/><stop offset="1" stop-color="#ff79c6"/></linearGradient></defs>
+        <path d="M20.4 82.6A48 48 0 1 1 89.6 82.6"/><path id="arc" pathLength="100" stroke-dasharray="0 200" d="M20.4 82.6A48 48 0 1 1 89.6 82.6"/></svg>
+      <b id="kmh">0</b><small>km/h</small>
+    </div>
+    <div class="aide verre" id="aide"></div>
+    <div class="outils verre" id="outils">
+      <button id="b-point"><i data-ic="plus"></i>Point</button>
+      <button id="b-booster"><i data-ic="sparkle"></i>Booster</button>
+      <button id="b-suppr"><i data-ic="trash"></i>Supprimer</button>
+      <button id="b-annule"><i data-ic="arrow-u-up-left"></i>Annuler</button>
+    </div>
+    <div class="gros">
+      <button id="b-mode" class="verre"></button>
+      <button id="b-hasard" class="verre"><i data-ic="shuffle"></i>Circuit aléatoire</button>
+    </div>
+  </div>
+  <div class="voile" id="reglages" hidden>
+    <div class="fen verre" role="dialog" aria-label="Réglages">
+      <header>Réglages<button class="ib verre" id="b-ferme" aria-label="Fermer"><i data-ic="x"></i></button></header>
+      <button id="b-eco"></button>
+      <button id="b-depart"><i data-ic="arrow-counter-clockwise"></i>Reprendre le circuit de départ</button>
+      <button id="b-maj"><i data-ic="arrow-clockwise"></i>Recharger le jeu</button>
+      <small id="version"></small>
+    </div>
+  </div>
+  <div id="attente">Chargement de la 3D…</div>
+</div>
+
+<!-- ───────────── Logique : piste, physique, circuits au hasard. Sans DOM ni Three.js, testée par jeux/tests/circuit-neon.test.js ───────────── -->
+<script id="logique">
+const Circuit = (() => {
+  // Unités : la bille mesure 1 de diamètre. Vitesse affichée = unités/s × 3,6.
+  const R = .5, TIGE = .13, ECART = .42;                       // rayon de la bille, rayon d'une tige, demi-écart entre les deux tiges
+  const ASSISE = Math.sqrt((R + TIGE) ** 2 - ECART ** 2);      // hauteur du centre de la bille, posée entre les deux tiges
+  const G = 14 * 5 / 7;                                        // gravité × 5/7 : une boule pleine qui roule met 2/7 de l'énergie dans sa rotation
+  const ROULEMENT = .2, AIR = .003;                            // frottements : constant, et selon le carré de la vitesse
+  const POUSSEE = 20, ZONE = 1.6;                              // booster : accélération, sur ± ZONE le long du rail
+  const ELAN = 3, PAS = 1 / 240;
+  const BORNES = { xz: 28, bas: 1, haut: 24 }, MAX_POINTS = 28, MIN_POINTS = 4, MAX_BOOSTERS = 14, ECART_BOOSTERS = 3;
+  const mod = (a, n) => ((a % n) + n) % n;
+  const borne = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  /* Échantillonne la courbe fermée à pas constant (position, tangente, normale inclinée, binormale).
+     `courbe.getPoint(t)` : t de 0 à 1, chaque segment entre deux points de contrôle occupe 1/n. */
+  function piste(courbe, n) {
+    const M = n * 48, D = new Float64Array(M + 1), P = [];
+    for (let k = 0; k <= M; k++) {
+      const p = courbe.getPoint(k === M ? 0 : k / M); P.push([p.x, p.y, p.z]);
+      if (k) D[k] = D[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1], P[k][2] - P[k - 1][2]);
+    }
+    const L = D[M], N = Math.max(80, Math.round(L * 3)), ds = L / N;
+    const pos = new Float32Array(N * 3), tan = new Float32Array(N * 3), nor = new Float32Array(N * 3), bin = new Float32Array(N * 3);
+    for (let i = 0, k = 0; i < N; i++) {
+      while (k < M - 1 && D[k + 1] < i * ds) k++;
+      const f = (i * ds - D[k]) / (D[k + 1] - D[k] || 1);
+      for (let c = 0; c < 3; c++) pos[i * 3 + c] = P[k][c] + (P[k + 1][c] - P[k][c]) * f;
+    }
+    const lit = (a, i, c) => a[mod(i, N) * 3 + c];
+    const unit = (a, i) => { const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; };
+    for (let i = 0; i < N; i++) { for (let c = 0; c < 3; c++) tan[i * 3 + c] = lit(pos, i + 1, c) - lit(pos, i - 1, c); unit(tan, i * 3); }
+    /* Repère : la normale suit la courbe et se laisse rappeler vers le haut, penchée vers l'intérieur des virages. Le rappel s'annule quand le
+       rail est vertical : pas de vrille, là où un repère de Frenet ou un simple produit avec « le haut » se retournerait. Deux tours pour que
+       la fin se raccorde au début. */
+    let v = [0, 1, 0];
+    for (let i = 0; i < N * 2; i++) {
+      const j = (i % N) * 3, t = [tan[j], tan[j + 1], tan[j + 2]];
+      const cx = (lit(tan, i + 5, 0) - lit(tan, i - 5, 0)) / (10 * ds), cz = (lit(tan, i + 5, 2) - lit(tan, i - 5, 2)) / (10 * ds);
+      const h = [borne(cx * 5, -1, 1), 1, borne(cz * 5, -1, 1)];
+      const vt = v[0] * t[0] + v[1] * t[1] + v[2] * t[2], ht = h[0] * t[0] + h[1] * t[1] + h[2] * t[2], k = .45 * ds;
+      for (let c = 0; c < 3; c++) nor[j + c] = v[c] - vt * t[c] + k * (h[c] - ht * t[c]);
+      unit(nor, j); v = [nor[j], nor[j + 1], nor[j + 2]];
+      bin[j] = t[1] * v[2] - t[2] * v[1]; bin[j + 1] = t[2] * v[0] - t[0] * v[2]; bin[j + 2] = t[0] * v[1] - t[1] * v[0];
+    }
+    let haut = 0; for (let i = 1; i < N; i++) if (pos[i * 3 + 1] > pos[haut * 3 + 1]) haut = i;
+    return {
+      L, N, ds, pos, tan, nor, bin, depart: haut * ds, boosters: [],
+      // position le long des points de contrôle (u, de 0 à n) <-> distance le long du rail (s, de 0 à L)
+      sDe(u) { const x = mod(u, n) * 48, k = Math.min(M - 1, Math.floor(x)); return D[k] + (D[k + 1] - D[k]) * (x - k); },
+      uDe(s) { s = mod(s, L); let a = 0, b = M; while (b - a > 1) { const m = (a + b) >> 1; if (D[m] <= s) a = m; else b = m; } return (a + (s - D[a]) / (D[b] - D[a] || 1)) / 48; },
+      // valeur interpolée d'un des tableaux à la distance s, rangée dans `r`
+      lis(tab, s, r) { const x = mod(s, L) / ds, i = Math.floor(x) % N, j = (i + 1) % N, f = x - Math.floor(x); for (let c = 0; c < 3; c++) r[c] = tab[i * 3 + c] * (1 - f) + tab[j * 3 + c] * f; return r; },
+      pente(s) { const x = mod(s, L) / ds, i = Math.floor(x) % N, f = x - Math.floor(x); return tan[i * 3 + 1] * (1 - f) + tan[((i + 1) % N) * 3 + 1] * f; },
+    };
+  }
+  const ecart = (a, b, L) => { const d = mod(a - b, L); return d > L / 2 ? d - L : d; };
+
+  // d : distance parcourue depuis le départ (peut reculer), v : vitesse, loin : distance maximale atteinte
+  const bille = () => ({ d: 0, v: ELAN, loin: 0, pousse: -1 });
+  /* Un pas de physique : pente (accélère en descente, ralentit en montée), boosters (toujours vers l'avant), frottements. */
+  function avance(b, p, dt) {
+    const s = mod(p.depart + b.d, p.L);
+    let a = -G * p.pente(s); b.pousse = -1;
+    for (let i = 0; i < p.boosters.length; i++) if (Math.abs(ecart(s, p.boosters[i], p.L)) < ZONE) { a += POUSSEE; b.pousse = i; break; }
+    const v = b.v + a * dt, f = (ROULEMENT + AIR * b.v * b.v) * dt;
+    b.v = Math.abs(v) <= f ? 0 : v - Math.sign(v) * f;         // le frottement arrête la bille, il ne la fait jamais repartir
+    b.d += b.v * dt; if (b.d > b.loin) b.loin = b.d;
+  }
+  /* Fait rouler la bille `tours` tours. Rend -1 si elle y arrive, sinon la distance où elle a calé (ou est passée sous `vmin`). */
+  function essaie(p, tours, vmin = 0) {
+    const b = bille();
+    for (let i = 0; i < 240 * 240; i++) { avance(b, p, PAS); if (b.d >= p.L * tours) return -1; if (b.v <= (b.d > 8 ? vmin : 0)) return b.loin; }
+    return b.loin;
+  }
+
+  /* Circuit au hasard : une boucle qui s'enroule deux fois autour du centre, descend par vagues puis remonte.
+     On rejette les rails trop proches ou trop raides, puis on ajoute un booster là où la bille cale, jusqu'à ce qu'elle tienne 3 tours. */
+  function tire(alea) {
+    const m = alea() < .5 ? 1 : 3, n = m === 1 ? 13 + Math.floor(alea() * 3) : 17 + Math.floor(alea() * 3), sens = alea() < .5 ? -1 : 1, a0 = alea() * 6.283;
+    const creux = m === 1 ? 6.5 : 6, large = 1 + alea() * .25, haut = 14 + alea() * 4, montee = .7 + alea() * .06, vague = 1 + alea() * 1.4;
+    return Array.from({ length: n }, (_, i) => {
+      const u = i / n, th = u * 4 * Math.PI + (alea() - .5) * .3, r = 14 + creux * Math.cos(m * th / 2) + (alea() - .5) * 2.4;
+      const x = u < montee ? u / montee : 1 - (u - montee) / (1 - montee), douce = x * x * (3 - 2 * x) * .4 + x * .6;
+      const y = haut + (3 - haut) * douce + (i % 2 && u < montee ? vague : 0);
+      return [Math.cos(th * sens + a0) * r * large, borne(y, 2, BORNES.haut), Math.sin(th * sens + a0) * r / large].map(v => Math.round(v * 100) / 100);
+    });
+  }
+  function valable(p) {
+    const pas = 3, { pos, tan, N, ds, L } = p;
+    for (let i = 0; i < N; i += pas) {
+      if (Math.abs(tan[i * 3 + 1]) > .78) return false;
+      const j = ((i + 6) % N) * 3, k = i * 3, coude = tan[k] * tan[j] + tan[k + 1] * tan[j + 1] + tan[k + 2] * tan[j + 2];
+      if (coude < .72) return false;
+      for (let q = i + pas; q < N; q += pas) {
+        const d = (q - i) * ds; if (Math.min(d, L - d) < 9) continue;
+        if (Math.hypot(pos[k] - pos[q * 3], pos[k + 1] - pos[q * 3 + 1], pos[k + 2] - pos[q * 3 + 2]) < 3.4) return false;
+      }
+    }
+    return true;
+  }
+  function hasard(alea, faisCourbe) {
+    for (let essai = 0; essai < 600; essai++) {
+      const points = tire(alea), p = piste(faisCourbe(points), points.length);
+      if (!valable(p)) continue;
+      for (let k = 0; k < 9; k++) {
+        const cale = essaie(p, 3, points.length < 17 ? 5 : 7);   // un peu d'allure même au sommet
+        if (cale < 0) { return { points, boosters: p.boosters.map(s => Math.round(p.uDe(s) * 1000) / 1000) }; }
+        let s = mod(p.depart + cale - 4, p.L), t = 0;
+        while (t++ < 20 && (p.boosters.some(b => Math.abs(ecart(s, b, p.L)) < 6) || Math.abs(ecart(s, p.depart, p.L)) < 5)) s = mod(s - 2, p.L);
+        p.boosters.push(s);
+      }
+    }
+    return null;
+  }
+
+  /* Ajouter ou retirer un point : les boosters, repérés par rapport aux points, restent à leur place. */
+  function insere(c, u, pos) {
+    const i = Math.floor(u), f = borne(u - i, .001, .999);
+    return { points: [...c.points.slice(0, i + 1), pos, ...c.points.slice(i + 1)],
+      boosters: c.boosters.map(b => { const j = Math.floor(b), g = b - j; return j < i ? b : j > i ? b + 1 : g < f ? i + g / f * .999 : i + 1 + (g - f) / (1 - f) * .999; }) };
+  }
+  function retire(c, i) {
+    const n = c.points.length, avant = mod(i - 1, n), fusion = i === 0 ? n - 2 : i - 1;
+    return { points: c.points.filter((_, j) => j !== i),
+      boosters: c.boosters.map(b => { const j = Math.floor(b), g = b - j; return j === avant ? fusion + g / 2 : j === i ? fusion + .5 + g / 2 : j > i ? b - 1 : b; }) };
+  }
+  /* Relit un circuit enregistré : rend null s'il est inutilisable. */
+  function nettoie(c) {
+    if (!c || !Array.isArray(c.points) || c.points.length < MIN_POINTS || c.points.length > MAX_POINTS) return null;
+    if (!c.points.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return null;
+    const points = c.points.map(p => [borne(p[0], -BORNES.xz, BORNES.xz), borne(p[1], BORNES.bas, BORNES.haut), borne(p[2], -BORNES.xz, BORNES.xz)]);
+    return { points, boosters: (Array.isArray(c.boosters) ? c.boosters : []).filter(b => Number.isFinite(b) && b >= 0 && b < points.length).slice(0, MAX_BOOSTERS) };
+  }
+  return { R, TIGE, ECART, ASSISE, PAS, BORNES, MAX_POINTS, MIN_POINTS, MAX_BOOSTERS, ECART_BOOSTERS, mod, borne, ecart, piste, bille, avance, essaie, valable, hasard, insere, retire, nettoie };
+})();
+/* La 3D n'a pas pu se charger (CDN injoignable). */
+function echec3D() { document.getElementById('attente').textContent = 'La 3D n\'a pas pu se charger. Il faut une connexion à la première ouverture : vérifie-la, puis recharge la page.'; }
+</script>
+
+<!-- ───────────── Scène, édition, suivi ───────────── -->
+<script type="module" onerror="echec3D()">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const $ = id => document.getElementById(id), { R, TIGE, ECART, ASSISE, mod, borne, ecart } = Circuit;
+const V = (x, y, z) => new THREE.Vector3(x, y, z), HAUT = V(0, 1, 0);
+const couleur = (hex, force = 1) => new THREE.Color(hex).multiplyScalar(force);   // force > 1 : la couleur dépasse le blanc, donc elle « bloom »
+const CYAN = 0x35d8ff, VIOLET = 0x9a5cff, ROSE = 0xff4fb4;
+const TACTILE = matchMedia('(pointer:coarse)').matches, CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ── Rendu ── */
+const toile = $('vue');
+let rendu;
+try { rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: false, powerPreference: 'high-performance' }); }
+catch (e) { $('attente').textContent = 'Ce navigateur n\'arrive pas à afficher la 3D (WebGL désactivé ou indisponible).'; throw e; }
+rendu.toneMapping = THREE.ACESFilmicToneMapping; rendu.toneMappingExposure = 1.15;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 400);
+
+/* ── Décor : nébuleuse (dessinée une seule fois dans un cube), étoiles, poussières ── */
+const BRUIT = `
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+7.1;a*=.5;}return s;}`;
+{
+  const nuit = new THREE.Scene();
+  nuit.add(new THREE.Mesh(new THREE.SphereGeometry(50, 48, 32), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 d;${BRUIT}
+      void main(){vec3 v=normalize(d);float a=fbm(v*2.2+3.),b=fbm(v*3.1-a*1.6+11.);
+        vec3 c=mix(vec3(.0025,.003,.012),vec3(.007,.006,.028),v.y*.5+.5);
+        c+=vec3(.05,.014,.11)*smoothstep(.42,.85,b)+vec3(.004,.035,.06)*smoothstep(.48,.85,a);
+        gl_FragColor=vec4(c,1.);}`,
+  })));
+  const cube = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType });
+  new THREE.CubeCamera(.1, 100, cube).update(rendu, nuit);
+  scene.background = cube.texture;
+  /* Carte d'environnement : du métal à 0.9 sans rien à refléter sort noir. On photographie la nébuleuse et des panneaux de néon invisibles en jeu. */
+  const panneau = (hex, force, l, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshBasicMaterial({ color: couleur(hex, force), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); nuit.add(m); };
+  panneau(0xf2f6ff, 3.2, 40, 2.6, 0, 30, 5); panneau(0xf2f6ff, 5, 2, 30, 20, 12, 22); panneau(CYAN, 7, 3.5, 24, 30, 6, -8); panneau(VIOLET, 8, 4, 24, -28, 6, 12);
+  panneau(ROSE, 6, 24, 2.6, 4, 2, 32); panneau(CYAN, 5, 26, 2.2, -6, 8, -32); panneau(ROSE, 4, 2.5, 20, -20, -6, -24); panneau(0x7f8cc0, .9, 26, 4, 0, -30, 0);
+  const pm = new THREE.PMREMGenerator(rendu); scene.environment = pm.fromScene(nuit, .015).texture; scene.environmentIntensity = 1; pm.dispose();
+}
+const alea = Jeu.alea(7);
+const tempsCommun = { value: 0 };
+function semis(nombre, place, taille, force) {
+  const pos = [], teinte = [], g = new THREE.BufferGeometry(), c = [0xffffff, 0xbfd8ff, 0xd9c2ff, 0xffc2e6];
+  for (let i = 0; i < nombre; i++) { pos.push(...place()); const k = couleur(c[Math.floor(alea() * 4)], force * (.25 + alea() ** 3 * 1.6)); teinte.push(k.r, k.g, k.b); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(teinte, 3));
+  const p = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: tempsCommun, px: { value: 1 }, taille: { value: taille[0] }, loin: { value: taille[1] } },
+    vertexShader: `attribute vec3 color;varying vec3 c;uniform float t,px,taille,loin;
+      void main(){vec4 p=modelViewMatrix*vec4(position,1.);float ph=position.x*7.3+position.z*3.1;c=color*(.72+.28*sin(t*1.3+ph));
+      gl_PointSize=px*mix(taille,min(taille*22./max(-p.z,.5),taille*4.),loin)*(.6+.6*fract(ph*.37));gl_Position=projectionMatrix*p;}`,
+    fragmentShader: 'varying vec3 c;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.05,d);gl_FragColor=vec4(c*a,1.);}',
+  }));
+  p.frustumCulled = false; scene.add(p); return p;
+}
+const etoiles = semis(1500, () => { const z = alea() * 2 - 1, a = alea() * 6.283, r = Math.sqrt(1 - z * z); return [r * Math.cos(a) * 180, z * 180, r * Math.sin(a) * 180]; }, [2.6, 0], 1);
+const poussieres = semis(420, () => [(alea() - .5) * 70, alea() * 30 - 3, (alea() - .5) * 70], [2.2, 1], .5);
+
+scene.add(new THREE.AmbientLight(0x6a5cff, .25));
+const contre = new THREE.DirectionalLight(0x9fdcff, 1.1); contre.position.set(12, 30, -14); scene.add(contre);
+
+/* ── Matériaux ── */
+const chrome = new THREE.MeshStandardMaterial({ color: 0xd6dcf0, metalness: .9, roughness: .15 });
+/* Reflets plafonnés : de près, une tige polie peut renvoyer dix fois le blanc et le bloom remplit l'écran. */
+chrome.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(1.35));\n#include <opaque_fragment>'); };
+const lueur = (hex, force) => new THREE.MeshBasicMaterial({ color: couleur(hex, force) });
+
+/* ── Circuit ── */
+let circuit, piste, tiges = [], attaches = null;
+const groupeBoosters = new THREE.Group(), groupeEdition = new THREE.Group(); scene.add(groupeBoosters, groupeEdition);
+const courbeDe = pts => new THREE.CatmullRomCurve3(pts.map(p => V(...p)), true, 'centripetal');
+const tmp = [0, 0, 0], enV = (tab, s, v) => { piste.lis(tab, s, tmp); return v.set(tmp[0], tmp[1], tmp[2]); };
+/* Une des deux tiges : la courbe du circuit, décalée de ±ECART le long de la binormale. */
+class Tige extends THREE.Curve {
+  constructor(cote) { super(); this.cote = cote; }
+  getPoint(t, r = V(0, 0, 0)) { const s = t * piste.L; enV(piste.bin, s, r).normalize().multiplyScalar(this.cote * ECART); piste.lis(piste.pos, s, tmp); r.x += tmp[0]; r.y += tmp[1]; r.z += tmp[2]; return r; }
+  getPointAt(t, r) { return this.getPoint(t, r); }              // déjà à pas constant : inutile de remesurer la longueur
+  getTangentAt(t, r) { return this.getTangent(t, r); }
+}
+const geoAttache = new THREE.TorusGeometry(ECART, .055, 6, 14, Math.PI), base = new THREE.Matrix4(), T = V(0, 0, 0), N = V(0, 0, 0), B = V(0, 0, 0), P = V(0, 0, 0);
+/* Repère du rail à la distance s : T vers l'avant, N vers le haut de la bille, B sur le côté, P le centre du rail. */
+function repere(s) { enV(piste.tan, s, T).normalize(); enV(piste.nor, s, N).normalize(); B.crossVectors(T, N).normalize(); enV(piste.pos, s, P); }
+function construit() {
+  piste = Circuit.piste(courbeDe(circuit.points), circuit.points.length);
+  piste.boosters = circuit.boosters.map(u => piste.sDe(u));
+  tiges.forEach(t => { scene.remove(t); t.geometry.dispose(); });
+  tiges = [-1, 1].map(c => { const m = new THREE.Mesh(new THREE.TubeGeometry(new Tige(c), Math.min(900, Math.round(piste.L * 2.2)), TIGE, 10, true), chrome); m.frustumCulled = false; scene.add(m); return m; });
+  const n = Math.round(piste.L / 2.6);
+  if (attaches) { scene.remove(attaches); attaches.dispose(); }
+  attaches = new THREE.InstancedMesh(geoAttache, chrome, n); attaches.frustumCulled = false; scene.add(attaches);
+  for (let i = 0; i < n; i++) { repere(i / n * piste.L); base.makeBasis(B, N.negate(), T.negate()).setPosition(P); attaches.setMatrixAt(i, base); }
+  placeBoosters(); placePortail(); placePoints();
+}
+
+/* ── Boosters et portail de départ ── */
+const geoAnneau = new THREE.TorusGeometry(1.25, .075, 12, 56), geoCoque = new THREE.TorusGeometry(1.42, .06, 10, 56), geoFin = new THREE.TorusGeometry(1.02, .022, 8, 48);
+function anneau(hex, force) {
+  const g = new THREE.Group(), neon = new THREE.Mesh(geoAnneau, lueur(hex, force)), fin = new THREE.Mesh(geoFin, lueur(0xffffff, .9));
+  const coque = new THREE.Mesh(geoCoque, chrome);
+  const voile = new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.MeshBasicMaterial({ color: couleur(hex, .35), transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  g.add(neon, coque, fin, voile); g.userData = { neon, fin, voile, hex, force, eclat: 0 }; return g;
+}
+function pose(g, s) { repere(s); g.position.copy(P).addScaledVector(N, ASSISE); base.makeBasis(B, N, T.negate()); g.quaternion.setFromRotationMatrix(base); }
+function videGroupe(g) { g.traverse(o => { if (o.material && o.material !== chrome) o.material.dispose(); }); g.clear(); }
+function placeBoosters() {
+  if (groupeBoosters.children.length !== piste.boosters.length) { videGroupe(groupeBoosters); piste.boosters.forEach((_, i) => groupeBoosters.add(anneau(i % 2 ? ROSE : CYAN, i % 2 ? 4 : 2.4))); }
+  piste.boosters.forEach((s, i) => pose(groupeBoosters.children[i], s));
+}
+const portail = anneau(VIOLET, 3); portail.scale.setScalar(1.35); scene.add(portail);
+const placePortail = () => pose(portail, piste.depart);
+
+/* ── Bille plasma ── */
+const bille = new THREE.Group(), coeur = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 28), new THREE.ShaderMaterial({
+  uniforms: { t: tempsCommun, force: { value: 1 } },
+  vertexShader: 'varying vec3 o,n,v;void main(){o=position*2.;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',
+  fragmentShader: `varying vec3 o,n,v;uniform float t,force;${BRUIT}
+    void main(){float f=1.-max(dot(normalize(n),normalize(v)),0.);
+      vec3 q=o*1.1+vec3(fbm(o*1.6+t*.35),fbm(o*1.6-t*.3+5.),fbm(o*1.6+t*.25+9.))*2.6;
+      float a=smoothstep(.32,.68,n3(q+2.)),b=smoothstep(.45,.75,n3(q*1.1-4.)),v1=1.-abs(2.*n3(q*1.7)-1.),v2=1.-abs(2.*n3(q*2.9+8.)-1.);
+      vec3 c=mix(vec3(0.,.2,.85),vec3(.26,.02,.85),a);c=mix(c,vec3(.95,.02,.36),b);
+      c=c*(.25+v1*v1*1.5)+(c*2.+vec3(.35,.4,.6))*pow(v1,14.)*1.3+c*pow(v2,10.)*2.5;
+      c+=mix(vec3(.1,.7,1.3),vec3(1.1,.25,1.2),b)*pow(f,2.4)*1.7;
+      gl_FragColor=vec4(c*force,1.);}`,
+}));
+const feu = new THREE.PointLight(0x9a86ff, 2, 16, 1);
+/* Dégradé rond réutilisé : halo de la bille, étincelles ; son profil adoucit aussi les bords des rubans. */
+const doux = (() => {
+  const c = document.createElement('canvas'), n = c.width = c.height = 64, x = c.getContext('2d'), g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  g.addColorStop(0, '#fff'); g.addColorStop(.25, '#8c8c8c'); g.addColorStop(.6, '#222'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, n, n); return new THREE.CanvasTexture(c);
+})();
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: doux, color: couleur(0x7a5cff, .7), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); halo.scale.setScalar(4);
+// Le halo passe par-dessus les tiges (sinon elles le coupent net), puis la bille par-dessus lui, puis la traînée.
+coeur.material.transparent = true; halo.renderOrder = 1; coeur.renderOrder = 2;
+bille.add(coeur, feu, halo); scene.add(bille);
+
+/* ── Traînée : des rubans tournés vers la caméra, tressés derrière la bille ── */
+// [rayon de la tresse, décalage, sens et vitesse de rotation, demi-largeur, couleur]
+const TRACE_MAX = 90, FINESSE = .2, DUREE = .75, BRINS = [[0, 0, 1, .5, couleur(0x7a4dff, .55)], [.3, 0, 1, .13, couleur(CYAN, 2.2)], [.3, 3.14, 1, .13, couleur(ROSE, 2.6)], [.4, 1.2, -.6, .05, couleur(0x9fc8ff, 1.6)], [.22, 4, -.8, .05, couleur(0xff9ade, 1.6)]];
+const trace = [], geoTrace = new THREE.BufferGeometry();
+{
+  const n = TRACE_MAX * BRINS.length * 2, idx = [];
+  for (const nom of ['position', 'color']) geoTrace.setAttribute(nom, new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  BRINS.forEach((_, b) => { for (let i = 0; i < TRACE_MAX - 1; i++) { const k = (b * TRACE_MAX + i) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
+  geoTrace.setIndex(idx); geoTrace.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(Array.from({ length: n * 2 }, (_, i) => i % 2 ? .5 : i % 4 ? 1 : 0)), 2));
+}
+const ruban = new THREE.Mesh(geoTrace, new THREE.MeshBasicMaterial({ map: doux, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+ruban.frustumCulled = false; ruban.renderOrder = 3; scene.add(ruban);
+const a1 = V(0, 0, 0), a2 = V(0, 0, 0), a3 = V(0, 0, 0), a4 = V(0, 0, 0);
+function brin(p, b, sortie) { const [r, ph, w] = BRINS[b], a = p.a * w + ph; return sortie.copy(p.p).addScaledVector(p.n, Math.cos(a) * r).addScaledVector(p.b, Math.sin(a) * r); }
+function dessineTrace(t) {
+  while (trace.length && t - trace[trace.length - 1].t > DUREE) trace.pop();
+  const pos = geoTrace.attributes.position, col = geoTrace.attributes.color;
+  BRINS.forEach(([, , , large, teinte], b) => {
+    for (let i = 0; i < TRACE_MAX; i++) {
+      const k = (b * TRACE_MAX + i) * 2, p = trace[Math.min(i, trace.length - 1)];
+      if (!p || i >= trace.length) { const q = p ? brin(p, b, a1) : bille.position; pos.setXYZ(k, q.x, q.y, q.z); pos.setXYZ(k + 1, q.x, q.y, q.z); col.setXYZ(k, 0, 0, 0); col.setXYZ(k + 1, 0, 0, 0); continue; }
+      brin(p, b, a1); brin(trace[Math.max(0, i - 1)], b, a2).sub(brin(trace[Math.min(trace.length - 1, i + 1)], b, a3));
+      a4.copy(camera.position).sub(a1); a2.cross(a4);
+      if (a2.lengthSq() < 1e-8) a2.copy(p.b);
+      const age = 1 - (t - p.t) / DUREE, l = large * (.25 + .75 * age); a2.setLength(l);
+      const f = Math.max(0, age) ** 1.8 * p.f * Math.min(1, i / 4) * borne((a4.length() - 2.6) / 4, 0, 1);   // s'efface tout près de la caméra, sinon elle voit un mur blanc
+      pos.setXYZ(k, a1.x + a2.x, a1.y + a2.y, a1.z + a2.z); pos.setXYZ(k + 1, a1.x - a2.x, a1.y - a2.y, a1.z - a2.z);
+      col.setXYZ(k, teinte.r * f, teinte.g * f, teinte.b * f); col.setXYZ(k + 1, teinte.r * f, teinte.g * f, teinte.b * f);
+    }
+  });
+  pos.needsUpdate = col.needsUpdate = true;
+}
+/* Étincelles : une réserve fixe, on réutilise la plus vieille. */
+const ETIN = 140, etin = { i: 0, v: Array.from({ length: ETIN }, () => V(0, 0, 0)), vie: new Float32Array(ETIN), geo: new THREE.BufferGeometry() };
+etin.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ETIN * 3), 3)); etin.geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ETIN * 3), 3));
+const pointsEtin = new THREE.Points(etin.geo, new THREE.PointsMaterial({ size: .28, map: doux, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+pointsEtin.frustumCulled = false; scene.add(pointsEtin);
+function etincelle(force) {
+  const i = etin.i = (etin.i + 1) % ETIN, r = () => Math.random() - .5;
+  etin.geo.attributes.position.setXYZ(i, bille.position.x - N.x * .4 + r() * .4, bille.position.y - N.y * .4 + r() * .3, bille.position.z - N.z * .4 + r() * .4);
+  etin.v[i].copy(T).multiplyScalar(jeu.b.v * .55).add(a1.set(r() * force, r() * force + force * .25, r() * force)); etin.vie[i] = 1;
+}
+function bougeEtincelles(dt) {
+  const p = etin.geo.attributes.position, c = etin.geo.attributes.color;
+  for (let i = 0; i < ETIN; i++) {
+    if (etin.vie[i] <= 0) { c.setXYZ(i, 0, 0, 0); continue; }
+    etin.vie[i] -= dt * 1.7; const f = Math.max(0, etin.vie[i]) * 3, v = etin.v[i]; v.y -= 9 * dt;
+    p.setXYZ(i, p.getX(i) + v.x * dt, p.getY(i) + v.y * dt, p.getZ(i) + v.z * dt);
+    i % 3 ? c.setXYZ(i, f, f * .45, f * .85) : c.setXYZ(i, f * .4, f * .9, f);
+  }
+  p.needsUpdate = c.needsUpdate = true;
+}
+
+/* ── Édition : points de contrôle, sélection, poignée de hauteur ── */
+const grille = new THREE.GridHelper(56, 28, 0x5a3fa8, 0x2a2160); grille.material.transparent = true; grille.material.opacity = .5; grille.material.depthWrite = false; groupeEdition.add(grille);
+const points = new THREE.Group(), geoPoint = new THREE.SphereGeometry(1, 20, 14); groupeEdition.add(points);
+const surTout = hex => new THREE.MeshBasicMaterial({ color: hex, depthTest: false, transparent: true, toneMapped: false });
+const matPoint = surTout(couleur(0xb48cff, .95)), matPris = surTout(couleur(0xffffff, 1.3));
+const tigesSol = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x7a5cd6, transparent: true, opacity: .45 })); tigesSol.frustumCulled = false; groupeEdition.add(tigesSol);
+const poignee = new THREE.Group(); groupeEdition.add(poignee);
+{
+  const m = surTout(couleur(CYAN, 1.2)), cone = new THREE.ConeGeometry(.75, 1.3, 18);
+  const h = new THREE.Mesh(cone, m), b = new THREE.Mesh(cone, m), t = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 4.6, 8), m);
+  h.position.y = 1.15; b.position.y = -1.15; b.rotation.x = Math.PI; t.position.y = -2.6; poignee.add(h, b, t); poignee.children.forEach(o => { o.renderOrder = 6; });
+}
+const marque = new THREE.Mesh(new THREE.TorusGeometry(.85, .06, 8, 40), surTout(couleur(0xffffff, 1.2))); marque.renderOrder = 5; groupeEdition.add(marque);
+/* Petites lueurs qui parcourent le rail : elles montrent le sens de la bille. */
+const NB_FLUX = 8, flux = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 10, 8), lueur(0xa8e8ff, 2), NB_FLUX); flux.frustumCulled = false; groupeEdition.add(flux);
+
+let sensPoignee = 1, sel = null;                                                // { quoi: 'point', i } | { quoi: 'booster', i } | { quoi: 'rail', s }
+function placePoints() {
+  while (points.children.length > circuit.points.length) points.remove(points.children[points.children.length - 1]);
+  while (points.children.length < circuit.points.length) { const m = new THREE.Mesh(geoPoint, matPoint); m.renderOrder = 4; points.add(m); }
+  const l = [];
+  circuit.points.forEach((p, i) => { points.children[i].position.set(...p); l.push(p[0], 0, p[2], ...p); });
+  tigesSol.geometry.dispose(); tigesSol.geometry = new THREE.BufferGeometry(); tigesSol.geometry.setAttribute('position', new THREE.Float32BufferAttribute(l, 3));
+}
+/* Taille constante à l'écran : combien d'unités 3D font 1 px à cet endroit. */
+const parPx = v => 2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(.1, a4.copy(v).sub(camera.position).dot(camera.getWorldDirection(a3))) / ecran.h;
+function majEdition(t) {
+  points.children.forEach((m, i) => { const pris = sel && sel.quoi === 'point' && sel.i === i; m.material = pris ? matPris : matPoint; m.scale.setScalar(parPx(m.position) * (pris ? 9 : 6.5)); });
+  const pt = sel && sel.quoi === 'point' && points.children[sel.i];
+  poignee.visible = !!pt; if (pt) {
+    const u = parPx(pt.position) * 11, ou = projette(pt.position);
+    if (!prise && ou) sensPoignee = ou[1] < 140 ? -1 : 1;       // point tout en haut de l'écran : la flèche passe dessous, sinon elle sort
+    poignee.scale.set(u, u * sensPoignee, u); poignee.position.copy(pt.position); poignee.position.y += u * 5 * sensPoignee;
+  }
+  const s = sel && (sel.quoi === 'rail' ? sel.s : sel.quoi === 'booster' ? piste.boosters[sel.i] : null);
+  marque.visible = s !== null && s !== undefined && s !== false;
+  if (marque.visible) { pose(marque, s); marque.scale.setScalar((sel.quoi === 'booster' ? 1.95 : 1) * (1 + .06 * Math.sin(t * 5))); }
+  for (let i = 0; i < NB_FLUX; i++) { repere(piste.depart + (i / NB_FLUX + t * 7 / piste.L) * piste.L); base.makeTranslation(P.addScaledVector(N, .12)); flux.setMatrixAt(i, base); }
+  flux.instanceMatrix.needsUpdate = true;
+}
+
+/* ── État du jeu, sauvegarde, annulation ── */
+const jeu = { mode: 'edition', b: Circuit.bille(), reste: 0, t: 0, recul: false, arret: 0 };
+const CLE = 'circuitNeon', histoire = [];
+const copie = c => JSON.parse(JSON.stringify(c));
+function garde() { try { localStorage.setItem(CLE, JSON.stringify(circuit)); } catch (e) {} }
+function memo() { histoire.push(copie(circuit)); if (histoire.length > 60) histoire.shift(); }
+function change(c) { if (c) circuit = c; construit(); if (jeu.mode === 'edition') remetBille(); garde(); majBoutons(); }
+const depart = () => Circuit.hasard(Jeu.alea(26), courbeDe);
+function nouveau(c) {
+  if (!c) return dit('Pas trouvé de circuit qui roule, réessaie.');
+  memo(); sel = null; change(c);
+  if (jeu.mode === 'suivi') lance(); else cadre(true);
+}
+window.save = garde;                                           // pwa.js l'appelle avant de recharger la page
+
+/* ── Interface ── */
+let finMessage = 0;
+function dit(texte, duree = 3.5) { $('message').textContent = texte; $('message').classList.add('la'); finMessage = duree; }
+function tait() { $('message').classList.remove('la'); finMessage = 0; }
+function majBoutons() {
+  const ed = jeu.mode === 'edition';
+  $('b-mode').innerHTML = ed ? MT.icon('play') + 'Lancer la bille' : MT.icon('pencil-simple') + 'Mode édition';
+  $('outils').hidden = $('aide').hidden = !ed; $('vitesse').hidden = ed;
+  $('b-point').disabled = circuit.points.length >= Circuit.MAX_POINTS; $('b-booster').disabled = circuit.boosters.length >= Circuit.MAX_BOOSTERS;
+  $('b-suppr').disabled = !sel || sel.quoi === 'rail' || (sel.quoi === 'point' && circuit.points.length <= Circuit.MIN_POINTS); $('b-annule').disabled = !histoire.length;
+  $('aide').textContent = !sel ? 'Touche un point, un booster ou le rail' : sel.quoi === 'point' ? 'Glisse le point à plat, la flèche règle sa hauteur' : sel.quoi === 'booster' ? 'Glisse le booster le long du rail' : 'Ajoute ici un point ou un booster';
+}
+/* Au doigt levé plutôt qu'au clic : Chromium avale parfois le clic d'un toucher qui suit de près un glisser (vécu : La Bille de Minuit). */
+function appui(id, f) {
+  const b = $(id); let bas = false;
+  b.addEventListener('pointerdown', e => { bas = e.button === 0; });
+  b.addEventListener('pointerup', e => { const r = b.getBoundingClientRect(); if (bas && !b.disabled && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) f(); bas = false; });
+  b.addEventListener('click', e => { if (e.detail === 0 && !b.disabled) f(); });   // clavier
+}
+appui('b-mode', () => jeu.mode === 'edition' ? lance() : edite());
+appui('b-hasard', () => { nouveau(Circuit.hasard(Math.random, courbeDe)); });
+const ici = () => {                                            // où ajouter : la sélection, sinon le rail le plus proche du centre de l'écran
+  if (sel) return sel.quoi === 'rail' ? sel.s : sel.quoi === 'booster' ? piste.boosters[sel.i] + 5 : piste.sDe(sel.i + .5);
+  return railProche(ecran.w / 2, ecran.h * .45).s;
+};
+appui('b-point', () => {
+  const s = ici(), u = piste.uDe(s), i = Math.floor(u); memo(); enV(piste.pos, s, P);
+  const c = Circuit.insere(circuit, u, P.toArray().map(v => Math.round(v * 100) / 100)); sel = { quoi: 'point', i: i + 1 }; change(c);
+});
+appui('b-booster', () => {
+  const s = mod(ici(), piste.L);
+  if (piste.boosters.some(b => Math.abs(ecart(b, s, piste.L)) < Circuit.ECART_BOOSTERS)) return dit('Il y a déjà un booster juste là.');
+  memo(); circuit.boosters.push(piste.uDe(s)); sel = { quoi: 'booster', i: circuit.boosters.length - 1 }; change();
+});
+appui('b-suppr', () => {
+  if (!sel || sel.quoi === 'rail') return;
+  memo(); const c = sel.quoi === 'point' ? Circuit.retire(circuit, sel.i) : { points: circuit.points, boosters: circuit.boosters.filter((_, i) => i !== sel.i) };
+  sel = null; change(c);
+});
+appui('b-annule', () => { if (!histoire.length) return; sel = null; change(histoire.pop()); });
+appui('b-reglages', () => { $('reglages').hidden = false; });
+appui('b-ferme', () => { $('reglages').hidden = true; });
+$('reglages').addEventListener('click', e => { if (e.target === $('reglages')) $('reglages').hidden = true; });
+appui('b-depart', () => { $('reglages').hidden = true; nouveau(depart()); });
+if (MT.hub) { appui('b-hub', MT.hub); appui('b-maj', MT.refresh); } else { $('b-hub').style.visibility = 'hidden'; $('b-maj').hidden = true; }   // fichier seul, hors du site
+$('version').textContent = 'Version ' + VERSION;
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') $('reglages').hidden = true;
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && jeu.mode === 'edition' && !$('b-suppr').disabled) $('b-suppr').click();
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'z' && jeu.mode === 'edition' && !$('b-annule').disabled) { e.preventDefault(); $('b-annule').click(); }
+});
+
+/* ── Doigt et souris en édition. Écouteurs posés AVANT OrbitControls, qui voit donc `enabled = false` quand on attrape quelque chose. ── */
+const ecran = { w: 1, h: 1 }, rayon = new THREE.Raycaster(), plan = new THREE.Plane(), touche = V(0, 0, 0);
+let prise = null, geste = null, aRefaire = false;
+const lieu = e => { const r = toile.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * ecran.w, (e.clientY - r.top) / r.height * ecran.h]; };
+const projette = v => { a1.copy(v).project(camera); return a1.z > 1 ? null : [(a1.x + 1) / 2 * ecran.w, (1 - a1.y) / 2 * ecran.h]; };
+const loin = (v, x, y) => { const p = projette(v); return p ? Math.hypot(p[0] - x, p[1] - y) : 1e9; };
+function surPlan(x, y) { rayon.setFromCamera({ x: x / ecran.w * 2 - 1, y: 1 - y / ecran.h * 2 }, camera); return rayon.ray.intersectPlane(plan, touche); }
+function railProche(x, y, autour) {
+  let mieux = { s: 0, d: 1e9 };
+  for (let i = 0; i < piste.N; i++) {
+    const s = i * piste.ds; if (autour !== undefined && Math.abs(ecart(s, autour, piste.L)) > 10) continue;
+    const d = loin(a2.fromArray(piste.pos, i * 3), x, y); if (d < mieux.d) mieux = { s, d };
+  }
+  return mieux;
+}
+function vise(x, y, large) {
+  if (poignee.visible && loin(a2.copy(poignee.position), x, y) < large + 6) return { quoi: 'hauteur', i: sel.i };
+  /* Le plus proche gagne ; ce qui est déjà sélectionné a l'avantage (un booster est souvent collé à un point). */
+  let m = null, dm = large;
+  const essaie = (quoi, i, v) => { const d = loin(v, x, y) - (sel && sel.quoi === quoi && sel.i === i ? 12 : 0); if (d < dm) { dm = d; m = { quoi, i }; } };
+  circuit.points.forEach((p, i) => essaie('point', i, a2.set(...p)));
+  groupeBoosters.children.forEach((g, i) => essaie('booster', i, a2.copy(g.position)));
+  return m;
+}
+toile.addEventListener('pointerdown', e => {
+  if (jeu.mode !== 'edition' || retour || prise) return;
+  if (!e.isPrimary || e.button !== 0) { geste = null; return; }
+  const [x, y] = lieu(e), c = vise(x, y, e.pointerType === 'mouse' ? 15 : 26);
+  geste = { id: e.pointerId, x, y, bouge: false };
+  if (!c) return;
+  orbite.enabled = false; toile.setPointerCapture(e.pointerId);
+  prise = { ...c, id: e.pointerId, avant: copie(circuit), bouge: false };
+  if (c.quoi !== 'hauteur') { sel = { quoi: c.quoi, i: c.i }; majBoutons(); }
+  if (c.quoi !== 'booster') {
+    const p = a2.set(...circuit.points[c.i]);
+    if (c.quoi === 'point') plan.setFromNormalAndCoplanarPoint(HAUT, p);
+    else plan.setFromNormalAndCoplanarPoint(camera.getWorldDirection(a3).setY(0).normalize(), p);
+    prise.dec = surPlan(x, y) ? p.clone().sub(touche) : V(0, 0, 0);
+  }
+});
+toile.addEventListener('pointermove', e => {
+  if (!geste || e.pointerId !== geste.id) return;
+  const [x, y] = lieu(e); if (Math.hypot(x - geste.x, y - geste.y) > (e.pointerType === 'mouse' ? 3 : 8)) geste.bouge = true;
+  if (!prise || !geste.bouge) return;
+  prise.bouge = true;
+  if (prise.quoi === 'booster') {
+    const s = railProche(x, y, piste.boosters[prise.i]).s;
+    if (!piste.boosters.some((b, i) => i !== prise.i && Math.abs(ecart(b, s, piste.L)) < Circuit.ECART_BOOSTERS)) { circuit.boosters[prise.i] = piste.uDe(s); piste.boosters[prise.i] = s; placeBoosters(); }
+    return;
+  }
+  if (!surPlan(x, y)) return;
+  const p = circuit.points[prise.i], { xz, bas, haut } = Circuit.BORNES, r = v => Math.round(v * 100) / 100; touche.add(prise.dec);
+  if (prise.quoi === 'hauteur') p[1] = r(borne(touche.y, bas, haut)); else { p[0] = r(borne(touche.x, -xz, xz)); p[2] = r(borne(touche.z, -xz, xz)); }
+  aRefaire = true;                                             // reconstruit une fois par image, pas une fois par mouvement
+});
+function lache(e) {
+  if (prise && e.pointerId === prise.id) {
+    if (prise.bouge) { histoire.push(prise.avant); aRefaire = false; change(); }
+    prise = null; geste = null; orbite.enabled = jeu.mode === 'edition'; return;
+  }
+  if (geste && e.pointerId === geste.id) {
+    if (!geste.bouge && e.type === 'pointerup' && jeu.mode === 'edition') { const [x, y] = lieu(e), r = railProche(x, y); sel = r.d < 26 ? { quoi: 'rail', s: r.s } : null; majBoutons(); }
+    geste = null;
+  }
+}
+toile.addEventListener('pointerup', lache); toile.addEventListener('pointercancel', lache);
+const orbite = new OrbitControls(camera, toile);
+orbite.enableDamping = true; orbite.dampingFactor = .09; orbite.maxPolarAngle = 1.42; orbite.minDistance = 8; orbite.maxDistance = 130; orbite.rotateSpeed = .8;
+
+/* ── Caméras ── */
+let retour = null;                                             // trajet de la caméra vers la vue d'édition
+const vueEdition = { p: V(0, 0, 0), c: V(0, 0, 0) }, regard = V(0, 0, 0);
+function cadre(doux) {
+  const boite = new THREE.Box3(); circuit.points.forEach(p => boite.expandByPoint(a1.set(...p)));
+  const c = boite.getCenter(V(0, 0, 0)), vue = new THREE.PerspectiveCamera(55, camera.aspect, .1, 400), sens = V(.55, .62, .85).normalize();
+  /* On recule jusqu'à ce que tout le circuit tienne entre la barre du haut et les boutons. */
+  const sol = 2 * ($('outils').offsetHeight + 130) / ecran.h - 1; let d = 20;
+  const milieu = c.y, etendue = () => {
+    vue.position.copy(c).addScaledVector(sens, d); vue.lookAt(c); vue.updateMatrixWorld();
+    const l = circuit.points.map(p => a1.set(...p).project(vue).toArray()), y = l.map(p => p[1]);
+    return { haut: Math.max(...y), bas: Math.min(...y), large: l.every(p => p[2] < 1 && Math.abs(p[0]) < .86) };
+  };
+  for (; d < 125; d += 2) {
+    c.y = milieu;                                              // centrer en hauteur change la perspective : on ajuste puis on revérifie
+    for (let k = 0; k < 3; k++) { const e = etendue(); c.y += ((e.haut + e.bas) / 2 - (.76 + sol) / 2) * d * Math.tan(55 * Math.PI / 360) / Math.hypot(sens.x, sens.z); }
+    const e = etendue(); if (e.large && e.haut < .8 && e.bas > sol - .04) break;
+  }
+  vueEdition.c.copy(c); vueEdition.p.copy(c).addScaledVector(sens, d);
+  if (doux) { retour = { t: 0, p: camera.position.clone(), c: (jeu.mode === 'edition' ? orbite.target : regard).clone() }; orbite.enabled = false; }
+  else { camera.position.copy(vueEdition.p); orbite.target.copy(c); }
+}
+function cible(p, c) {                                         // vue de suivi : en arrière, un peu de côté et au-dessus, le regard devant la bille
+  const etroit = Math.min(1, camera.aspect);
+  p.copy(bille.position).addScaledVector(T, -4.6).addScaledVector(B, 1 + 1.3 * etroit).addScaledVector(N, 1.1).addScaledVector(HAUT, 1.2);
+  c.copy(bille.position).addScaledVector(T, 3.4).addScaledVector(HAUT, .15);
+}
+
+function remetBille() { jeu.b = Circuit.bille(); jeu.reste = 0; jeu.recul = false; jeu.arret = 0; trace.length = 0; placeBille(); }
+function placeBille() { repere(piste.depart + jeu.b.d); bille.position.copy(P).addScaledVector(N, ASSISE); }
+function lance() {
+  if (jeu.mode === 'edition') { if (!retour) { vueEdition.p.copy(camera.position); vueEdition.c.copy(orbite.target); } regard.copy(orbite.target); }
+  jeu.mode = 'suivi'; retour = null; prise = null; geste = null; sel = null; orbite.enabled = false; groupeEdition.visible = false; tait(); remetBille(); majBoutons();
+}
+function edite() {
+  const cale = jeu.recul || jeu.arret ? piste.depart + jeu.b.loin - 4 : null;   // la bille a calé : on montre où mettre le booster
+  jeu.mode = 'edition'; groupeEdition.visible = true; tait(); remetBille();
+  sel = cale === null ? null : { quoi: 'rail', s: mod(cale, piste.L) };
+  retour = { t: 0, p: camera.position.clone(), c: regard.clone() }; majBoutons();
+  if (cale !== null) $('aide').textContent = 'Un booster ici aiderait la bille à monter';
+}
+
+/* ── Une image de jeu ── */
+const axe = V(0, 0, 0), q = new THREE.Quaternion(), pc = V(0, 0, 0), rc = V(0, 0, 0);
+let kmhVu = -1;
+function roule(dt) {
+  const b = jeu.b, avantV = b.v, dAvant = b.d; jeu.reste = Math.min(jeu.reste + dt, .25);
+  while (jeu.reste >= Circuit.PAS) { jeu.reste -= Circuit.PAS; Circuit.avance(b, piste, Circuit.PAS); if (b.pousse >= 0) { const g = groupeBoosters.children[b.pousse].userData; if (g.eclat < .8) for (let i = 0; i < 16; i++) etincelle(9); g.eclat = 1; } }
+  placeBille();
+  /* raccourci : la bille tourne à 35 % de sa vraie vitesse de roulement, sinon le plasma clignote au lieu de tourner. */
+  axe.copy(B).negate(); coeur.quaternion.premultiply(q.setFromAxisAngle(axe, b.v * dt / R * .35));
+  /* La traînée se pose tous les FINESSE le long du rail, pas une fois par image : à 30 images/s elle ferait des angles. */
+  const n = Math.min(12, Math.ceil(Math.abs(b.d - dAvant) / FINESSE));
+  for (let i = 1; i <= n; i++) {
+    const d = dAvant + (b.d - dAvant) * i / n; repere(piste.depart + d);
+    trace.unshift({ p: P.clone().addScaledVector(N, ASSISE), n: N.clone(), b: B.clone(), a: d * .8, t: jeu.t - dt * (1 - i / n), f: borne(Math.abs(b.v) / 12, 0, 1.2) });
+  }
+  if (trace.length > TRACE_MAX) trace.length = TRACE_MAX;
+  if (Math.abs(b.v) > 9 && Math.random() < dt * Math.abs(b.v) * 1.6) etincelle(4);
+  if (b.v < -.4 && avantV < 0 && !jeu.recul) { jeu.recul = true; dit('Pas assez d\'élan pour cette montée. Ajoute un booster en mode édition.', 7); }
+  if (jeu.recul && b.v > 0 && b.d >= b.loin - .01) { jeu.recul = false; tait(); }
+  if (b.v === 0) { if ((jeu.arret += dt) > .5 && jeu.arret - dt <= .5 && !jeu.recul) dit('La bille s\'est arrêtée. Ajoute un booster en mode édition.', 7); } else jeu.arret = 0;
+}
+function suit(dt) {
+  cible(pc, rc); const kp = 1 - Math.exp(-dt * 5.5), kr = 1 - Math.exp(-dt * 9);
+  camera.position.lerp(pc, kp); regard.lerp(rc, kr); camera.lookAt(regard);
+  const voulu = (camera.aspect < 1 ? 66 : 56) + (CALME ? 0 : borne(Math.abs(jeu.b.v) - 6, 0, 18) * .6);
+  camera.fov += (voulu - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix();
+}
+function image(dt) {
+  jeu.t += dt; tempsCommun.value = jeu.t;
+  if (aRefaire) { aRefaire = false; construit(); remetBille(); }
+  if (jeu.mode === 'suivi') { roule(dt); suit(dt); }
+  else {
+    if (Math.abs(camera.fov - 55) > .01) { camera.fov += (55 - camera.fov) * (1 - Math.exp(-dt * 6)); camera.updateProjectionMatrix(); }
+    if (retour) {
+      retour.t = Math.min(1, retour.t + dt / (CALME ? .01 : .9)); const k = retour.t * retour.t * (3 - 2 * retour.t);
+      camera.position.lerpVectors(retour.p, vueEdition.p, k); orbite.target.lerpVectors(retour.c, vueEdition.c, k); camera.lookAt(orbite.target);
+      if (retour.t === 1) { retour = null; orbite.enabled = true; orbite.update(); }
+    } else if (orbite.enabled) orbite.update();
+    camera.updateMatrixWorld(); majEdition(jeu.t);
+  }
+  dessineTrace(jeu.t); bougeEtincelles(dt);
+  [...groupeBoosters.children, portail].forEach((g, i) => {
+    const u = g.userData, pres = borne((camera.position.distanceTo(g.position) - 1.5) / 6, .2, 1);   // moins fort quand la caméra passe dedans
+    u.eclat = Math.max(0, u.eclat - dt * 1.8);
+    u.neon.material.color.copy(couleur(u.hex, u.force * pres * (1 + .12 * Math.sin(jeu.t * 2.4 + i) + u.eclat * 1.6))); u.voile.material.opacity = (.22 + u.eclat * .7) * pres; u.fin.scale.setScalar(.92 + .06 * Math.sin(jeu.t * 3 + i * 2) + u.eclat * .1);
+  });
+  const vif = borne(Math.abs(jeu.b.v) / 20, 0, 1); feu.intensity = 1.6 + 1.2 * vif + (jeu.b.pousse >= 0 ? 2.5 : 0); coeur.material.uniforms.force.value = 1 + vif * .15;
+  const kmh = Math.round(Math.abs(jeu.b.v) * 3.6);
+  if (jeu.mode === 'suivi' && kmh !== kmhVu) { kmhVu = kmh; $('kmh').textContent = kmh; $('arc').setAttribute('stroke-dasharray', Math.min(100, kmh) + ' 200'); }
+  if (finMessage > 0 && (finMessage -= dt) <= 0) tait();
+}
+
+/* ── Composer : rendu HDR + bloom + conversion finale ── */
+const cibleRendu = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: TACTILE ? 2 : 4 });
+const composer = new EffectComposer(rendu, cibleRendu), bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .4, .5, .95);
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+/* Netteté : on part haut et on descend d'un cran si l'appareil ne suit pas (le bloom coûte cher sur téléphone). */
+const CRANS = [2, 1.5, 1.15, .85]; let cran = 0, lentes = 0, comptees = 0;
+function taille() {
+  document.documentElement.style.setProperty('--h', Jeu.hauteurUtile() + 'px');
+  const w = ecran.w = Math.max(1, Math.round(Jeu.largeurUtile())), h = ecran.h = Math.max(1, Math.round(Jeu.hauteurUtile())), px = Math.min(Jeu.nettete(CRANS[cran], 1.15), CRANS[cran]);
+  rendu.setPixelRatio(px); rendu.setSize(w, h, false); composer.setPixelRatio(px); composer.setSize(w, h);
+  const demi = TACTILE || Jeu.eco() ? .5 : 1; bloom.setSize(w * px * demi, h * px * demi);
+  [etoiles, poussieres].forEach(p => { p.material.uniforms.px.value = px; });
+  const avant = camera.aspect; camera.aspect = w / h; camera.updateProjectionMatrix(); return (avant < 1) !== (camera.aspect < 1);
+}
+addEventListener('resize', () => requestAnimationFrame(() => { if (taille() && jeu.mode === 'edition' && !prise) cadre(true); }));
+Jeu.boutonEco($('b-eco'), taille);
+const cadence = Jeu.cadence();
+function boucle(t) {
+  requestAnimationFrame(boucle); const dt = cadence(t); if (!dt) return;
+  image(Math.min(dt, .1)); composer.render();
+  if (!Jeu.eco() && cran < CRANS.length - 1 && dt < .2) { comptees++; if (dt > .024) lentes++; if (comptees >= 90) { if (lentes > 55) { cran++; taille(); } comptees = lentes = 0; } }
+}
+
+/* ── Démarrage ── */
+{
+  let lu = null; try { lu = Circuit.nettoie(JSON.parse(localStorage.getItem(CLE))); } catch (e) {}
+  circuit = lu || depart(); MT.fillIcons();
+  taille(); construit(); placeBille(); cadre(false); majBoutons(); $('attente').remove(); requestAnimationFrame(boucle);
+  addEventListener('DOMContentLoaded', () => { taille(); cadre(false); });   // pwa.js pose le zoom du mode ordinateur à ce moment-là, après ce module
+  if (new URLSearchParams(location.search).has('test')) window.essai = { jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
+}
+/* Première visite : le service worker arrive après Three.js. On lui fait repasser les fichiers du CDN pour qu'il les garde (jeu hors connexion). */
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.ready.then(() => new Promise(r => { if (navigator.serviceWorker.controller) r(); else navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); }))
+  .then(() => performance.getEntriesByType('resource').filter(r => r.name.startsWith('https://cdn.jsdelivr.net/npm/three@')).forEach(r => fetch(r.name).catch(() => {})));
+</script>
+</body>
+</html>

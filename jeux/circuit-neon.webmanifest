@@ -1,0 +1,31 @@
+{
+  "id": "./circuit-neon.html",
+  "name": "Circuit Néon",
+  "short_name": "Circuit Néon",
+  "description": "Construis un circuit de billes en 3D et suis la bille.",
+  "lang": "fr",
+  "start_url": "./circuit-neon.html",
+  "scope": "./circuit-neon.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070614",
+  "theme_color": "#070614",
+  "icons": [
+    {
+      "src": "../icons/circuit-neon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../icons/circuit-neon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "../icons/circuit-neon-mask-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -68,6 +68,7 @@ Mis à jour le 26/12/2026 : Bus Jam (`docs/bus-jam.md`), Timbres cachés (`docs/
 | 13 | Les fauteuils du bus | puzzle grille | faible | faible | animaux de Bus Jam |
 | 14 | Les timbres cachés : lancé le 25/12/2026 | objets cachés | faible | élevé | non |
 | 15 | La Bille de Minuit : lancé le 26/12/2026 | construction / physique | moyen | faible (dessiné par code) | Matter.js (Roche to Gem) |
+| 16 | Circuit Néon : lancé le 26/12/2026 | construction / 3D | moyen | faible (dessiné par code) | Three.js (Brick Workshop) |
 
 ## Checklist technique d'un nouveau jeu
 

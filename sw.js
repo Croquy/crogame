@@ -9,6 +9,14 @@ self.addEventListener('activate', e => e.waitUntil(
 ));
 self.addEventListener('fetch', e => {
   const r = e.request;
+  // Three.js de Circuit Néon (CDN, version figée dans l'adresse) : cache d'abord, pour que le jeu installé marche hors connexion.
+  if (r.method === 'GET' && r.url.startsWith('https://cdn.jsdelivr.net/npm/three@')) {
+    e.respondWith(caches.match(r.url).then(m => m || fetch(r).then(res => {
+      if (res.ok && res.type !== 'opaque') { const c = res.clone(); caches.open(CACHE).then(k => k.put(r.url, c)); }
+      return res;
+    })));
+    return;
+  }
   if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
   e.respondWith(
     // cache: 'no-cache' : le navigateur redemande toujours au serveur (réponse 304 légère si rien n'a changé).
