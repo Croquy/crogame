@@ -76,6 +76,8 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
     await cale(58.5); await passe(.2); e = await etat(); const h0 = e.heure; assert.ok(e.d > e.L * .85, 'pas en fin de tour : ' + e.d + '/' + e.L);
     await p.waitForFunction(h => document.getElementById('heure').textContent !== h, h0, { timeout: 15000, polling: 50 }); e = await etat(); assert.strictEqual(e.heure, e.vraie); assert.ok(e.d < e.L * .15, 'pas au départ au changement de minute : ' + e.d); assert.ok(e.s < 5, 'heure changée à ' + e.s + ' s'); await photo('horloge');
     await p.evaluate(() => { window.dec += 437 * 60000; }); await passe(.2); e = await etat(); assert.strictEqual(e.heure, e.vraie, 'après une veille');
+    // anneaux : la bille est dedans à :10, :20… :50
+    for (const s of [10, 20, 30, 40, 50]) { await cale(s); const q = await p.evaluate(s => { essai.image(1 / 60); const { g } = essai.secondes10[s / 10 - 1], P = essai.piste, b = P.lis(P.pos, P.depart + essai.jeu.b.d, []); return { vu: g.visible, d: Math.hypot(b[0] - g.position.x, b[1] - g.position.y, b[2] - g.position.z), v: essai.jeu.b.v, s: Date.now() % 60000 / 1000 }; }, s); assert.ok(q.vu && q.d < 1 + q.v * 1.3 * (q.s - s), 'anneau de ' + s + ' : ' + JSON.stringify(q)); }
     // à la dizaine de minutes, un autre circuit se met en place tout seul ; aux autres minutes, non. Rien ne s'accumule en mémoire
     { const saute = m => p.evaluate(m => { const t = Date.now(); window.dec += (Math.floor(t / 60000 / 10) * 10 + m) * 60000 - t + 80; }, m), pts = async () => (await etat()).points, memoire = () => p.evaluate(() => { essai.dessine(); return essai.rendu.info.memory.geometries; });
       // pas encore prêt à la dizaine : posé au passage suivant
@@ -86,7 +88,7 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
     await passe(3); const d2 = (await etat()).dist; assert.ok(d2 > d1 * 1.2, 'le zoom ne recule pas : ' + d1 + ' / ' + d2);
     const avant = (await etat()).points; await hasard(); await passe(.2); e = await etat(); assert.notStrictEqual(e.points, avant); assert.strictEqual(e.genre, 'horloge'); assert.strictEqual(e.heure, e.vraie);
     await p.reload(); await pret(); await p.waitForTimeout(500); assert.strictEqual((await etat()).points, e.points, 'circuit de l\'horloge gardé'); assert.strictEqual((await etat()).genre, 'horloge'); await fixe();
-    await bouton('b-mode'); await passe(1); const b = await lis(); assert.strictEqual(b.mode, 'edition'); assert.deepStrictEqual(b.c, a.c, 'circuit d\'avant rendu');
+    await bouton('b-mode'); await passe(1); const b = await lis(); assert.strictEqual(b.mode, 'edition'); assert.ok(await p.evaluate(() => essai.secondes10.every(q => !q.g.visible && !q.n.visible))); assert.deepStrictEqual(b.c, a.c, 'circuit d\'avant rendu');
   }
 
   const hasard = async () => { const v = await p.evaluate(() => JSON.stringify(essai.circuit)); await bouton('b-hasard'); await p.waitForFunction(v => JSON.stringify(essai.circuit) !== v, v, { timeout: 30000 }); };
