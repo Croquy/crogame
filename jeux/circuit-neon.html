@@ -13,7 +13,7 @@
 <script src="../pwa.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 Jeu.antiZoom('button');
 </script>
 <!-- Three.js par CDN, version figée. sw.js le garde en cache : le jeu installé marche hors connexion après une première ouverture. -->
@@ -46,7 +46,7 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
 .bas{position:absolute;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .bas>*{pointer-events:auto}
 .aide{align-self:center;padding:7px 14px;font-size:13px;text-align:center;color:var(--mid);pointer-events:none}
-.outils{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px}
+.outils{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px}
 .outils button{height:52px;border:0;border-radius:11px;background:rgba(189,147,249,.12);font-size:12px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0}
 .outils svg{width:19px;height:19px}
 .outils button:active:not(:disabled),.ib:active{background:rgba(189,147,249,.35)}
@@ -130,6 +130,7 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
     <div class="outils verre" id="outils">
       <button id="b-point"><i data-ic="plus"></i>Point</button>
       <button id="b-booster"><i data-ic="sparkle"></i>Booster</button>
+      <button id="b-looping"><i data-ic="spiral"></i>Looping</button>
       <button id="b-suppr"><i data-ic="trash"></i>Supprimer</button>
       <button id="b-annule"><i data-ic="arrow-u-up-left"></i>Annuler</button>
     </div>
@@ -162,19 +163,56 @@ const Circuit = (() => {
   const ROULEMENT = .2, AIR = .003;                            // frottements : constant, et selon le carré de la vitesse
   const POUSSEE = 20, ZONE = 1.6;                              // booster : accélération, sur ± ZONE le long du rail
   const ELAN = 3, ELAN_PIECES = 5, PAS = 1 / 240;
-  const BORNES = { xz: 28, bas: 1, haut: 24 }, MAX_POINTS = 28, MIN_POINTS = 4, MAX_BOOSTERS = 14, ECART_BOOSTERS = 3;
+  const BORNES = { xz: 28, bas: 1, haut: 24 }, MAX_POINTS = 28, MIN_POINTS = 4, MAX_BOOSTERS = 14, MAX_LOOPINGS = 6, ECART_BOOSTERS = 3;
   const TAU = Math.PI * 2;
   const mod = (a, n) => ((a % n) + n) % n;
   const borne = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lisse = x => { x = borne(x, 0, 1); return x * x * (3 - 2 * x); };
+  const DECALE = .85;                                          // demi-décalage de côté d'un looping
+
+  /* Courbe fermée passant par les points : la même que THREE.CatmullRomCurve3(…, true, 'centripetal'), sans Three.js pour tourner aussi dans un ouvrier. */
+  function courbe(points) {
+    const n = points.length, seg = points.map((p1, i) => {
+      const p0 = points[mod(i - 1, n)], p2 = points[(i + 1) % n], p3 = points[(i + 2) % n], e = (a, b) => ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** .25;
+      let d0 = e(p0, p1), d1 = e(p1, p2), d2 = e(p2, p3); if (d1 < 1e-4) d1 = 1; if (d0 < 1e-4) d0 = d1; if (d2 < 1e-4) d2 = d1;
+      return [0, 1, 2].map(c => { const a = p0[c], b = p1[c], f = p2[c], g = p3[c], t1 = ((b - a) / d0 - (f - a) / (d0 + d1) + (f - b) / d1) * d1, t2 = ((f - b) / d1 - (g - b) / (d1 + d2) + (g - f) / d2) * d1; return [b, t1, -3 * b + 3 * f - 2 * t1 - t2, 2 * b - 2 * f + t1 + t2]; });
+    });
+    return { getPoint(t) { const x = t * n, i = Math.min(n - 1, Math.floor(x)), w = x - i, v = q => q[0] + w * (q[1] + w * (q[2] + w * q[3])), q = seg[i]; return { x: v(q[0]), y: v(q[1]), z: v(q[2]) }; } };
+  }
+  /* Glisse des loopings dans une courbe échantillonnée : au point choisi, un cercle dressé dans le sens du rail, qui se décale de côté pour ne pas
+     se rentrer dedans. Les tiges s'écartent un peu avant et se remettent après. `rang` : où retrouver chaque point d'origine. Rend [points, normales imposées]. */
+  function tresse(P, liste, rang, boucles) {
+    const m = P.length - 1, base = P.map(p => [...p]), pas = 72, dep = P.map(() => [0, 0, 0]), nor = new Array(m + 1), long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    for (const q of liste) {
+      const a = base[mod(q.k - 1, m)], b = base[(q.k + 1) % m], l = long(a, b), t = [0, 1, 2].map(c => (b[c] - a[c]) / l), h = Math.hypot(t[0], t[2]) || 1;
+      q.t = t; q.n = [-t[1] * t[0] / h, h, -t[1] * t[2] / h]; q.c = [t[2] / h, 0, -t[0] / h]; q.o = base[q.k];
+      for (const sens of [-1, 1]) for (let k = q.k, d = 0, j = 0; d < 5 && j < m / 3; j++) {
+        const e = DECALE * lisse(1 - d / 4) * sens; if (sens < 0 || j) for (let c = 0; c < 3; c++) dep[k][c] += q.c[c] * e;
+        const w = lisse(1 - d / 5); if (!nor[k] || nor[k][3] < w) nor[k] = [...q.n, w];
+        const s = mod(k + sens, m); d += long(base[k], base[s]); k = s;
+      }
+    }
+    for (let k = 0; k <= m; k++) for (let c = 0; c < 3; c++) P[k][c] += dep[k % m][c];
+    nor[m] = nor[0]; const R = [], Q = []; let i = 0;
+    for (let k = 0; k <= m; k++) {
+      rang[k] = R.length; R.push(P[k]); Q.push(nor[k]);
+      for (; i < liste.length && liste[i].k === k && k < m; i++) {
+        const q = liste[i], ka = R.length - 1;
+        for (let j = 1; j <= pas; j++) { const x = j / pas, a = x * TAU, f = q.r * Math.sin(a), g = q.r * (1 - Math.cos(a)), e = DECALE * (2 * lisse(x) - 1); R.push(q.o.map((v, c) => v + q.t[c] * f + q.n[c] * g + q.c[c] * e)); Q.push([...q.n.map((v, c) => v * Math.cos(a) - q.t[c] * Math.sin(a)), 1]); }
+        boucles.push({ i: q.i, r: q.r, ka, kb: R.length - 1, sens: q.t, centre: q.o.map((v, c) => v + q.n[c] * q.r) });
+      }
+    }
+    return [R, Q];
+  }
 
   /* Échantillonne la courbe fermée à pas constant (position, tangente, normale inclinée, binormale).
      `courbe.getPoint(t)` : t de 0 à 1, chaque segment entre deux points de contrôle occupe 1/n. */
-  function piste(courbe, n) {
-    const M = n * 48, D = new Float64Array(M + 1), P = [];
-    for (let k = 0; k <= M; k++) {
-      const p = courbe.getPoint(k === M ? 0 : k / M); P.push([p.x, p.y, p.z]);
-      if (k) D[k] = D[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1], P[k][2] - P[k - 1][2]);
-    }
+  function piste(courbe, n, loopings = []) {
+    const m0 = n * 48, rang = new Uint32Array(m0 + 1), boucles = [], long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); let P = [], Q = [];
+    for (let k = 0; k <= m0; k++) { const p = courbe.getPoint(k === m0 ? 0 : k / m0); P.push([p.x, p.y, p.z]); rang[k] = k; }
+    if (loopings.length) [P, Q] = tresse(P, loopings.map(([u, r], i) => ({ i, r, k: Math.floor(mod(u, n) * 48) })).sort((a, b) => a.k - b.k), rang, boucles);
+    const M = P.length - 1, D = new Float64Array(M + 1); for (let k = 1; k <= M; k++) D[k] = D[k - 1] + long(P[k - 1], P[k]);
+    boucles.forEach(q => { q.a = D[q.ka]; q.b = D[q.kb]; });
     const L = D[M], N = Math.max(80, Math.round(L * 3)), ds = L / N;
     const pos = new Float32Array(N * 3), tan = new Float32Array(N * 3), nor = new Float32Array(N * 3), bin = new Float32Array(N * 3);
     for (let i = 0, k = 0; i < N; i++) {
@@ -182,6 +220,8 @@ const Circuit = (() => {
       const f = (i * ds - D[k]) / (D[k + 1] - D[k] || 1);
       for (let c = 0; c < 3; c++) pos[i * 3 + c] = P[k][c] + (P[k + 1][c] - P[k][c]) * f;
     }
+    const raide = new Float32Array(N * 4);                     // dans un looping : normale imposée (elle vise le centre), et son poids
+    if (boucles.length) for (let i = 0, k = 0; i < N; i++) { while (k < M - 1 && D[k + 1] < i * ds) k++; const q = Q[k] || Q[k + 1]; if (q) raide.set(q, i * 4); }
     const lit = (a, i, c) => a[mod(i, N) * 3 + c];
     const unit = (a, i) => { const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; };
     for (let i = 0; i < N; i++) { for (let c = 0; c < 3; c++) tan[i * 3 + c] = lit(pos, i + 1, c) - lit(pos, i - 1, c); unit(tan, i * 3); }
@@ -195,15 +235,16 @@ const Circuit = (() => {
       const h = [borne(cx * 5, -1, 1), 1, borne(cz * 5, -1, 1)];
       const vt = v[0] * t[0] + v[1] * t[1] + v[2] * t[2], ht = h[0] * t[0] + h[1] * t[1] + h[2] * t[2], k = .45 * ds;
       for (let c = 0; c < 3; c++) nor[j + c] = v[c] - vt * t[c] + k * (h[c] - ht * t[c]);
-      unit(nor, j); v = [nor[j], nor[j + 1], nor[j + 2]];
+      unit(nor, j);
+      const w = raide[(i % N) * 4 + 3]; if (w) { const q = (i % N) * 4, e = raide[q] * t[0] + raide[q + 1] * t[1] + raide[q + 2] * t[2]; for (let c = 0; c < 3; c++) nor[j + c] += (raide[q + c] - e * t[c] - nor[j + c]) * w; unit(nor, j); } v = [nor[j], nor[j + 1], nor[j + 2]];
       bin[j] = t[1] * v[2] - t[2] * v[1]; bin[j + 1] = t[2] * v[0] - t[0] * v[2]; bin[j + 2] = t[0] * v[1] - t[1] * v[0];
     }
-    let haut = 0; for (let i = 1; i < N; i++) if (pos[i * 3 + 1] > pos[haut * 3 + 1]) haut = i;
+    const dedans = s => boucles.some(q => s > q.a - 6 && s < q.b + 6); let haut = 0; for (let i = 1; i < N; i++) if (pos[i * 3 + 1] > pos[haut * 3 + 1] && !dedans(i * ds)) haut = i;
     return {
-      L, N, ds, pos, tan, nor, bin, depart: haut * ds, boosters: [],
+      L, N, ds, pos, tan, nor, bin, depart: haut * ds, boosters: [], boucles: boucles.sort((a, b) => a.i - b.i),
       // position le long des points de contrôle (u, de 0 à n) <-> distance le long du rail (s, de 0 à L)
-      sDe(u) { const x = mod(u, n) * 48, k = Math.min(M - 1, Math.floor(x)); return D[k] + (D[k + 1] - D[k]) * (x - k); },
-      uDe(s) { s = mod(s, L); let a = 0, b = M; while (b - a > 1) { const m = (a + b) >> 1; if (D[m] <= s) a = m; else b = m; } return (a + (s - D[a]) / (D[b] - D[a] || 1)) / 48; },
+      sDe(u) { const x = mod(u, n) * 48, k = Math.min(m0 - 1, Math.floor(x)), a = D[rang[k]]; return a + (D[rang[k + 1]] - a) * (x - k); },
+      uDe(s) { s = mod(s, L); let a = 0, b = m0; while (b - a > 1) { const m = (a + b) >> 1; if (D[rang[m]] <= s) a = m; else b = m; } return (a + (s - D[rang[a]]) / (D[rang[b]] - D[rang[a]] || 1)) / 48; },
       ...lecture(tan, L, N, ds, false),
     };
   }
@@ -222,14 +263,13 @@ const Circuit = (() => {
      Chaque pièce se décrit dans son repère (entrée en 0, vers +z, la gauche en +x) : position et normale pour u de 0 à 1. Elle entre et sort
      à plat et droit, sauf entre deux pentes ou deux virages identiques, qui s'enchaînent sans palier. Tout tombe sur une grille : une boucle peut se refermer. */
   const CASE = 4, ETAGE = 3, BOUCLE = 2.6, PENCHE = .6, MAX_PIECES = 80;
-  const lisse = x => { x = borne(x, 0, 1); return x * x * (3 - 2 * x); };
   const rampe = (u, a, b, k) => Math.min(a ? 1 : lisse(u * k), b ? 1 : lisse((1 - u) * k));                 // 0 → 1 → 0, sans palier du côté où la même pièce continue
   const pente = h => ({ z: 2 * CASE, y: h, pas: 24, forme(u, a, b) { const m = a ? 1 : 0, n = b ? 1 : 0; return [0, h * ((u ** 3 - 2 * u * u + u) * m + (3 - 2 * u) * u * u + (u ** 3 - u * u) * n), u * 2 * CASE, 0, 1, 0]; } });
   const droit = n => ({ z: n * CASE, pas: 4 * n, forme: u => [0, 0, u * n * CASE, 0, 1, 0] });
   const virage = c => ({ x: c * CASE, z: CASE, tour: c, miroir: c > 0 ? 'virage-d' : 'virage-g', pas: 24, forme(u, a, b) { const t = u * Math.PI / 2, p = PENCHE * rampe(u, a, b, 2.5); return [c * CASE * (1 - Math.cos(t)), 0, CASE * Math.sin(t), c * Math.cos(t) * Math.sin(p), Math.cos(p), -Math.sin(t) * Math.sin(p)]; } });
   const spirale = c => ({ y: -2 * ETAGE, miroir: c > 0 ? 'spirale-d' : 'spirale-g', pas: 150, forme(u) { const t = u * 2 * TAU, p = PENCHE * rampe(u, 0, 0, 8); return [c * CASE * (1 - Math.cos(t)), -2 * ETAGE * (u - Math.sin(u * TAU) / TAU), CASE * Math.sin(t), c * Math.cos(t) * Math.sin(p), Math.cos(p), -Math.sin(t) * Math.sin(p)]; } });
   /* Looping : élan, cercle vertical, sortie. Le cercle se décale de côté pour ne pas se rentrer dedans ; la normale vise son centre, donc les tiges ne se tordent pas. */
-  const ELANL = .22, DECALE = .85, looping = { z: 2 * CASE, pas: 160, forme(u) {
+  const ELANL = .22, looping = { z: 2 * CASE, pas: 160, forme(u) {
     if (u < ELANL) return [-DECALE * lisse(u / ELANL), 0, u / ELANL * CASE, 0, 1, 0];
     if (u > 1 - ELANL) return [DECALE * lisse((1 - u) / ELANL), 0, 2 * CASE - (1 - u) / ELANL * CASE, 0, 1, 0];
     const k = (u - ELANL) / (1 - 2 * ELANL), t = k * TAU; return [DECALE * (2 * lisse(k) - 1), BOUCLE * (1 - Math.cos(t)), CASE + BOUCLE * Math.sin(t), 0, Math.cos(t), -Math.sin(t)];
@@ -320,10 +360,12 @@ const Circuit = (() => {
     b.d += b.v * dt; if (b.d > b.loin) b.loin = b.d;
     if (p.ouverte && b.d < 0) { b.d = 0; b.v = Math.max(0, b.v); }   // butée au départ
   }
+  /* Vitesse à garder dans un looping pour y coller sans aide : au sommet, v² = gravité × rayon. */
+  function tient(p, d) { if (!p.boucles) return 0; const s = mod(p.depart + d, p.L), q = p.boucles.find(q => s > q.a && s < q.b); return q ? Math.sqrt(G * q.r) * 1.03 : 0; }
   /* Fait rouler la bille `tours` tours. Rend -1 si elle y arrive, sinon la distance où elle a calé (ou est passée sous `vmin`). */
   function essaie(p, tours, vmin = 0) {
     const b = bille(p);
-    for (let i = 0; i < 240 * 240; i++) { avance(b, p, PAS); if (b.d >= p.L * tours) return -1; if (b.v <= (b.d > Math.max(8, p.L * .05) && b.d < p.L * tours - 2 ? vmin : 0)) return b.loin; }
+    for (let i = 0; i < 240 * 240; i++) { avance(b, p, PAS); if (b.d >= p.L * tours) return -1; if (b.v <= (b.d > Math.max(8, p.L * .05) && b.d < p.L * tours - 2 ? Math.max(vmin, vmin && tient(p, b.d)) : 0)) return b.loin; }
     return b.loin;
   }
 
@@ -342,90 +384,131 @@ const Circuit = (() => {
     }
   }
 
-  /* Circuit au hasard : une boucle qui s'enroule deux fois autour du centre, descend par vagues puis remonte.
-     On rejette les rails trop proches ou trop raides, puis on ajoute un booster là où la bille cale, jusqu'à ce qu'elle tienne 3 tours. */
-  function tire(alea) {
-    const m = alea() < .5 ? 1 : 3, n = m === 1 ? 13 + Math.floor(alea() * 3) : 17 + Math.floor(alea() * 3), sens = alea() < .5 ? -1 : 1, a0 = alea() * 6.283;
-    const creux = m === 1 ? 6.5 : 6, large = 1 + alea() * .25, haut = 14 + alea() * 4, montee = .7 + alea() * .06, vague = 1 + alea() * 1.4;
-    return Array.from({ length: n }, (_, i) => {
-      const u = i / n, th = u * 4 * Math.PI + (alea() - .5) * .3, r = 14 + creux * Math.cos(m * th / 2) + (alea() - .5) * 2.4;
-      const x = u < montee ? u / montee : 1 - (u - montee) / (1 - montee), douce = x * x * (3 - 2 * x) * .4 + x * .6;
-      const y = haut + (3 - haut) * douce + (i % 2 && u < montee ? vague : 0);
-      return [Math.cos(th * sens + a0) * r * large, borne(y, 2, BORNES.haut), Math.sin(th * sens + a0) * r / large].map(v => Math.round(v * 100) / 100);
+  /* ── Circuits au hasard (points de contrôle + loopings) ──
+     1. un tracé à plat fermé, d'une famille au choix (il peut se croiser) ; 2. des loopings dans les bouts droits, au creux d'une descente, et des
+     spirales ajoutées sur le côté ; 3. des hauteurs en montagnes russes, puis on écarte les rails qui se croisent ; 4. un booster là où la bille cale. */
+  const GENRES = {
+    petit: { L: [175, 225], pas: 8.2, max: 27, haut: [11, 17], loopings: [1, 2], rayon: [2.5, 2.9], spirales: [0, 0], xz: 27.5, plafond: 24, onde: [20, 34], tours: 3, vmin: 5, boosters: 9 },
+    grand: { L: [590, 710], pas: 4.6, max: 250, haut: [17, 26], loopings: [3, 5], rayon: [2.8, 4], spirales: [1, 2], xz: 140, plafond: 78, onde: [26, 46], tours: 2, vmin: 6, boosters: 26 },
+  };
+  const FAMILLES = {
+    enroule(al, g) { const w = g ? 3 + Math.floor(al() * 2) : 2, m = [1, w > 3 || !g ? 3 : 2][Math.floor(al() * 2)], c = .3 + al() * .2; return t => { const a = t * w * TAU, r = 1 + c * Math.cos(m * a / w); return [r * Math.cos(a), r * Math.sin(a)]; }; },
+    noeud(al, g) { const [a, b] = (g ? [[2, 3], [3, 4], [2, 5], [3, 2], [4, 3]] : [[1, 2], [2, 3], [1, 3]])[Math.floor(al() * (g ? 5 : 3))], f = TAU / 4 * (1 + (1 - a + (al() - .5) * .5) / b), e = .7 + al() * .5; return t => [Math.sin(a * t * TAU + f), e * Math.sin(b * t * TAU)]; },
+    petales(al, g) { const k = (g ? [-4, -5, -6, 5, 6] : [-2, -3, 4])[Math.floor(al() * (g ? 5 : 3))], q = g ? .3 + al() * .3 : .35 + al() * .2; return t => { const a = t * TAU; return [Math.cos(a) + q * Math.cos(k * a), Math.sin(a) + q * Math.sin(k * a)]; }; },
+    balade(al, g) { const n = g ? 11 + Math.floor(al() * 5) : 6 + Math.floor(al() * 3), l = []; for (let k = 0; l.length < n && k < 400; k++) { const p = [al() * 2 - 1, al() * 2 - 1]; if (l.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > (g ? .42 : .55))) l.push(p); }
+      return t => { const x = t * l.length, i = Math.floor(x), f = x - i, [a, b, c, d] = [-1, 0, 1, 2].map(k => l[mod(i + k, l.length)]); return [0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f ** 3)); }; },
+  };
+  const CLOCHE = Array.from({ length: 33 }, (_, o) => Math.cos((o - 16) / 16 * Math.PI / 2) ** 2);
+  const entre = (al, [a, b]) => a + al() * (b - a), entier = (al, [a, b]) => a + Math.floor(al() * (b - a + 1));
+  function dessine(al, g, famille) {
+    const grand = g === GENRES.grand, f = FAMILLES[famille](al, grand), PAS2 = 1, RAYON = 5.2, tours = Array.from({ length: entier(al, g.spirales) }, () => 2 + Math.floor(al() * 2));
+    // 1. tracé à plat, mis à l'échelle puis redécoupé tous les PAS2
+    const redecoupe = l => { const D = [0]; for (let i = 1; i <= l.length; i++) D.push(D[i - 1] + Math.hypot(l[i % l.length][0] - l[i - 1][0], l[i % l.length][1] - l[i - 1][1])); const n = Math.round(D[l.length] / PAS2), r = []; for (let i = 0, k = 0; i < n; i++) { const s = i * D[l.length] / n; while (D[k + 1] < s) k++; const x = (s - D[k]) / (D[k + 1] - D[k] || 1), a = l[k], b = l[(k + 1) % l.length]; r.push([a[0] + (b[0] - a[0]) * x, a[1] + (b[1] - a[1]) * x]); } return r; };
+    let brut = Array.from({ length: 700 }, (_, i) => f(i / 700)), long = 0; brut.forEach((p, i) => { const q = brut[(i + 1) % 700]; long += Math.hypot(q[0] - p[0], q[1] - p[1]); });
+    let k = (entre(al, g.L) - tours.reduce((a, t) => a + t * TAU * RAYON, 0)) / long;
+    const box = [0, 1].map(c => { const v = brut.map(p => p[c]); return [Math.min(...v), Math.max(...v)]; }); k = Math.min(k, 2 * g.xz / Math.max(...box.map(([a, b]) => b - a)));
+    let l = redecoupe(brut.map(p => p.map((v, c) => (v - (box[c][0] + box[c][1]) / 2) * k))), n = l.length;
+    const cap = i => { const a = l[mod(i - 1, l.length)], b = l[mod(i + 1, l.length)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }, tourne = (i, e) => { let s = 0; for (let j = -e; j < e; j++) s += coudes[mod(i + j, coudes.length)]; return s; };
+    let coudes; const mesure = () => { const a = l.map((_, i) => cap(i)); coudes = a.map((v, i) => { const d = Math.abs(a[(i + 1) % a.length] - v); return Math.min(d, TAU - d); }); }; mesure();
+    // les virages trop serrés s'arrondissent en glissant vers leurs voisins
+    for (let passe = 0, raides = 1; raides; passe++) {
+      if (passe > 60) return null; raides = 0; mesure(); const w = l.map((_, i) => tourne(i, 2) > 4 / 5 ? (raides++, 1) : 0);
+      for (let f = 0; f < 6 && raides; f++) l = l.map((p, i) => { let m = 0; for (let j = -5; j <= 5; j++) m = Math.max(m, w[mod(i + j, l.length)] * (1 - Math.abs(j) / 6)); if (!m) return p; const a = l[mod(i - 2, l.length)], b = l[mod(i + 2, l.length)]; return p.map((v, c) => v + ((a[c] + b[c]) / 2 - v) * m * .6); });
+      if (raides) l = redecoupe(l);
+    }
+    n = l.length; if (n < g.L[0] * .6) return null;
+    // 2. spirales : la piste fait des tours sur un cercle posé à côté, puis reprend sa route
+    const pris = [], loin = (i, e) => pris.every(q => Math.abs(ecart(i, q, l.length)) > e), spirales = [];
+    for (const t of tours) for (let essai = 0; essai < 30; essai++) {
+      const i = 20 + Math.floor(al() * (l.length - 40)); if (!loin(i, 40) || tourne(i, 4) > .5 || spirales.some(q => i > q.i - 30 && i < q.i + q.n + 30)) continue;
+      const a = cap(i), c = al() < .5 ? 1 : -1, cx = l[i][0] - Math.sin(a) * c * RAYON, cz = l[i][1] + Math.cos(a) * c * RAYON, m = Math.round(t * TAU * RAYON / PAS2), ajout = [];
+      for (let j = 1; j <= m; j++) { const b = a - c * Math.PI / 2 + c * j / m * t * TAU; ajout.push([cx + Math.cos(b) * RAYON, cz + Math.sin(b) * RAYON]); }
+      l.splice(i + 1, 0, ...ajout); spirales.forEach(q => { if (q.i > i) q.i += m; }); spirales.push({ i, n: m, t }); break;
+    }
+    n = l.length; mesure(); if (spirales.length < g.spirales[0]) return null;
+    // loopings : bouts les plus droits, loin les uns des autres ; parfois deux d'affilée
+    const degage = i => { for (let j = 0; j < n; j++) if (Math.hypot(l[i][0] - l[j][0], l[i][1] - l[j][1]) < (grand ? 7.5 : 6) && Math.abs(ecart(i, j, n)) > 14) return false; return true; };
+    const boucles = [], voulu = entier(al, g.loopings), candidats = Array.from({ length: n }, (_, i) => i).filter(i => tourne(i, 6) < (grand ? .55 : .9) && !spirales.some(q => ecart(i, q.i, n) > -14 && ecart(i, q.i + q.n, n) < 14));
+    for (let essai = 0; essai < 60 && boucles.length < voulu && candidats.length; essai++) { const i = candidats[Math.floor(al() * candidats.length)]; if (boucles.every(q => Math.abs(ecart(i, q.i, n)) > (grand ? 60 : 45)) && degage(i)) boucles.push({ i, r: Math.round(entre(al, g.rayon) * 10) / 10, deux: grand && al() < .35 && tourne(i + 5, 11) < .6 && degage(mod(i + 10, n)) }); }
+    if (boucles.length < g.loopings[0]) return null;
+    // 3. hauteurs : loopings au creux, spirales en descente, collines entre
+    const H = entre(al, g.haut), noeuds = []; boucles.forEach(q => { const y = 2 + al() * H * .25; noeuds.push([q.i - 3, y], [q.i + (q.deux ? 13 : 3), y]); });
+    spirales.forEach(q => { const y = 3 + al() * H * .3; noeuds.push([q.i - 4, y + 4.6 * q.t + 1.5], [q.i + q.n + 4, y, 1]); });
+    noeuds.forEach(q => { q[0] = mod(q[0], n); }); noeuds.sort((a, b) => a[0] - b[0]); if (!noeuds.length) noeuds.push([0, H]);
+    const tous = []; noeuds.forEach((a, k) => {
+      tous.push(a); const b = noeuds[(k + 1) % noeuds.length], d = mod(b[0] - a[0], n) || n; if (b[2] || d < g.onde[0] * 1.4) return;
+      const m = Math.max(1, Math.round(d / entre(al, g.onde)) - 1) | 1; for (let j = 1; j <= m; j++) tous.push([mod(a[0] + d * j / (m + 1), n), j % 2 ? H * (.62 + al() * .38) : H * (.1 + al() * .35)]);
     });
+    tous.sort((a, b) => a[0] - b[0]); const y = new Float64Array(n);
+    tous.forEach((a, k) => { const b = tous[(k + 1) % tous.length], d = mod(b[0] - a[0], n) || n; for (let j = 0; j < d; j++) { const x = j / d, e = b[2] ? borne((x - .04) / .92, 0, 1) : lisse(x); y[mod(Math.ceil(a[0]) + j, n)] = a[1] + (b[1] - a[1]) * e; } });
+    // on écarte en hauteur les rails qui se croisent
+    const paires = []; for (let i = 0; i < n; i += 2) for (let j = i + 10; j < n && j <= i + n - 10; j += 2) if (Math.abs(l[i][0] - l[j][0]) < 3.8 && Math.hypot(l[i][0] - l[j][0], l[i][1] - l[j][1]) < 3.8) paires.push([i, j]);
+    if (paires.length > 900) return null;
+    for (let tour = 0, pire = 1; pire; tour++) {
+      if ((tour === 12 && pire > 2) || tour === 50) { if (pire > .7) return null; break; } pire = 0; const pousse = new Float64Array(n), poids = new Float64Array(n);
+      for (const [i, j] of paires) { const d = y[i] - y[j], m = 4.4 - Math.abs(d); if (m <= .05) continue; pire = Math.max(pire, m); const e = m * .55 * (d >= 0 ? 1 : -1); for (const [q, v] of [[i, e], [j, -e]]) for (let o = 0, z = mod(q - 16, n); o < 33; o++) { const w = CLOCHE[o]; pousse[z] += v * w * w; poids[z] += w; if (++z === n) z = 0; } }
+      for (let i = 0; i < n; i++) if (poids[i]) y[i] += pousse[i] / Math.max(1, poids[i]);
+      for (let f = 0; f < 12; f++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, e = Math.abs(y[j] - y[i]) - .62; if (e > .01) { pire = Math.max(pire, e); const v = e / 2 * Math.sign(y[j] - y[i]); y[i] += v; y[j] -= v; } }
+    }
+    const bas = Math.min(...y) - 2; for (let i = 0; i < n; i++) y[i] -= bas; if (Math.max(...y) > g.plafond) return null;
+    // points de contrôle
+    const N = Math.min(g.max, Math.round(n / g.pas)), points = Array.from({ length: N }, (_, i) => { const x = i / N * n, a = Math.floor(x), b = (a + 1) % n, e = x - a; return [l[a][0] + (l[b][0] - l[a][0]) * e, y[a] + (y[b] - y[a]) * e, l[a][1] + (l[b][1] - l[a][1]) * e].map(v => Math.round(v * 100) / 100); });
+    const loopings = []; boucles.forEach(q => { const u = i => Math.round(mod(i, n) / n * N * 1000) / 1000 % N; loopings.push([u(q.i), q.r]); if (q.deux) loopings.push([u(q.i + 10), q.r]); });
+    return { points, loopings };
   }
-  /* Grand circuit pour l'horloge : la bille met à peu près une minute à en faire le tour, donc elle garde sa vraie allure. Même principe, avec
-     plus d'enroulements, plus larges et plus hauts. */
-  function tireLong(alea) {
-    const [w, m] = [[4, 1], [4, 3], [5, 1], [5, 2], [5, 3], [6, 1]][Math.floor(alea() * 6)], sens = alea() < .5 ? -1 : 1, a0 = alea() * TAU, moyen = 104 / w + alea() * 3, creux = moyen * (.3 + alea() * .16), large = 1 + alea() * .2;
-    const n = Math.round(48 + alea() * 6), haut = 26 + w * 2 + alea() * 4, montee = .74 + alea() * .05, vague = 1.2 + alea() * 1.8, rythme = 2 + Math.floor(alea() * 2);
-    return Array.from({ length: n }, (_, i) => {
-      const u = i / n, th = u * w * TAU + (alea() - .5) * .16, r = moyen + creux * Math.cos(m * th / w) + (alea() - .5) * 2.4;
-      const x = u < montee ? u / montee : 1 - (u - montee) / (1 - montee), douce = x * x * (3 - 2 * x) * .3 + x * .7;
-      return [Math.cos(th * sens + a0) * r * large, haut + (3 - haut) * douce + (u < montee && i % rythme ? vague : 0), Math.sin(th * sens + a0) * r / large].map(v => Math.round(v * 100) / 100);
-    });
-  }
-  function hasardLong(alea, faisCourbe) {
+  function tirage(alea, faisCourbe, g) {
+    const noms = Object.keys(FAMILLES); let nom;
     for (let essai = 0; essai < 1500; essai++) {
-      const points = tireLong(alea), p = piste(faisCourbe(points), points.length); if (!valable(p)) continue;
-      for (let k = 0; k < 24; k++) {
-        const cale = essaie(p, 2, 6);
-        if (cale < 0) { const { T } = horaire(p); if (T < 48 || T > 72) break; return { points, boosters: p.boosters.map(s => Math.round(p.uDe(s) * 1000) / 1000) }; }
-        let s = mod(p.depart + cale - 4, p.L), t = 0;
-        while (t++ < 40 && (p.boosters.some(b => Math.abs(ecart(s, b, p.L)) < 6) || Math.abs(ecart(s, p.depart, p.L)) < 5)) s = mod(s - 2, p.L);
+      if (essai % 40 === 0) nom = noms[Math.floor(alea() * noms.length)];   // on insiste un peu sur la même famille : sinon les plus faciles sortiraient toujours
+      const c = dessine(alea, g, nom); if (!c) continue;
+      const p = piste(faisCourbe(c.points), c.points.length, c.loopings); if (!valable(p)) continue;
+      for (let k = 0; k <= g.boosters; k++) {
+        const cale = essaie(p, g.tours, g.vmin);
+        if (cale < 0) { if (g === GENRES.grand) { const { T } = horaire(p); if (T < 50 || T > 68) break; } return { ...c, boosters: p.boosters.map(s => Math.round(p.uDe(s) * 1000) / 1000) }; }
+        let s = mod(p.depart + cale - 4, p.L), t = 0; const gene = () => p.boosters.some(b => Math.abs(ecart(s, b, p.L)) < 6) || Math.abs(ecart(s, p.depart, p.L)) < 5 || p.boucles.some(q => s > q.a - 3 && s < q.b + 3);
+        while (t++ < 60 && gene()) s = mod(s - 2, p.L);
         p.boosters.push(s);
       }
     }
     return null;
   }
+  const hasard = (alea, faisCourbe) => tirage(alea, faisCourbe, GENRES.petit), hasardLong = (alea, faisCourbe) => tirage(alea, faisCourbe, GENRES.grand);
   function valable(p) {
-    const pas = 3, { pos, tan, N, ds, L } = p;
+    const pas = 3, { pos, tan, N, ds, L, boucles } = p, ou = s => boucles.findIndex(q => s > q.a - 7 && s < q.b + 7);
     for (let i = 0; i < N; i += pas) {
+      const zone = ou(i * ds), k = i * 3; if (zone < 0) {
       if (Math.abs(tan[i * 3 + 1]) > .78) return false;
-      const j = ((i + 6) % N) * 3, k = i * 3, coude = tan[k] * tan[j] + tan[k + 1] * tan[j + 1] + tan[k + 2] * tan[j + 2];
-      if (coude < .72) return false;
+      const j = ((i + 6) % N) * 3, coude = tan[k] * tan[j] + tan[k + 1] * tan[j + 1] + tan[k + 2] * tan[j + 2];
+      if (coude < .72) return false; }
       for (let q = i + pas; q < N; q += pas) {
-        const d = (q - i) * ds; if (Math.min(d, L - d) < 9) continue;
+        const d = (q - i) * ds; if (Math.min(d, L - d) < 9 || (zone >= 0 && ou(q * ds) === zone)) continue;
         if (Math.hypot(pos[k] - pos[q * 3], pos[k + 1] - pos[q * 3 + 1], pos[k + 2] - pos[q * 3 + 2]) < 3.4) return false;
       }
     }
     return true;
   }
-  function hasard(alea, faisCourbe) {
-    for (let essai = 0; essai < 600; essai++) {
-      const points = tire(alea), p = piste(faisCourbe(points), points.length);
-      if (!valable(p)) continue;
-      for (let k = 0; k < 9; k++) {
-        const cale = essaie(p, 3, points.length < 17 ? 5 : 7);   // un peu d'allure même au sommet
-        if (cale < 0) { return { points, boosters: p.boosters.map(s => Math.round(p.uDe(s) * 1000) / 1000) }; }
-        let s = mod(p.depart + cale - 4, p.L), t = 0;
-        while (t++ < 20 && (p.boosters.some(b => Math.abs(ecart(s, b, p.L)) < 6) || Math.abs(ecart(s, p.depart, p.L)) < 5)) s = mod(s - 2, p.L);
-        p.boosters.push(s);
-      }
-    }
-    return null;
-  }
 
-  /* Ajouter ou retirer un point : les boosters, repérés par rapport aux points, restent à leur place. */
+  /* Ajouter ou retirer un point : boosters et loopings, repérés par rapport aux points, restent à leur place. */
+  const deplace = (c, points, f) => { const r = { points, boosters: c.boosters.map(f) }; if (c.loopings) r.loopings = c.loopings.map(([u, q]) => [f(u), q]); return r; };
   function insere(c, u, pos) {
     const i = Math.floor(u), f = borne(u - i, .001, .999);
-    return { points: [...c.points.slice(0, i + 1), pos, ...c.points.slice(i + 1)],
-      boosters: c.boosters.map(b => { const j = Math.floor(b), g = b - j; return j < i ? b : j > i ? b + 1 : g < f ? i + g / f * .999 : i + 1 + (g - f) / (1 - f) * .999; }) };
+    return deplace(c, [...c.points.slice(0, i + 1), pos, ...c.points.slice(i + 1)], b => { const j = Math.floor(b), g = b - j; return j < i ? b : j > i ? b + 1 : g < f ? i + g / f * .999 : i + 1 + (g - f) / (1 - f) * .999; });
   }
   function retire(c, i) {
     const n = c.points.length, avant = mod(i - 1, n), fusion = i === 0 ? n - 2 : i - 1;
-    return { points: c.points.filter((_, j) => j !== i),
-      boosters: c.boosters.map(b => { const j = Math.floor(b), g = b - j; return j === avant ? fusion + g / 2 : j === i ? fusion + .5 + g / 2 : j > i ? b - 1 : b; }) };
+    return deplace(c, c.points.filter((_, j) => j !== i), b => { const j = Math.floor(b), g = b - j; return j === avant ? fusion + g / 2 : j === i ? fusion + .5 + g / 2 : j > i ? b - 1 : b; });
   }
   /* Relit un circuit enregistré : rend null s'il est inutilisable. */
   function nettoie(c, long) {                                  // long : circuit d'horloge, plus grand que ce qu'on peut dessiner
-    const BORNES = long ? { xz: 80, bas: 0, haut: 80 } : { xz: 28, bas: 1, haut: 24 };
-    if (!c || !Array.isArray(c.points) || c.points.length < MIN_POINTS || c.points.length > (long ? 80 : MAX_POINTS)) return null;
+    const BORNES = long ? { xz: 150, bas: 0, haut: 80 } : { xz: 28, bas: 1, haut: 24 };
+    if (!c || !Array.isArray(c.points) || c.points.length < MIN_POINTS || c.points.length > (long ? 260 : MAX_POINTS)) return null;
     if (!c.points.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return null;
     const points = c.points.map(p => [borne(p[0], -BORNES.xz, BORNES.xz), borne(p[1], BORNES.bas, BORNES.haut), borne(p[2], -BORNES.xz, BORNES.xz)]);
-    return { points, boosters: (Array.isArray(c.boosters) ? c.boosters : []).filter(b => Number.isFinite(b) && b >= 0 && b < points.length).slice(0, long ? 30 : MAX_BOOSTERS) };
+    const u = b => Number.isFinite(b) && b >= 0 && b < points.length, r = { points, boosters: (Array.isArray(c.boosters) ? c.boosters : []).filter(u).slice(0, long ? 40 : MAX_BOOSTERS) };
+    if (Array.isArray(c.loopings)) r.loopings = c.loopings.filter(q => Array.isArray(q) && u(q[0]) && q[1] >= 2 && q[1] <= 6).slice(0, long ? 12 : MAX_LOOPINGS).map(q => [q[0], q[1]]);
+    return r;
   }
-  return { R, TIGE, ECART, ASSISE, PAS, BORNES, MAX_POINTS, MIN_POINTS, MAX_BOOSTERS, ECART_BOOSTERS, mod, borne, ecart, piste, bille, avance, essaie, horaire, valable, hasard, hasardLong, insere, retire, nettoie,
+  return { R, TIGE, ECART, ASSISE, PAS, BORNES, MAX_POINTS, MIN_POINTS, MAX_BOOSTERS, MAX_LOOPINGS, ECART_BOOSTERS, mod, borne, ecart, courbe, piste, bille, avance, essaie, horaire, valable, hasard, hasardLong, dessine, GENRES, FAMILLES, insere, retire, nettoie,
     CASE, BOUCLE, PIECES, MAX_PIECES, assemble, chocs, avantCale, hasardPieces, nettoiePieces };
 })();
 </script>
@@ -542,7 +625,7 @@ const lueur = (hex, force) => new THREE.MeshBasicMaterial({ color: couleur(hex, 
 let genre = 'pieces';                                          // 'libre' : montagnes russes (points de contrôle) · 'pieces' : créateur · 'horloge' : grand circuit du mode horloge, non modifiable
 let circuit, piste, tiges = [], attaches = null;
 const groupeBoosters = new THREE.Group(), groupeEdition = new THREE.Group(); scene.add(groupeBoosters, groupeEdition);
-const courbeDe = pts => new THREE.CatmullRomCurve3(pts.map(p => V(...p)), true, 'centripetal');
+const courbeDe = Circuit.courbe;
 const tmp = [0, 0, 0], enV = (tab, s, v) => { piste.lis(tab, s, tmp); return v.set(tmp[0], tmp[1], tmp[2]); };
 /* Une des deux tiges : la courbe du circuit, décalée de ±ECART le long de la binormale. */
 class Tige extends THREE.Curve {
@@ -556,9 +639,9 @@ const geoAttache = new THREE.TorusGeometry(ECART, .055, 6, 14, Math.PI), base = 
 function repere(s) { enV(piste.tan, s, T).normalize(); enV(piste.nor, s, N).normalize(); B.crossVectors(T, N).normalize(); enV(piste.pos, s, P); }
 function construit() {
   if (genre === 'pieces') piste = Circuit.assemble(circuit.pieces);
-  else { piste = Circuit.piste(courbeDe(circuit.points), circuit.points.length); piste.boosters = circuit.boosters.map(u => piste.sDe(u)); }
+  else { piste = Circuit.piste(courbeDe(circuit.points), circuit.points.length, circuit.loopings); piste.boosters = circuit.boosters.map(u => piste.sDe(u)); }
   tiges.forEach(t => { scene.remove(t); t.geometry.dispose(); });
-  tiges = [-1, 1].map(c => { const m = new THREE.Mesh(new THREE.TubeGeometry(new Tige(c), Math.min(1900, Math.round(piste.L * (piste.ouverte === undefined || genre === 'libre' ? 2.2 : 3))), TIGE, 10, !piste.ouverte), chrome); m.frustumCulled = false; scene.add(m); return m; });
+  tiges = [-1, 1].map(c => { const m = new THREE.Mesh(new THREE.TubeGeometry(new Tige(c), Math.min(2600, Math.round(piste.L * 3)), TIGE, 10, !piste.ouverte), chrome); m.frustumCulled = false; scene.add(m); return m; });
   const n = Math.round(piste.L / 2.6);
   if (attaches) { scene.remove(attaches); attaches.dispose(); }
   attaches = new THREE.InstancedMesh(geoAttache, chrome, n); attaches.frustumCulled = false; scene.add(attaches);
@@ -703,7 +786,7 @@ const marque = new THREE.Mesh(new THREE.TorusGeometry(.85, .06, 8, 40), surTout(
 /* Petites lueurs qui parcourent le rail : elles montrent le sens de la bille. */
 const NB_FLUX = 8, flux = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 10, 8), lueur(0xa8e8ff, 2), NB_FLUX); flux.frustumCulled = false; groupeEdition.add(flux);
 
-let sensPoignee = 1, sel = null;                                                // { quoi: 'point', i } | { quoi: 'booster', i } | { quoi: 'rail', s } | { quoi: 'piece', i }
+let sensPoignee = 1, sel = null;                                                // { quoi: 'point', i } | { quoi: 'booster', i } | { quoi: 'rail', s } | { quoi: 'looping', i } | { quoi: 'piece', i }
 function placePoints() {
   while (points.children.length > circuit.points.length) points.remove(points.children[points.children.length - 1]);
   while (points.children.length < circuit.points.length) { const m = new THREE.Mesh(geoPoint, matPoint); m.renderOrder = 4; points.add(m); }
@@ -744,16 +827,33 @@ function garde() { try { localStorage.setItem(CLES[genre], JSON.stringify(circui
 function memo() { histoire.push(copie(circuit)); if (histoire.length > 60) histoire.shift(); }
 function change(c) { if (c) circuit = c; construit(); videGaine(surApercu); choisit(); if (jeu.mode === 'edition') remetBille(); garde(); majBoutons(); }
 const PREMIER = ['droite', 'descente', 'descente', 'looping', 'virage-g', 'tube', 'virage-g', 'booster', 'looping', 'bosse', 'spirale-d', 'droite', 'virage-d', 'descente', 'virage-d', 'droite'];
-const depart = () => genre === 'pieces' ? { pieces: [...PREMIER] } : genre === 'horloge' ? auHasard() || Circuit.hasard(Jeu.alea(26), courbeDe) : Circuit.hasard(Jeu.alea(26), courbeDe);
-const auHasard = () => genre === 'horloge' ? Circuit.hasardLong(Math.random, courbeDe) : genre === 'pieces' ? Circuit.hasardPieces(Math.random) : Circuit.hasard(Math.random, courbeDe);
-function lisCircuit() { let c = null; try { c = JSON.parse(localStorage.getItem(CLES[genre])); } catch (e) {} return (genre === 'pieces' ? Circuit.nettoiePieces(c) : Circuit.nettoie(c, genre === 'horloge')) || depart(); }
-function choisit() { videGaine(surChoix); if (sel && sel.quoi === 'piece') gaine(surChoix, piste.s[sel.i], piste.s[sel.i + 1]); }
+/* Les premières montagnes russes, celles que l'utilisatrice a aimées : à garder telles quelles. */
+const PREMIERES = {points:[[-14.46,14.25,-12.84],[4.05,15.12,-16.65],[17.24,12.49,-9.93],[15.84,12.99,6.27],[3.7,10.1,10.59],[-5.92,10.44,8.02],[-8.65,7.49,0.51],[-4.71,7.86,-4.43],[0.15,5.05,-7.28],[10.43,5.66,-4.18],[12.95,3.18,3.65],[4.51,4.79,11.87],[-10.88,8.15,12.25],[-23.43,11.65,2.24]],boosters:[1.092,12.588]};
+const depart = () => genre === 'pieces' ? { pieces: [...PREMIER] } : genre === 'horloge' ? Circuit.hasardLong(Jeu.alea(GRAINE), courbeDe) : copie(PREMIERES);
+const auHasard = () => genre === 'pieces' ? Circuit.hasardPieces(Math.random) : Circuit.hasard(Math.random, courbeDe);
+/* Trouver un grand circuit prend parfois plusieurs secondes : un ouvrier (Worker) en prépare toujours un d'avance, sans figer la bille. */
+const GRAINE = 77; let ouvrier = null, reserve = null, attendu = false;
+function prepare() {
+  if (reserve || ouvrier) return;
+  try {
+    const url = URL.createObjectURL(new Blob([$('logique').textContent, '\npostMessage(Circuit.hasardLong(Math.random, Circuit.courbe));'], { type: 'text/javascript' })), fini = () => { ouvrier.terminate(); URL.revokeObjectURL(url); ouvrier = null; };
+    ouvrier = new Worker(url); ouvrier.onmessage = e => { reserve = e.data; fini(); if (attendu) grandCircuit(); }; ouvrier.onerror = () => { fini(); if (attendu) { reserve = Circuit.hasardLong(Math.random, courbeDe); grandCircuit(); } };
+  } catch (e) { ouvrier = null; reserve = Circuit.hasardLong(Math.random, courbeDe); }
+}
+function grandCircuit() {
+  if (!reserve) { attendu = true; dit('Je dessine un nouveau circuit…', 20); prepare(); if (!reserve) return; }
+  const c = reserve; reserve = null; attendu = false; tait(); if (genre === 'horloge') nouveau(c); setTimeout(prepare, 1500);
+}
+function lisCircuit() { let c = null; try { c = JSON.parse(localStorage.getItem(CLES[genre])); } catch (e) {}
+  if (genre === 'horloge' && c && !c.loopings) c = null;        // grand circuit d'avant les loopings : on repart sur un plus varié
+  return (genre === 'pieces' ? Circuit.nettoiePieces(c) : Circuit.nettoie(c, genre === 'horloge')) || depart(); }
+function choisit() { videGaine(surChoix); if (sel && sel.quoi === 'piece') gaine(surChoix, piste.s[sel.i], piste.s[sel.i + 1]); else if (sel && sel.quoi === 'looping') gaine(surChoix, piste.boucles[sel.i].a, piste.boucles[sel.i].b); }
 /* Passe du créateur aux montagnes russes et retour. Chaque genre garde son propre circuit enregistré. */
 function changeGenre(g) { garde(); genre = g; histoire = []; sel = null; if (jeu.mode === 'suivi') edite(); change(lisCircuit()); cadre(true); }
 /* L'horloge a son propre circuit ; en sortant, on retrouve celui qu'on modifiait. */
 function entreHorloge() {
   if (genre !== 'horloge') { garde(); try { localStorage.setItem(CLES.avant, genre); } catch (e) {} genre = 'horloge'; }
-  histoire = []; sel = null; circuit = lisCircuit(); construit(); garde(); lance(true);
+  histoire = []; sel = null; circuit = lisCircuit(); construit(); garde(); lance(true); setTimeout(prepare, 1500);
 }
 function sortHorloge() { garde(); genre = 'libre'; try { if (localStorage.getItem(CLES.avant) === 'pieces') genre = 'pieces'; } catch (e) {} circuit = lisCircuit(); construit(); garde(); edite(); cadre(false); retour = null; orbite.enabled = true; }
 function nouveau(c) {
@@ -783,9 +883,9 @@ function majBoutons() {
     $('aide').textContent = nbChocs ? 'En rouge : ces pièces se rentrent dedans' : sel ? 'La prochaine pièce ira juste après celle-ci' : piste.ouverte ? 'Touche une pièce pour l\'ajouter au bout' : 'Boucle fermée ! Touche le rail pour changer une pièce';
     return;
   }
-  $('b-point').disabled = circuit.points.length >= Circuit.MAX_POINTS; $('b-booster').disabled = circuit.boosters.length >= Circuit.MAX_BOOSTERS;
+  $('b-point').disabled = circuit.points.length >= Circuit.MAX_POINTS; $('b-booster').disabled = circuit.boosters.length >= Circuit.MAX_BOOSTERS; $('b-looping').disabled = (circuit.loopings || []).length >= Circuit.MAX_LOOPINGS;
   $('b-suppr').disabled = !sel || sel.quoi === 'rail' || (sel.quoi === 'point' && circuit.points.length <= Circuit.MIN_POINTS);
-  $('aide').textContent = !sel ? 'Touche un point, un booster ou le rail' : sel.quoi === 'point' ? 'Glisse le point à plat, la flèche règle sa hauteur' : sel.quoi === 'booster' ? 'Glisse le booster le long du rail' : 'Ajoute ici un point ou un booster';
+  $('aide').textContent = !sel ? 'Touche un point, un booster ou le rail' : sel.quoi === 'point' ? 'Glisse le point à plat, la flèche règle sa hauteur' : sel.quoi === 'booster' ? 'Glisse le booster le long du rail' : sel.quoi === 'looping' ? 'Ce looping demande de l\'élan : une descente ou un booster avant' : 'Ajoute ici un point, un booster ou un looping';
 }
 /* Au doigt levé plutôt qu'au clic : Chromium avale parfois le clic d'un toucher qui suit de près un glisser (vécu : La Bille de Minuit). */
 function appui(id, f) {
@@ -818,9 +918,9 @@ appui('b-vide', () => { $('reglages').hidden = true; if (jeu.mode === 'suivi') e
 appui('b-mode', () => jeu.mode === 'edition' ? lance() : genre === 'horloge' ? sortHorloge() : edite());
 appui('b-horloge', entreHorloge);
 appui('b-camera', () => { fixe = !fixe; try { localStorage.setItem('circuitNeonFixe', fixe ? '1' : '0'); } catch (e) {} if (fixe) cadre(true); else suitBille(); majBoutons(); });
-appui('b-hasard', () => { nouveau(auHasard()); });
+appui('b-hasard', () => { if (genre === 'horloge') grandCircuit(); else nouveau(auHasard()); });
 const ici = () => {                                            // où ajouter : la sélection, sinon le rail le plus proche du centre de l'écran
-  if (sel) return sel.quoi === 'rail' ? sel.s : sel.quoi === 'booster' ? piste.boosters[sel.i] + 5 : piste.sDe(sel.i + .5);
+  if (sel) return sel.quoi === 'rail' ? sel.s : sel.quoi === 'booster' ? piste.boosters[sel.i] + 5 : sel.quoi === 'looping' ? piste.boucles[sel.i].a - 5 : piste.sDe(sel.i + .5);
   return railProche(ecran.w / 2, ecran.h * .45).s;
 };
 appui('b-point', () => {
@@ -832,9 +932,14 @@ appui('b-booster', () => {
   if (piste.boosters.some(b => Math.abs(ecart(b, s, piste.L)) < Circuit.ECART_BOOSTERS)) return dit('Il y a déjà un booster juste là.');
   memo(); circuit.boosters.push(piste.uDe(s)); sel = { quoi: 'booster', i: circuit.boosters.length - 1 }; change();
 });
+appui('b-looping', () => {
+  const s = mod(ici(), piste.L), l = circuit.loopings || [];
+  if (piste.boucles.some(q => s > q.a - 9 && s < q.b + 9)) return dit('Il y a déjà un looping juste là.');
+  memo(); circuit.loopings = [...l, [Math.round(piste.uDe(s) * 1000) / 1000 % circuit.points.length, 2.6]]; sel = { quoi: 'looping', i: l.length }; change(); recadre();
+});
 appui('b-suppr', () => {
   if (!sel || sel.quoi === 'rail') return;
-  memo(); const c = sel.quoi === 'point' ? Circuit.retire(circuit, sel.i) : { points: circuit.points, boosters: circuit.boosters.filter((_, i) => i !== sel.i) };
+  memo(); const c = sel.quoi === 'point' ? Circuit.retire(circuit, sel.i) : { ...circuit, [sel.quoi + 's']: circuit[sel.quoi + 's'].filter((_, i) => i !== sel.i) };
   sel = null; change(c);
 });
 function annule() { if (!histoire.length) return; sel = null; change(histoire.pop()); recadre(); }
@@ -885,7 +990,7 @@ toile.addEventListener('pointerdown', e => {
   if (!c) return;
   orbite.enabled = false; toile.setPointerCapture(e.pointerId);
   prise = { ...c, id: e.pointerId, avant: copie(circuit), bouge: false };
-  if (c.quoi !== 'hauteur') { sel = { quoi: c.quoi, i: c.i }; majBoutons(); }
+  if (c.quoi !== 'hauteur') { sel = { quoi: c.quoi, i: c.i }; choisit(); majBoutons(); }
   if (c.quoi !== 'booster') {
     const p = a2.set(...circuit.points[c.i]);
     if (c.quoi === 'point') plan.setFromNormalAndCoplanarPoint(HAUT, p);
@@ -908,13 +1013,15 @@ toile.addEventListener('pointermove', e => {
   if (prise.quoi === 'hauteur') p[1] = r(borne(touche.y, bas, haut)); else { p[0] = r(borne(touche.x, -xz, xz)); p[2] = r(borne(touche.z, -xz, xz)); }
   aRefaire = true;                                             // reconstruit une fois par image, pas une fois par mouvement
 });
+/* Toucher un looping le choisit, toucher le rail ailleurs marque l'endroit. */
+function surRail(s) { const i = piste.boucles.findIndex(q => s > q.a - 1 && s < q.b + 1); return i < 0 ? { quoi: 'rail', s } : { quoi: 'looping', i }; }
 function lache(e) {
   if (prise && e.pointerId === prise.id) {
     if (prise.bouge) { histoire.push(prise.avant); aRefaire = false; change(); }
     prise = null; geste = null; orbite.enabled = jeu.mode === 'edition'; return;
   }
   if (geste && e.pointerId === geste.id) {
-    if (!geste.bouge && e.type === 'pointerup' && jeu.mode === 'edition') { const [x, y] = lieu(e), r = railProche(x, y); sel = r.d > 26 ? null : genre === 'libre' ? { quoi: 'rail', s: r.s } : { quoi: 'piece', i: piste.pieceEn(r.s) }; choisit(); majBoutons(); }
+    if (!geste.bouge && e.type === 'pointerup' && jeu.mode === 'edition') { const [x, y] = lieu(e), r = railProche(x, y); sel = r.d > 26 ? null : genre === 'libre' ? surRail(r.s) : { quoi: 'piece', i: piste.pieceEn(r.s) }; choisit(); majBoutons(); }
     geste = null;
   }
 }
@@ -946,8 +1053,8 @@ const vueEdition = { p: V(0, 0, 0), c: V(0, 0, 0) }, regard = V(0, 0, 0);
 const reperes = () => { const l = []; for (let i = 0; i < piste.N; i += 5) l.push([piste.pos[i * 3], piste.pos[i * 3 + 1], piste.pos[i * 3 + 2]]); return l; };
 /* Bord gauche utile : la palette occupe la gauche sur grand écran. */
 const murEcran = () => { const b = $('palette'); return !b.hidden && b.offsetWidth < 220 ? 2 * (b.offsetLeft + b.offsetWidth) / ecran.w - 1 : -1; };
-/* Haut utile : sous l'heure en mode horloge. */
-const plafond = () => jeu.horloge ? 1 - 2 * ($('horloge').offsetTop + $('horloge').offsetHeight) / ecran.h - .04 : .73;
+/* Haut utile : sous l'heure en mode horloge, sous le choix du genre en édition. */
+const plafond = () => { const h = jeu.horloge ? $('horloge') : $('genres'); return Math.min(.8, 1 - 2 * Math.max(54, h.offsetTop + h.offsetHeight) / ecran.h - .04); };
 const solEcran = () => 1 - 2 * $('bas').offsetTop / ecran.h;    // haut des boutons, de -1 (bas de l'écran) à 1
 /* Après une pièce ajoutée : on ne bouge la vue que si le circuit en sort, et on garde l'angle choisi. */
 function recadre() { camera.updateMatrixWorld(); const sol = solEcran(); if (retour || !reperes().every(p => { a1.set(...p).project(camera); return a1.z < 1 && a1.x < .93 && a1.x > murEcran() + .05 && a1.y < plafond() + .03 && a1.y > sol; })) cadre(true, true); }
@@ -977,9 +1084,12 @@ function cadre(doux, memeAngle) {
 const cote = V(0, 0, 0), recul = V(0, 0, 0);
 function cible(p, c) {
   const etroit = Math.min(1, camera.aspect), s = piste.ouverte ? jeu.b.d : mod(piste.depart + jeu.b.d, piste.L), i = genre === 'pieces' ? piste.pieceEn(s) : -1;
-  if (i >= 0 && circuit.pieces[i] === 'looping') {
-    const e = piste.entrees[i], a = e.cap * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a), k = 1.35 - .35 * etroit;   // (dx, dz) : sens d'entrée
-    c.set(e.x + dx * 4, e.y + Circuit.BOUCLE, e.z + dz * 4); p.copy(c); p.x += (-dx * 5 + dz * 6.5) * k; p.z += (-dz * 5 - dx * 6.5) * k; p.y += 1.2; c.lerp(bille.position, .55);
+  const boucle = piste.boucles && piste.boucles.find(q => s > q.a - 2 && s < q.b + 2);
+  if (boucle || (i >= 0 && circuit.pieces[i] === 'looping')) {
+    let dx, dz, k = 1.35 - .35 * etroit;                       // (dx, dz) : sens d'entrée
+    if (boucle) { const [x, , z] = boucle.sens, h = Math.hypot(x, z) || 1; dx = x / h; dz = z / h; k *= boucle.r / Circuit.BOUCLE; c.set(...boucle.centre); }
+    else { const e = piste.entrees[i], a = e.cap * Math.PI / 2; dx = Math.sin(a); dz = Math.cos(a); c.set(e.x + dx * 4, e.y + Circuit.BOUCLE, e.z + dz * 4); }
+    p.copy(c); p.x += (-dx * 5 + dz * 6.5) * k; p.z += (-dz * 5 - dx * 6.5) * k; p.y += 1.2; c.lerp(bille.position, .55);
   } else {
     cote.crossVectors(T, HAUT).normalize().negate();
     p.copy(bille.position).addScaledVector(T, -7.4).addScaledVector(cote, -(1.4 + 1.9 * etroit)).addScaledVector(HAUT, 3.5);
@@ -1008,7 +1118,7 @@ function edite() {
   const cale = jeu.recul || jeu.arret ? piste.depart + jeu.b.loin - (genre === 'libre' ? 4 : 0) : null;   // la bille a calé : on montre où mettre le booster
   jeu.mode = 'edition'; jeu.horloge = false; jeu.rythme = 1; DUREE = .75; groupeEdition.visible = true; tait(); remetBille();
   if (cale === null) sel = null;
-  else if (genre === 'libre') sel = { quoi: 'rail', s: mod(cale, piste.L) };
+  else if (genre === 'libre') { const s = mod(cale, piste.L), q = piste.boucles.find(q => s > q.a - 5 && s < q.b + 2); sel = { quoi: 'rail', s: mod(q ? q.a - 6 : s, piste.L) }; }
   else { const i = Circuit.avantCale(piste, piste.ouverte ? cale : mod(cale, piste.L)); sel = i < 0 ? null : { quoi: 'piece', i }; }
   choisit();
   if (fixe && !retour) { vueEdition.p.copy(camera.position); vueEdition.c.copy(orbite.target); }
@@ -1138,7 +1248,7 @@ function boucle(t) {
 {
   try { const g = localStorage.getItem(CLES.genre); if (g === 'horloge') genre = g; else if (g === 'libre' || (!g && localStorage.getItem(CLES.libre))) genre = 'libre'; /* un circuit d'avant les pièces : on rouvre dessus */ } catch (e) {}
   circuit = lisCircuit(); MT.fillIcons();
-  taille(); construit(); placeBille(); cadre(false); majBoutons(); $('attente').remove(); if (genre === 'horloge') lance();   // l'appli rouverte (ou rechargée à minuit par pwa.js) reste une horloge
+  taille(); construit(); placeBille(); cadre(false); majBoutons(); $('attente').remove(); if (genre === 'horloge') { lance(); setTimeout(prepare, 1500); }   // l'appli rouverte (ou rechargée à minuit par pwa.js) reste une horloge
   requestAnimationFrame(boucle);
   addEventListener('DOMContentLoaded', () => { taille(); cadre(false); });   // pwa.js pose le zoom du mode ordinateur à ce moment-là, après ce module
   if (new URLSearchParams(location.search).has('test')) window.essai = { orbite, get fixe() { return fixe; }, jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get genre() { return genre; }, autour, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
