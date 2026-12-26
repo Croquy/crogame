@@ -77,8 +77,20 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
     await passe(3); const d1 = (await etat()).dist; if (!tactile) { await p.mouse.move(700, 300); for (let i = 0; i < 5; i++) await p.mouse.wheel(0, 200); } else { const [x, y] = vers([190, 300]), t = (type, k) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: k ? [{ x: x - k, y, id: 0 }, { x: x + k, y, id: 1 }] : [] }); await t('touchStart', 90); for (let k = 80; k >= 40; k -= 10) await t('touchMove', k); await t('touchEnd'); }
     await passe(3); const d2 = (await etat()).dist; assert.ok(d2 > d1 * 1.2, 'le zoom ne recule pas : ' + d1 + ' / ' + d2);
     const avant = (await etat()).points; await bouton('b-hasard'); await passe(.2); e = await etat(); assert.notStrictEqual(e.points, avant); assert.strictEqual(e.genre, 'horloge'); assert.strictEqual(e.heure, e.vraie);
-    await p.reload(); await pret(); await p.waitForTimeout(500); assert.strictEqual((await etat()).points, e.points, 'circuit de l\'horloge gardé'); assert.strictEqual((await etat()).genre, 'horloge');
+    await p.reload(); await pret(); await p.waitForTimeout(500); assert.strictEqual((await etat()).points, e.points, 'circuit de l\'horloge gardé'); assert.strictEqual((await etat()).genre, 'horloge'); await fixe();
     await bouton('b-mode'); await passe(1); const b = await lis(); assert.strictEqual(b.mode, 'edition'); assert.deepStrictEqual(b.c, a.c, 'circuit d\'avant rendu');
+  }
+
+  // caméra fixe : tout le circuit à l'écran, sous l'heure ; rien ne bouge tout seul, on tourne et on dézoome soi-même
+  async function fixe() {
+    const vue = () => p.evaluate(() => { essai.camera.updateMatrixWorld(); const P = essai.piste, v = document.getElementById('vue'), l = []; for (let i = 0; i < P.N; i += 6) l.push(essai.projette(...P.lis(P.pos, i * P.ds, []))); const x = l.map(q => q ? q[0] : -1e4), y = l.map(q => q ? q[1] : -1e4), h = document.getElementById('horloge');
+      return { bords: [Math.min(...x), v.clientWidth - Math.max(...x), Math.min(...y) - (h.hidden ? 40 : h.offsetTop + h.offsetHeight), document.getElementById('bas').offsetTop - Math.max(...y)], cam: essai.camera.position.toArray(), d: essai.jeu.b.d }; });
+    const ecart = (a, b) => Math.hypot(...a.cam.map((q, i) => q - b.cam[i]));
+    await bouton('b-camera'); await passe(1.5); const a = await vue(); assert.ok(a.bords.every(q => q > 0), 'circuit coupé en caméra fixe : ' + a.bords); await photo('fixe');
+    await passe(4); const b = await vue(); assert.ok(ecart(a, b) < .05, 'la caméra fixe bouge de ' + ecart(a, b)); assert.notStrictEqual(a.d, b.d);
+    const vide = tactile ? [60, 200] : [1100, 250]; await tire(vide, 50 * zoom, 0); await passe(3); const c = await vue(); assert.ok(ecart(b, c) > 2, 'la vue fixe ne tourne pas à la main'); await passe(5); assert.ok(ecart(c, await vue()) < .05, 'la vue revient toute seule');
+    await bouton('b-hasard'); await passe(1.5); const d = await vue(); assert.ok(d.bords.every(q => q > 0), 'nouveau circuit coupé : ' + d.bords);
+    await bouton('b-camera'); await passe(3); const e = await p.evaluate(() => essai.camera.position.distanceTo({ x: essai.piste.lis(essai.piste.pos, essai.piste.depart + essai.jeu.b.d, [])[0], y: essai.piste.lis(essai.piste.pos, essai.piste.depart + essai.jeu.b.d, [])[1], z: essai.piste.lis(essai.piste.pos, essai.piste.depart + essai.jeu.b.d, [])[2] })); assert.ok(e < 60, 'ne resuit pas la bille : ' + e);
   }
 
   // tout tient dans l'écran
@@ -109,6 +121,7 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
   await passe(60); assert.ok((await lis()).b.d > 400, 'le circuit de départ ne boucle pas');
   // circuit aléatoire pendant le suivi : la bille repart
   await bouton('b-hasard'); const h = await lis(); assert.notDeepStrictEqual(h.c, a.c); assert.strictEqual(h.mode, 'suivi'); assert.ok(h.b.d < 30);
+  await fixe();
   await bouton('b-mode'); await passe(1.5); assert.strictEqual((await lis()).mode, 'edition');
   // sans booster : la bille cale, le jeu montre où en mettre un, et ça suffit à aller plus loin
   await p.evaluate(() => { const c = JSON.parse(JSON.stringify(essai.circuit)); c.boosters = []; localStorage.setItem('circuitNeon', JSON.stringify(c)); window.save = () => {}; }); await p.reload(); await pret(); await p.waitForTimeout(300);
