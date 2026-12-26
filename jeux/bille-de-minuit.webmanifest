@@ -1,0 +1,31 @@
+{
+  "id": "./bille-de-minuit.html",
+  "name": "La Bille de Minuit",
+  "short_name": "Bille de Minuit",
+  "description": "Construis des circuits à bille et regarde-les se dérouler.",
+  "lang": "fr",
+  "start_url": "./bille-de-minuit.html",
+  "scope": "./bille-de-minuit.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0a1a",
+  "theme_color": "#0d0a1a",
+  "icons": [
+    {
+      "src": "../icons/bille-de-minuit-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../icons/bille-de-minuit-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "../icons/bille-de-minuit-mask-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

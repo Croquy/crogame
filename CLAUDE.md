@@ -23,6 +23,7 @@ Ce CLAUDE.md l'emporte en cas de désaccord. Le mode appli mobile est décrit l�
 | Roche to Gem (idle + physique : roches, broyeur, robots, gemmes) | `jeux/roche-to-gem.html` + `.js` | `docs/roche-to-gem.md`, idées de niveaux `docs/roche-to-gem-niveaux.md`, à faire `docs/roche-to-gem-a-faire.md` |
 | Bus Jam (prototype : puzzle de parking, bus-animaux) | `jeux/bus-jam.html` + `.js` | `docs/bus-jam.md` |
 | Timbres cachés (prototype : objets cachés, on plonge de timbre en timbre) | `jeux/timbres-caches.html` + `.js` | `docs/timbres-caches.md` |
+| La Bille de Minuit (prototype : circuits à bille, dominos, atelier libre) | `jeux/bille-de-minuit.html` + `.js` | `docs/bille-de-minuit.md` |
 | Idées de jeux à venir (feuille de route, ordre conseillé) | — | `docs/idees-jeux.md` |
 | Images générées (Flux) : consignes, prompts, quota | `jeux/img/` | `docs/images-flux.md` |
 
@@ -56,7 +57,7 @@ Quand on crée ou change beaucoup un jeu sans fiche, lui en écrire une (`docs/<
 - Pas de voile bleu au toucher sur Android : `-webkit-tap-highlight-color: transparent` dans chaque page (vécu : Brick
   Workshop, l'atelier se couvrait d'un voile bleu pendant qu'on frottait, pris pour une pause).
 - **Sons et vibrations toujours réglables** : tout jeu qui fait du bruit ou vibre (`navigator.vibrate`) a un interrupteur son et un interrupteur
-  vibration dans ses réglages (mémorisés en `localStorage`). L'utilisateur joue sans son ni vibration. Aujourd'hui seul Roche to Gem a un son (réglage présent).
+  vibration dans ses réglages (mémorisés en `localStorage`). L'utilisateur joue sans son ni vibration. Aujourd'hui Roche to Gem et La Bille de Minuit ont un son (réglage présent).
 - Pas de zoom au double tap (viewport `maximum-scale=1, user-scalable=no` + `touch-action: manipulation`
   + garde-fou en JS dans les jeux, car Brave peut forcer le zoom : `Jeu.antiZoom()`).
 - **Briques communes des jeux : `jeux/jeu-mobile.js`** (copie du snippet `snippets/jeu-mobile.js` de `Ref_coding` : le corriger là-bas
