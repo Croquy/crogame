@@ -49,3 +49,36 @@ test('sauvegarde illisible refusée, valeurs hors bornes ramenées', () => {
   const c = C.nettoie({ points: [[99, 99, -99], [0, -5, 0], [1, 2, 3], [4, 5, 6]], boosters: [1, 9, 'x', -1] });
   assert.deepStrictEqual(c.points[0], [28, 24, -28]); assert.deepStrictEqual(c.boosters, [1]);
 });
+
+// ── Pièces ──
+const NOMS = Object.keys(C.PIECES), v3 = (a, i) => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]], pt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+test('pièces : toutes les paires se raccordent sans coude ni torsion', () => {
+  for (const a of NOMS) for (const b of NOMS) {
+    const p = C.assemble(['droite', a, b, 'droite']);
+    for (let i = 1; i < p.N; i++) { assert.ok(pt(v3(p.tan, i), v3(p.tan, i - 1)) > .97, `${a} ${b} coude`); assert.ok(pt(v3(p.nor, i), v3(p.nor, i - 1)) > .97, `${a} ${b} torsion`); }
+    assert.ok(p.nor[(p.N - 1) * 3 + 1] > .999, a + ' ' + b + ' : sort à plat');
+  }
+});
+test('looping : la bille est tête en bas au sommet, les tiges ne vrillent pas, il faut de l\'élan', () => {
+  const p = C.assemble(['droite', 'looping', 'droite']); let min = 1, haut = 0;
+  for (let i = 0; i < p.N; i++) { min = Math.min(min, p.nor[i * 3 + 1]); haut = Math.max(haut, p.pos[i * 3 + 1]); assert.ok(Math.abs(p.bin[i * 3 + 1]) < .3, 'tiges de niveau'); }
+  assert.ok(min < -.99); assert.ok(Math.abs(haut - 2 * C.BOUCLE) < .05); assert.deepStrictEqual(C.chocs(p), []);
+  const cale = C.essaie(p, 1); assert.ok(cale > p.s[1]); assert.strictEqual(C.avantCale(p, cale), 0);
+  assert.strictEqual(C.essaie(C.assemble(['droite', 'booster', 'looping', 'droite']), 1), -1, 'un booster suffit'); assert.strictEqual(C.essaie(C.assemble(['droite', 'descente', 'descente', 'looping']), 1), -1, 'deux descentes suffisent');
+});
+test('une boucle de pièces se referme, sinon le circuit reste ouvert', () => {
+  const carre = ['virage-g', 'virage-g', 'virage-g', 'virage-g'];
+  assert.strictEqual(C.assemble(carre).ouverte, false); assert.strictEqual(C.assemble(carre.slice(1)).ouverte, true); assert.strictEqual(C.assemble([...carre.slice(0, 3), 'descente', 'virage-g']).ouverte, true);
+  const p = C.assemble(carre), b = C.bille(p); for (let i = 0; i < 240 * 3; i++) C.avance(b, p, C.PAS); assert.ok(b.v < 5 && b.v > 0);
+});
+test('chocs : une pièce qui en traverse une autre est signalée, un passage un étage plus bas non', () => {
+  const croise = ['droite', 'droite', 'droite', 'virage-g', 'virage-g', 'virage-g', 'droite', 'droite'];
+  assert.ok(C.chocs(C.assemble(croise)).length); assert.deepStrictEqual(C.chocs(C.assemble(['droite', 'droite', 'droite', 'virage-g', 'descente', 'virage-g', 'virage-g', 'droite', 'droite', 'droite'])), []);
+  assert.deepStrictEqual(C.chocs(C.assemble(['droite', 'spirale-g', 'droite', 'spirale-d', 'droite', 'looping', 'looping', 'droite'])), []);
+});
+test('circuits de pièces au hasard : la bille va au bout, rien ne se touche', () => {
+  for (let g = 1; g <= 25; g++) { const c = C.hasardPieces(Jeu.alea(g * 613)); assert.ok(c, 'graine ' + g); const p = C.assemble(c.pieces); assert.strictEqual(C.essaie(p, 1), -1); assert.deepStrictEqual(C.chocs(p), []); assert.deepStrictEqual(C.nettoiePieces(c), c); }
+});
+test('pièces enregistrées : inconnues retirées, vide refusé', () => {
+  assert.deepStrictEqual(C.nettoiePieces({ pieces: ['droite', 'x', 3, 'toString', 'looping'] }), { pieces: ['droite', 'looping'] }); for (const x of [null, {}, { pieces: [] }, { pieces: 'droite' }]) assert.strictEqual(C.nettoiePieces(x), null);
+});

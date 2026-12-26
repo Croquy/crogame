@@ -4,17 +4,27 @@ Page : `jeux/circuit-neon.html` (tout le jeu dans un seul fichier, demandé par 
 Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un circuit en 3D fait de deux tiges chromées, puis on suit la bille. Le nom est provisoire.
 
 ## Le jeu
-- **Édition** : points de contrôle d'une `CatmullRomCurve3` fermée. Glisser un point le déplace à plat, la flèche au-dessus règle sa hauteur. Toucher le rail choisit
-  un endroit où ajouter un point ou un booster. Un booster se glisse le long du rail. Annuler (60 étapes). Vide : tourner la vue ; deux doigts ou molette : zoomer.
-- **Suivi** : la bille part du point le plus haut (portail violet) et tourne en boucle. Si elle cale, un message le dit, et le retour en édition montre où mettre un booster.
-- **Circuit aléatoire** : remplace le circuit (annulable). Toujours faisable : rails écartés, et des boosters ajoutés jusqu'à ce que la bille tienne 3 tours.
+- **Pièces** (par défaut, demandé par l'utilisatrice le 26/12/2026) : toucher une pièce de la palette l'ajoute au bout, ou juste après la pièce choisie (toucher le rail pour en choisir une).
+  Retourner (gauche/droite, montée/descente), Supprimer, Annuler. 11 pièces : tout droit, gauche, droite, descente, montée, bosse, looping, spirale G et D, tube, booster.
+  Circuit ouvert : la bille entre dans le portail rose et ressort au portail violet. Si le bout rejoint le départ, le circuit se ferme tout seul et la bille tourne.
+  Des pièces qui se rentrent dedans deviennent rouges (la bille passe quand même).
+- **Dessin libre** (Réglages) : la première version, points de contrôle d'une `CatmullRomCurve3` fermée. Glisser un point à plat, la flèche règle sa hauteur ; toucher le rail pour ajouter un point ou un booster.
+- **Vue** : clic droit, clic molette ou clic gauche dans le vide la tournent, molette zoome, Maj + glisser déplace. Au doigt : un doigt tourne, deux zooment. Pendant que la bille roule, les mêmes gestes
+  tournent autour d'elle (la vue se remet derrière après 2,5 s).
+- **Suivi** : si la bille cale, un message le dit, et le retour en édition choisit l'endroit où mettre un booster. Dans un looping, la caméra le regarde de côté.
+- **Circuit aléatoire** : remplace le circuit (annulable). Toujours faisable, vérifié par simulation. En pièces : au moins 2 loopings, un tube et une spirale.
 - Pas de son ni de vibration.
+
+## Pièces (`PIECES`, `assemble()`)
+- Chaque pièce donne position ET normale dans son repère, sur une grille (`CASE` 4, `ETAGE` 3) : une boucle peut se refermer exactement. Ajouter une pièce : une ligne dans `PIECES`, une dans `PALETTE`.
+- Entrée et sortie à plat, sauf deux pentes ou deux virages identiques à la suite (pas de palier).
+- Looping : la normale vise le centre du cercle, donc les tiges ne se tordent pas. Il faut environ 10,2 d'élan en bas : deux descentes ou un booster avant. La bille n'en tombe pas : sans élan, elle redescend.
 
 ## Physique (bloc `<script id="logique">`, sans DOM ni Three.js, lu tel quel par les tests)
 - La bille est **collée à la courbe** : une seule dimension, la distance parcourue. Pente, frottements, boosters. Elle ne peut pas dérailler, même trop vite dans un virage.
 - Gravité × 5/7 (boule pleine qui roule). Pas fixe de 1/240 s. Le booster pousse toujours vers l'avant, sur ± `ZONE`.
-- Repère du rail : la normale suit la courbe avec un rappel vers le haut, penchée dans les virages. Pas de repère de Frenet (il se retourne). Un looping se dessine, mais les tiges s'y
-  tordent pour rester à l'endroit.
+- Repère du rail : la normale suit la courbe avec un rappel vers le haut, penchée dans les virages. Pas de repère de Frenet (il se retourne). En dessin libre, un looping se
+  dessine mais les tiges s'y tordent ; le vrai looping est une pièce.
 - Boosters enregistrés en `u` (numéro du segment + fraction), pas en distance : ils restent à leur place quand on modifie le circuit.
 
 ## Rendu
@@ -32,12 +42,15 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 - **« Le navigateur refuse la 3D » (vécu le 26/12/2026, PC de l'utilisatrice)** : pas un bug du jeu, get.webgl.org ne marchait pas non plus, accélération pourtant cochée, mais le jeu marchait en navigation privée (Brave) : extension soupçonnée, pas prouvée. Le jeu fait
   trois essais (`high-performance`, `default`, `low-power`), puis `echecWebGL()` dit quoi faire et recopie le message du navigateur. Une image perdue en cours de jeu a aussi son écran.
 
+- Au doigt, le clic qui suit l'ouverture des Réglages tombait sur le voile et les refermait : le voile écoute `pointerdown`.
+
 ## Sauvegarde
-`localStorage`, clé `circuitNeon` : `{ points: [[x, y, z]…], boosters: [u…] }`, relue par `nettoie()`.
+`localStorage` : `circuitNeonPieces` (`{ pieces: ['droite', 'looping'…] }`), `circuitNeon` (dessin libre : `{ points: [[x, y, z]…], boosters: [u…] }`), `circuitNeonGenre` (`pieces` ou `libre`). Relues par
+`nettoiePieces()` et `nettoie()`. Ne jamais renommer une pièce : son nom est dans les sauvegardes.
 
 ## Fichier seul
 `node tools/fichier-seul.js jeux/circuit-neon.html sortie.html` : la même chose, à ouvrir d'un double-clic (connexion nécessaire pour Three.js).
 
 ## Tests
 - `jeux/tests/circuit-neon.test.js` (à la publication) : pente, boosters, 40 circuits au hasard, repère, ajout et retrait de points, sauvegardes.
-- `jeux/tests/outils/circuit-neon-robot.js` : joue au doigt et à la souris dans la vraie page (`MODE=tel`, `ordi`, `pc`).
+- `jeux/tests/outils/circuit-neon-robot.js` : joue au doigt et à la souris dans la vraie page (`MODE=tel`, `ordi`, `pc` ; `GENRE=pieces` ou `libre`).
