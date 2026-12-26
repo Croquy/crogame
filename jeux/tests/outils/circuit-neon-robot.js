@@ -1,6 +1,7 @@
 /* Robot de Circuit Néon : joue au doigt (ou à la souris) dans la vraie page et vérifie édition, suivi, sauvegarde. Jamais lancé à la publication.
  *   python3 -m http.server 8123 &                                      (à la racine du dépôt)
  *   node jeux/tests/outils/circuit-neon-robot.js [dossier de captures]
+ *   GENRE=pieces (par défaut) | libre (points de contrôle)
  *   MODE=tel (par défaut) | ordi (mode « site pour ordinateur » de Brave) | pc (souris)
  *   THREE=dossier du paquet three@0.188.0 : sert ces fichiers à la place du CDN (machine sans accès direct). */
 const { chromium, devices } = require('playwright'), fs = require('fs'), assert = require('assert');
@@ -12,6 +13,7 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
   const ctx = await nav.newContext(ECRANS[MODE]), erreurs = [];
   if (process.env.THREE) await ctx.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**', r => r.fulfill({ body: fs.readFileSync(process.env.THREE + '/' + r.request().url().split('three@0.188.0/')[1]), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
   const p = await ctx.newPage(); p.on('pageerror', e => erreurs.push(e.stack)); p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) erreurs.push(m.text()); });
+  await ctx.addInitScript(g => { if (!localStorage.getItem('circuitNeonGenre')) localStorage.setItem('circuitNeonGenre', g); }, process.env.GENRE || 'pieces');
   const pret = () => p.waitForFunction(() => window.essai, null, { timeout: 60000 });
   await p.goto('http://localhost:8123/jeux/circuit-neon.html?test'); await pret(); await p.waitForTimeout(500);
   const cdp = await ctx.newCDPSession(p);
@@ -28,10 +30,47 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
     const bas = document.querySelector('.bas').offsetTop + (document.getElementById('aide').offsetTop || document.getElementById('outils').offsetTop);
     l.forEach((a, i) => { if (a[1] > Math.min(bas, r.clientHeight - 60) - 20 || a[1] < 70 || a[0] < 60 || a[0] > r.clientWidth - 60) return; const d = Math.min(...l.filter((_, j) => j !== i).map(b => Math.hypot(a[0] - b[0], a[1] - b[1]))); if (d > md) { md = d; m = i; } }); return { i: m, p: l[m] }; });
 
+  async function pieces(a) {
+    const piece = async n => { const q = await p.locator(`[data-piece="${n}"]`).boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2; await doigt('bas', x, y); await doigt('haut', x, y); await p.waitForTimeout(250); }, liste = async () => (await lis()).c.pieces, attend = () => p.waitForFunction(() => !essai.retour);
+    const ecart = (u, v) => Math.hypot(...u.cam.map((q, i) => q - v.cam[i])), libre = async () => { const e = await p.evaluate(() => { const v = document.getElementById('vue'); return [v.clientWidth * .72, 90]; }); return e; };
+    await attend();
+    // ajouter au bout, annuler, supprimer la dernière
+    await piece('looping'); assert.deepStrictEqual(await liste(), [...a.c.pieces, 'looping']); await attend(); await bouton('b-annulep'); assert.deepStrictEqual(await liste(), a.c.pieces); await attend();
+    await bouton('b-supprp'); assert.deepStrictEqual(await liste(), a.c.pieces.slice(0, -1)); await bouton('b-annulep'); await attend();
+    // tout le circuit est visible, à côté des boutons
+    const vus = await p.evaluate(() => { const l = []; for (let i = 0; i < essai.piste.N; i += 6) l.push(essai.projette(...essai.piste.lis(essai.piste.pos, i * essai.piste.ds, []))); const v = document.getElementById('vue'), g = document.getElementById('palette'); return { g: Math.min(...l.map(q => q[0])) - (g.offsetWidth < 220 ? g.offsetLeft + g.offsetWidth : 0), d: v.clientWidth - Math.max(...l.map(q => q[0])), h: Math.min(...l.map(q => q[1])) - 50, b: document.getElementById('bas').offsetTop - Math.max(...l.map(q => q[1])) }; });
+    assert.ok(Object.values(vus).every(q => q > 0), 'circuit caché : ' + JSON.stringify(vus));
+    // toucher la spirale du circuit : elle se choisit, se retourne, et la pièce suivante va juste après
+    const n = a.c.pieces.indexOf('spirale-d'), q = vers(await p.evaluate(n => { const P = essai.piste; let m, md = -1; for (let s = P.s[n] + 3; s < P.s[n + 1] - 3; s += 1) { const c = essai.projette(...P.lis(P.pos, s, [])); let d = 1e9; for (let i = 0; i < P.N; i += 3) if (P.pieceEn(i * P.ds) !== n) { const e = essai.projette(...P.lis(P.pos, i * P.ds, [])); d = Math.min(d, Math.hypot(e[0] - c[0], e[1] - c[1])); } if (d > md) { md = d; m = c; } } return m; }, n));
+    await doigt('bas', ...q); await doigt('haut', ...q); await p.waitForTimeout(300); assert.deepStrictEqual((await lis()).sel, { quoi: 'piece', i: n }); await photo('choix');
+    await bouton('b-retourne'); assert.strictEqual((await liste())[n], 'spirale-g'); await attend(); await piece('tube'); assert.strictEqual((await liste())[n + 1], 'tube'); assert.strictEqual((await liste()).length, a.c.pieces.length + 1); await attend();
+    await bouton('b-annulep'); await bouton('b-annulep'); assert.deepStrictEqual(await liste(), a.c.pieces); await attend();
+    // tourner la vue : clic droit, clic molette, clic gauche dans le vide, ou un doigt
+    for (const button of tactile ? ['doigt'] : ['right', 'middle', 'left']) {
+      const u = await lis(), [x, y] = vers(await libre()); if (tactile) await tire(await libre(), -70 * zoom, 20 * zoom); else { await p.mouse.move(x, y); await p.mouse.down({ button }); await p.mouse.move(x - 90, y + 20, { steps: 5 }); await p.mouse.up({ button }); await p.waitForTimeout(500); }
+      const v = await lis(); assert.ok(ecart(u, v) > 2, button + ' ne tourne pas la vue'); assert.deepStrictEqual(v.c, a.c);
+    }
+    // suivre, tourner autour de la bille, arriver au portail et repartir
+    await bouton('b-mode'); assert.strictEqual((await lis()).mode, 'suivi'); await passe(2); const [x, y] = vers(await libre());
+    if (tactile) { await doigt('bas', x, y); await doigt('va', x - 60 * zoom, y); await doigt('va', x - 120 * zoom, y); } else { await p.mouse.move(x, y); await p.mouse.down({ button: 'right' }); await p.mouse.move(x - 120, y, { steps: 4 }); }
+    assert.ok(Math.abs(await p.evaluate(() => essai.autour.lacet)) > .3, 'ne tourne pas autour de la bille'); if (tactile) await doigt('haut', x - 120 * zoom, y); else await p.mouse.up({ button: 'right' }); await photo('autour');
+    let max = 0, repart = false, av = 0; for (let i = 0; i < 60 && !repart; i++) { await p.evaluate(() => { for (let k = 0; k < 30; k++) essai.image(1 / 60); }); const d = (await lis()).b.d; if (d < av) repart = true; else max = av = d; } assert.ok(repart && max > (await p.evaluate(() => essai.piste.L)) - 12, 'arrivée au portail : ' + max); assert.ok(Math.abs(await p.evaluate(() => essai.autour.lacet)) < .05);
+    // aléatoire, puis un looping sans élan : la bille cale et le jeu choisit la pièce d'avant
+    await bouton('b-hasard'); assert.notDeepStrictEqual(await liste(), a.c.pieces); await photo('hasard'); await bouton('b-mode'); await p.evaluate(() => { localStorage.setItem('circuitNeonPieces', '{"pieces":["droite","looping","droite"]}'); window.save = () => {}; });
+    await p.reload(); await pret(); await p.waitForTimeout(300); await bouton('b-mode'); await passe(5); assert.ok((await lis()).recul); await bouton('b-mode'); assert.deepStrictEqual((await lis()).sel, { quoi: 'piece', i: 0 }); await attend(); await photo('conseil');
+    await piece('booster'); assert.deepStrictEqual(await liste(), ['droite', 'booster', 'looping', 'droite']); assert.strictEqual(await p.evaluate(() => Circuit.essaie(essai.piste, 1)), -1);
+    // dessin libre et retour : chacun garde son circuit
+    await bouton('b-reglages'); await photo('reglages'); await bouton('b-type'); assert.strictEqual(await p.evaluate(() => essai.genre), 'libre'); assert.ok((await lis()).c.points); await bouton('b-reglages'); await bouton('b-type'); assert.deepStrictEqual(await liste(), ['droite', 'booster', 'looping', 'droite']);
+    // boucle fermée et tout effacer
+    await bouton('b-reglages'); await bouton('b-vide'); assert.deepStrictEqual(await liste(), ['droite']); await bouton('b-supprp'); for (const n of ['virage-g', 'virage-g', 'droite', 'virage-g', 'virage-g']) await piece(n); assert.strictEqual(await p.evaluate(() => essai.piste.ouverte), false); await attend(); await photo('boucle');
+    await bouton('b-mode'); await passe(4); assert.strictEqual((await lis()).mode, 'suivi'); await p.reload(); await pret(); assert.strictEqual((await liste()).length, 6);
+  }
+
   // tout tient dans l'écran
   const pos = await p.evaluate(() => ({ defile: document.documentElement.scrollHeight - innerHeight, bas: document.querySelector('.gros').getBoundingClientRect().bottom - innerHeight }));
   assert.ok(pos.defile <= 0 && pos.bas <= 0, 'débordement ' + JSON.stringify(pos));
   const a = await lis(); await photo('edition');
+  if ((process.env.GENRE || 'pieces') === 'pieces') { await pieces(a); assert.deepStrictEqual(erreurs, []); console.log(MODE + ', pièces : tout est bon'); return nav.close(); }
   // glisser un point à plat
   const v = await cible(); await tire(v.p, 40 * zoom, 0); let b = await lis();
   assert.ok(b.sel && b.sel.quoi === 'point' && b.sel.i === v.i, 'point sélectionné : ' + JSON.stringify(b.sel)); assert.strictEqual(b.c.points[v.i][1], a.c.points[v.i][1], 'hauteur inchangée');
