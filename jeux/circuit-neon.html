@@ -13,7 +13,7 @@
 <script src="../pwa.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 Jeu.antiZoom('button');
 </script>
 <!-- Three.js par CDN, version figée. sw.js le garde en cache : le jeu installé marche hors connexion après une première ouverture. -->
@@ -637,11 +637,22 @@ class Tige extends THREE.Curve {
 const geoAttache = new THREE.TorusGeometry(ECART, .055, 6, 14, Math.PI), base = new THREE.Matrix4(), T = V(0, 0, 0), N = V(0, 0, 0), B = V(0, 0, 0), P = V(0, 0, 0);
 /* Repère du rail à la distance s : T vers l'avant, N vers le haut de la bille, B sur le côté, P le centre du rail. */
 function repere(s) { enV(piste.tan, s, T).normalize(); enV(piste.nor, s, N).normalize(); B.crossVectors(T, N).normalize(); enV(piste.pos, s, P); }
+/* Une tige entière. Comme TubeGeometry, mais le repère est déjà dans la piste : bien plus rapide, donc pas d'à-coup quand l'horloge change de circuit. */
+function geoTige(cote) {
+  const n = Math.min(2600, Math.round(piste.L * 3)), m = 10, pos = new Float32Array((n + 1) * (m + 1) * 3), nor = new Float32Array(pos.length), idx = new Uint32Array(n * m * 6), p = [], a = [], b = [];
+  const cos = Array.from({ length: m + 1 }, (_, k) => Math.cos(k / m * Math.PI * 2)), sin = Array.from({ length: m + 1 }, (_, k) => Math.sin(k / m * Math.PI * 2));
+  for (let i = 0, v = 0, t = 0; i <= n; i++) {
+    const s = i === n && !piste.ouverte ? 0 : i / n * piste.L; piste.lis(piste.pos, s, p); piste.lis(piste.nor, s, a); piste.lis(piste.bin, s, b); const la = Math.hypot(...a), lb = Math.hypot(...b);
+    for (let k = 0; k <= m; k++) for (let c = 0; c < 3; c++, v++) { nor[v] = a[c] / la * cos[k] + b[c] / lb * sin[k]; pos[v] = p[c] + b[c] / lb * cote * ECART + nor[v] * TIGE; }
+    if (i < n) for (let k = 0; k < m; k++) { const q = i * (m + 1) + k, z = q + m + 1; idx[t++] = q; idx[t++] = q + 1; idx[t++] = z; idx[t++] = q + 1; idx[t++] = z + 1; idx[t++] = z; }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+}
 function construit() {
   if (genre === 'pieces') piste = Circuit.assemble(circuit.pieces);
   else { piste = Circuit.piste(courbeDe(circuit.points), circuit.points.length, circuit.loopings); piste.boosters = circuit.boosters.map(u => piste.sDe(u)); }
   tiges.forEach(t => { scene.remove(t); t.geometry.dispose(); });
-  tiges = [-1, 1].map(c => { const m = new THREE.Mesh(new THREE.TubeGeometry(new Tige(c), Math.min(2600, Math.round(piste.L * 3)), TIGE, 10, !piste.ouverte), chrome); m.frustumCulled = false; scene.add(m); return m; });
+  tiges = [-1, 1].map(c => { const m = new THREE.Mesh(geoTige(c), chrome); m.frustumCulled = false; scene.add(m); return m; });
   const n = Math.round(piste.L / 2.6);
   if (attaches) { scene.remove(attaches); attaches.dispose(); }
   attaches = new THREE.InstancedMesh(geoAttache, chrome, n); attaches.frustumCulled = false; scene.add(attaches);
@@ -654,10 +665,11 @@ function construit() {
 
 /* ── Boosters et portail de départ ── */
 const geoAnneau = new THREE.TorusGeometry(1.25, .075, 12, 56), geoCoque = new THREE.TorusGeometry(1.42, .06, 10, 56), geoFin = new THREE.TorusGeometry(1.02, .022, 8, 48);
+const geoVoile = new THREE.CircleGeometry(1.2, 40);             // partagé : un par booster fuyait à chaque nouveau circuit
 function anneau(hex, force) {
   const g = new THREE.Group(), neon = new THREE.Mesh(geoAnneau, lueur(hex, force)), fin = new THREE.Mesh(geoFin, lueur(0xffffff, .9));
   const coque = new THREE.Mesh(geoCoque, chrome);
-  const voile = new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.MeshBasicMaterial({ color: couleur(hex, .35), transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const voile = new THREE.Mesh(geoVoile, new THREE.MeshBasicMaterial({ color: couleur(hex, .35), transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   g.add(neon, coque, fin, voile); g.userData = { neon, fin, voile, hex, force, eclat: 0 }; return g;
 }
 function pose(g, s) { repere(s); g.position.copy(P).addScaledVector(N, ASSISE); base.makeBasis(B, N, T.negate()); g.quaternion.setFromRotationMatrix(base); }
@@ -1110,7 +1122,7 @@ function lance(neuf) {
   if (jeu.mode === 'edition') { if (!retour) { vueEdition.p.copy(camera.position); vueEdition.c.copy(orbite.target); } regard.copy(orbite.target); }
   jeu.horloge = genre === 'horloge'; if (jeu.horloge) jeu.touche = jeu.t;
   jeu.table = jeu.horloge ? Circuit.horaire(piste) : null; jeu.rythme = jeu.horloge ? jeu.table.T / 60 : 1; DUREE = .75 / Math.min(1, jeu.rythme);
-  if (jeu.horloge) ecritHeure(maintenant());                    // avant le cadrage, qui se cale sous l'heure
+  if (jeu.horloge) { ecritHeure(maintenant()); jeu.dizaine = dizaine(maintenant()); }                    // avant le cadrage, qui se cale sous l'heure
   jeu.mode = 'suivi'; suitBille(); prise = null; geste = null; sel = null; choisit(); videGaine(surApercu); surChoc.visible = false; groupeEdition.visible = false; tait(); remetBille(); majBoutons();
   if (fixe) { orbite.enabled = true; if (neuf) cadre(true, true); else recadre(); }   // depuis l'édition, la vue ne bouge que si le circuit en sort
 }
@@ -1158,7 +1170,16 @@ const axe = V(0, 0, 0), q = new THREE.Quaternion(), pc = V(0, 0, 0), rc = V(0, 0
 let kmhVu = -1;
 /* La caméra saute avec la bille d'un portail à l'autre, sous un éclair. */
 function traverse() { if (fixe) return; Object.assign(autour, { lacet: 0, tangage: 0 }); cible(camera.position, regard); if (!CALME) $('eclair').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); }
+/* L'horloge change de circuit toutes les 10 minutes rondes (:00, :10…), quand la bille passe au départ. Si le suivant n'est pas prêt, ce sera au passage d'après. */
+const dizaine = t => { const d = new Date(t); return Math.floor((t / 60000 - d.getTimezoneOffset()) / 10); };
+function tourneCircuit() {
+  const t = maintenant(), m = Math.floor(t / 60000), n = dizaine(t);
+  if (jeu.minute === null || m === jeu.minute || n === jeu.dizaine) return;
+  if (!reserve) return prepare();
+  const c = reserve, touche = jeu.touche; reserve = null; nouveau(c); jeu.touche = touche; suitHeure(); placeBille(); jeu.gagne = true; traverse(); setTimeout(prepare, 1500);   // les boutons restent effacés
+}
 function roule(dt) {
+  if (jeu.horloge) tourneCircuit();
   const b = jeu.b, avantV = b.v; let dAvant = b.d;
   if (jeu.horloge) {
     const passage = piste.ouverte && jeu.minute !== null && Math.floor(maintenant() / 60000) !== jeu.minute;
@@ -1251,7 +1272,7 @@ function boucle(t) {
   taille(); construit(); placeBille(); cadre(false); majBoutons(); $('attente').remove(); if (genre === 'horloge') { lance(); setTimeout(prepare, 1500); }   // l'appli rouverte (ou rechargée à minuit par pwa.js) reste une horloge
   requestAnimationFrame(boucle);
   addEventListener('DOMContentLoaded', () => { taille(); cadre(false); });   // pwa.js pose le zoom du mode ordinateur à ce moment-là, après ce module
-  if (new URLSearchParams(location.search).has('test')) window.essai = { orbite, get fixe() { return fixe; }, jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get genre() { return genre; }, autour, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
+  if (new URLSearchParams(location.search).has('test')) window.essai = { orbite, rendu, get reserve() { return reserve; }, get fixe() { return fixe; }, jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get genre() { return genre; }, autour, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
 }
 /* Première visite : le service worker arrive après Three.js. On lui fait repasser les fichiers du CDN pour qu'il les garde (jeu hors connexion). */
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.ready.then(() => new Promise(r => { if (navigator.serviceWorker.controller) r(); else navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); }))

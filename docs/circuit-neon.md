@@ -17,6 +17,7 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 - **Mode horloge** : l'heure réelle du téléphone. Un tour = une minute pile, passage au départ au changement de minute, avec « +1 ». La position est calculée d'après l'heure du système
   (`horaire()` : la vitesse naturelle, étirée ou serrée pour faire 60 s), donc aucune dérive, même après une veille. Seulement de grands circuits tirés par le jeu (`hasardLong()`, tour naturel de 48 à 72 s),
   pas ceux du créateur (décidé par l'utilisatrice) ; « Circuit aléatoire » en tire un autre. Les boutons s'effacent après 5 s sans toucher. « Mode édition » rend le circuit d'avant.
+  Aux dizaines de minutes (:00, :10…), un autre circuit au hasard se met en place tout seul au passage du départ (demandé par l'utilisatrice le 26/12/2026) : `tourneCircuit()`.
 - **Suivi** : si la bille cale, un message le dit, et le retour en édition choisit l'endroit où mettre un booster. Dans un looping, la caméra le regarde de côté.
 - **Circuit aléatoire** : remplace le circuit (annulable). Toujours faisable, vérifié par simulation. En pièces : au moins 2 loopings, un tube et une spirale. En montagnes russes : 1 ou 2 loopings.
   L'utilisatrice trouvait que les premiers faisaient tous « une mega boucle » (26/12/2026) : garder des tracés variés.
@@ -50,6 +51,7 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 - La traînée se pose tous les 0,2 le long du rail, pas une fois par image (sinon elle fait des angles à 30 images/s).
 
 ## Pièges
+- L'horloge peut tourner des heures : tout ce que `construit()` crée doit être libéré ou partagé (un disque par booster fuyait, corrigé en 0.6.0). Le robot compte les géométries.
 - `pwa.js` pose le zoom du mode ordinateur au `DOMContentLoaded`, donc **après** le module : la page se recale à ce moment-là.
 - Téléphone à l'horizontale : `pwa.js` le prend pour le mode ordinateur et grossit tout. L'appli installée est donc bloquée en portrait, comme les autres jeux.
 - Les écouteurs du doigt sont posés avant `OrbitControls`, pour pouvoir le couper quand on attrape un point.
