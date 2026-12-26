@@ -17,7 +17,9 @@ const its=await p.evaluate(()=>__coin.items.map(i=>[i.id,i.dr,i.but.dr,i.sorte])
 ok('dormir trop tôt est refusé',!!(await vise('lit')));await E();ok('toujours la pièce abîmée',!(await st()).neuf);
 const dep={};for(const i of its)(dep[i[1]]||=[]).push(i[0]);
 for(const [d,l] of Object.entries(dep)){if(d)await tiroir(d,true);for(const i of l){const n=(await st()).bag;const s=await vise('objet',i);await E(600);const h=(await st()).held;await E(300);ok('prendre '+i,h&&(await st()).bag===n+1,s)}if(d)await tiroir(d,false)}
-await p.keyboard.press('KeyI');await p.waitForTimeout(200);ok('le sac dit où ranger',await p.evaluate(()=>/Sa place : panneau à outils/.test(document.querySelector('#list').textContent)));await p.keyboard.press('KeyI');
+await p.keyboard.press('KeyI');await p.waitForFunction(()=>__coin.sacVue.t>=1,null,{timeout:60000});await p.waitForTimeout(1500);
+const vu=await p.evaluate(()=>{const v=__coin.sacVue,o=v.objets.find(o=>o.cle==='scie')||v.objets[0],q=o.b.getCenter(v.cam.position.clone()).project(v.cam);return [(q.x+1)/2*innerWidth,(1-q.y)/2*innerHeight]});await p.mouse.move(...vu);await p.waitForTimeout(2500);
+ok('le sac montre les objets et dit où ranger',await p.evaluate(()=>/Sa place : /.test(document.querySelector('#fiche').textContent)));await p.keyboard.press('KeyI');
 const but={};for(const i of its)if(['outil','objet'].includes(i[3]))(but[i[2]]||=[]).push(i[0]);
 for(const [d,l] of Object.entries(but)){if(d)await tiroir(d,true);for(const i of l){const n=(await st()).r;const s=await vise('place',i);await E(900);ok('ranger '+i,(await st()).r===n+1,s)}if(d)await tiroir(d,false)}
 await p.reload();await ouvre();ok('rangement gardé après rechargement',(await st()).r===19,(await st()).r);
