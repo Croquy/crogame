@@ -17,7 +17,7 @@ Lancé le 26/12/2026. Un coin d'atelier abandonné, réaliste, à fouiller à la
 - Son fabriqué en code, coupé par défaut. Aucune vibration.
 
 ## Pièges
-- **Écran blanc (vécu le 26/12/2026, RTX 3060 Ti, Chrome, Direct3D 11)** : le navigateur perd l'image 0,2 s après la première image, réussie. Alléger les images (900 à 370 Mo) n'a pas suffi : ce n'est pas la mémoire. Cause cherchée avec l'essai guidé.
+- **Écran blanc (vécu le 26/12/2026, RTX 3060 Ti, Chrome, Direct3D 11)** : le navigateur perd l'image 0,2 s après la première image, réussie. Alléger les images (900 à 370 Mo) n'a pas suffi : ce n'était pas la mémoire. L'essai guidé, lancé sur ce PC, a désigné la poussière : des GL_POINTS dont le shader de sommets lisait la carte d'ombre. Refaite en 0.1.2 avec des carrés simples et l'ombre lue dans le shader de couleur, comme les rayons, qui passaient. Ne pas remettre de GL_POINTS ni de lecture d'ombre dans un shader de sommets. En cas de nouvelle perte en jeu, la poussière reste éteinte au lancement suivant.
 - **Essai guidé** : `le-hub-dort.html?essai` (`essai.js`) allume les éléments un par un et note celui qui fait tout perdre ; il reste éteint ensuite (`hub-coin-sans`). Le relancer efface la liste.
 - Le `.blend` (85 Mo) n'est pas dans le dépôt. Les scripts sont là pour référence : ils s'enchaînent `fetch`, `build`, `fix`, les cuissons (`btex`, `bake1*`, `lbake`, `pano`), puis `export`, `tex`, `lmout`, `pack`.
 
