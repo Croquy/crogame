@@ -64,3 +64,7 @@ Pièce, établi, tiroirs, fenêtre, verrière, porte, tuyaux, panneau à outils,
 ## Code
 - Three.js 0.188 : licence MIT (vendor/LICENSE-three.txt).
 - Recette Zombie Siege (AgentPlugins, MIT) : méthode de contrôle et leçons techniques reprises, aucun fichier copié.
+
+## Écritures manuscrites
+- Caveat (Impallari Type) : https://fonts.google.com/specimen/Caveat, SIL Open Font License 1.1.
+- Patrick Hand (Patrick Wagesreiter) : https://fonts.google.com/specimen/Patrick+Hand, SIL Open Font License 1.1.

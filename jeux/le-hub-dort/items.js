@@ -1,5 +1,6 @@
 // Ce qu'on trouve dans la pièce : nom, petite phrase, famille, place. Textes provisoires.
 // Familles : outil (à ranger, sert à fabriquer), objet (à ranger), mat (matériel dépensé à l'établi), note (à lire).
+// Le dernier champ d'une note dit quelle écriture (M ou G).
 // Un objet de la scène absent de cette liste n'apparaît pas.
 export const ITEMS = {
   cle_molette: ['Clé à molette', 'La mâchoire coince un peu. Elle a dû ouvrir tout ce qui, ici, refusait de s’ouvrir.', 'outil', 'tiroir CLÉS'],
@@ -21,11 +22,11 @@ export const ITEMS = {
   carte: ['Carte électronique', 'Presque propre. De quoi réveiller une petite machine.', 'objet', 'tiroir CARTES'],
   lampe: ['Lampe de veille', 'Lourde, solide, rassurante. Il lui manque une pile.', 'objet', 'tiroir LAMPES'],
   baladeur: ['Baladeur', 'La cassette est encore dedans. Face B.', 'objet', 'tiroir SONS'],
-  note: ['Papier plié', '« Si tu lis ça, commence par la fenêtre.\nLe reste suivra. »', 'note'],
-  note2: ['Mot sous enveloppe', '« G.,\nce n’est pas en panne, c’est endormi. Ça se répare autrement :\nplus doucement, et sans jurer. Je sais que je t’en demande beaucoup.\nM. »', 'note'],
-  note3: ['Liste de chantier', '« À faire : la fenêtre, les murs, les tiroirs.\nÀ ne pas faire : m’attacher à cet endroit.\nTrop tard pour la deuxième ligne. G. »', 'note'],
-  note4: ['Feuille de relevés', '« Brume : beaucoup. Îles en vue : zéro.\nJ’ai essuyé mes lunettes et recommencé. Toujours zéro.\nElles ne sont pas parties. Elles attendent qu’on se souvienne d’elles. M. »', 'note'],
-  note5: ['Note de service', '« Le chat a dormi sur les plans. Les plans sont donc au chat.\nQui veut réparer la pièce s’adresse à lui.\nIl répond le matin, s’il fait beau. G. »', 'note'],
+  note: ['Papier plié', '« Si tu lis ça, commence par la fenêtre.\nLe reste suivra. »', 'note', '', 'M'],
+  note2: ['Mot sous enveloppe', '« G.,\nce n’est pas en panne, c’est endormi. Ça se répare autrement :\nplus doucement, et sans jurer. Je sais que je t’en demande beaucoup.\nM. »', 'note', '', 'M'],
+  note3: ['Liste de chantier', '« À faire : la fenêtre, les murs, les tiroirs.\nÀ ne pas faire : m’attacher à cet endroit.\nTrop tard pour la deuxième ligne. G. »', 'note', '', 'G'],
+  note4: ['Feuille de relevés', '« Brume : beaucoup. Îles en vue : zéro.\nJ’ai essuyé mes lunettes et recommencé. Toujours zéro.\nElles ne sont pas parties. Elles attendent qu’on se souvienne d’elles. M. »', 'note', '', 'M'],
+  note5: ['Note de service', '« Le chat a dormi sur les plans. Les plans sont donc au chat.\nQui veut réparer la pièce s’adresse à lui.\nIl répond le matin, s’il fait beau. G. »', 'note', '', 'G'],
   bois1: ['Planche', 'Un peu grise, mais saine. Un coup de rabot et ça repart.', 'mat', 'bois'],
   bois2: ['Planche', 'Quelqu’un a marché dessus longtemps. Elle n’a pas bronché.', 'mat', 'bois'],
   bois3: ['Planche', 'La plus longue des trois. Forcément au fond de la pièce.', 'mat', 'bois'],
