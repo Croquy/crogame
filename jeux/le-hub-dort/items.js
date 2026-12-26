@@ -1,0 +1,21 @@
+// Objets à trouver : nom, petite phrase. Textes provisoires.
+export const ITEMS = {
+  cle_molette: ['Clé à molette', 'La mâchoire coince un peu. Elle a dû ouvrir tout ce qui, ici, refusait de s’ouvrir.'],
+  tournevis: ['Tournevis', 'Le manche a pris la forme d’une main. Pas la tienne, pas encore.'],
+  cle_plate: ['Clé plate', 'Une seule taille. Évidemment, jamais la bonne.'],
+  metre: ['Mètre ruban', 'Il se rembobine encore d’un coup sec. Attention aux doigts.'],
+  ruban: ['Ruban adhésif', 'La réparation universelle, en rouleau.'],
+  ampoule: ['Ampoule', 'Le filament est intact. Quelqu’un l’avait mise de côté.'],
+  multimetre: ['Multimètre', 'L’aiguille frémit quand tu le prends. Il reste du courant quelque part.'],
+  thermos: ['Thermos', 'Vide. L’odeur de café, elle, est restée.'],
+  carnet: ['Carnet de veille', 'Des pages de relevés, puis une seule phrase :\n« Le Hub dort. On referme doucement. »'],
+  montre: ['Montre à gousset', 'Arrêtée, mais pas cassée. Ce n’est pas la même chose.'],
+  briquet: ['Briquet', 'Des initiales grattées, illisibles. À garder.'],
+  carte: ['Carte électronique', 'Presque propre. De quoi réveiller une petite machine.'],
+  pinces: ['Pinces', 'Les poignées ont été refaites au moins deux fois.'],
+  lampe: ['Lampe de veille', 'Lourde, solide, rassurante. Il lui manque une pile.'],
+  baladeur: ['Baladeur', 'La cassette est encore dedans. Face B.'],
+  burette: ['Burette d’huile', 'Il en reste un fond. Les gonds vont être contents.'],
+  rabot: ['Rabot', 'La lame coupe toujours. Le plateau de l’établi s’en souvient.'],
+  note: ['Papier plié', '« Si tu lis ça, commence par la fenêtre.\nLe reste suivra. »'],
+};

@@ -24,6 +24,7 @@ Ce CLAUDE.md l'emporte en cas de désaccord. Le mode appli mobile est décrit l�
 | Bus Jam (prototype : puzzle de parking, bus-animaux) | `jeux/bus-jam.html` + `.js` | `docs/bus-jam.md` |
 | Timbres cachés (prototype : objets cachés, on plonge de timbre en timbre) | `jeux/timbres-caches.html` + `.js` | `docs/timbres-caches.md` |
 | La Bille de Minuit (prototype : circuits à bille, dominos, atelier libre) | `jeux/bille-de-minuit.html` + `.js` | `docs/bille-de-minuit.md` |
+| Le Hub dort (prototype pour ordinateur : pièce 3D réaliste à fouiller) | `jeux/le-hub-dort.html` + dossier `jeux/le-hub-dort/` | `docs/le-hub-dort.md` |
 | Idées de jeux à venir (feuille de route, ordre conseillé) | — | `docs/idees-jeux.md` |
 | Images générées (Flux) : consignes, prompts, quota | `jeux/img/` | `docs/images-flux.md` |
 
@@ -57,7 +58,7 @@ Quand on crée ou change beaucoup un jeu sans fiche, lui en écrire une (`docs/<
 - Pas de voile bleu au toucher sur Android : `-webkit-tap-highlight-color: transparent` dans chaque page (vécu : Brick
   Workshop, l'atelier se couvrait d'un voile bleu pendant qu'on frottait, pris pour une pause).
 - **Sons et vibrations toujours réglables** : tout jeu qui fait du bruit ou vibre (`navigator.vibrate`) a un interrupteur son et un interrupteur
-  vibration dans ses réglages (mémorisés en `localStorage`). L'utilisateur joue sans son ni vibration. Aujourd'hui Roche to Gem et La Bille de Minuit ont un son (réglage présent).
+  vibration dans ses réglages (mémorisés en `localStorage`). L'utilisateur joue sans son ni vibration. Aujourd'hui Roche to Gem, La Bille de Minuit et Le Hub dort ont un son (réglage présent).
 - Pas de zoom au double tap (viewport `maximum-scale=1, user-scalable=no` + `touch-action: manipulation`
   + garde-fou en JS dans les jeux, car Brave peut forcer le zoom : `Jeu.antiZoom()`).
 - **Briques communes des jeux : `jeux/jeu-mobile.js`** (copie du snippet `snippets/jeu-mobile.js` de `Ref_coding` : le corriger là-bas
@@ -74,7 +75,7 @@ Quand on crée ou change beaucoup un jeu sans fiche, lui en écrire une (`docs/<
 - `docs/` : fiches des jeux, feuilles de route, consignes d'images.
 - `tools/` : `publier.sh`, `build-icons.js` (génère `icons.js`), et les scripts d'images, mode d'emploi en tête de chacun :
   Roche to Gem (`build-roche-to-gem-planche.py`, `-icones.py`, `-variantes.py`, qui lisent le dépôt privé `croquy/assets-packs`),
-  Sable chill (`build-sable-motifs.py`, `build-sable-tableaux.py`) et Timbres cachés (`build-timbres-caches.py`).
+  Sable chill (`build-sable-motifs.py`, `build-sable-tableaux.py`) et Timbres cachés (`build-timbres-caches.py`). `le-hub-dort-blender/` : scripts Blender du Hub dort.
 - Découper une planche d'images sur fond blanc (planches générées par l'utilisateur) en sprites détourés : snippet
   `snippets/decoupe-planche.py` de `Ref_coding` (PNG séparés + `sprites.json` + atlas). Les sprites découpés vont dans
   `croquy/assets-packs`, dossier `croquy-generes/`.
