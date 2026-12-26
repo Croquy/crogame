@@ -1,0 +1,40 @@
+# Circuit Néon (prototype)
+
+Page : `jeux/circuit-neon.html` (tout le jeu dans un seul fichier, demandé par l'utilisatrice) · appli : `jeux/circuit-neon.webmanifest`.
+Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un circuit en 3D fait de deux tiges chromées, puis on suit la bille. Le nom est provisoire.
+
+## Le jeu
+- **Édition** : points de contrôle d'une `CatmullRomCurve3` fermée. Glisser un point le déplace à plat, la flèche au-dessus règle sa hauteur. Toucher le rail choisit
+  un endroit où ajouter un point ou un booster. Un booster se glisse le long du rail. Annuler (60 étapes). Vide : tourner la vue ; deux doigts ou molette : zoomer.
+- **Suivi** : la bille part du point le plus haut (portail violet) et tourne en boucle. Si elle cale, un message le dit, et le retour en édition montre où mettre un booster.
+- **Circuit aléatoire** : remplace le circuit (annulable). Toujours faisable : rails écartés, et des boosters ajoutés jusqu'à ce que la bille tienne 3 tours.
+- Pas de son ni de vibration.
+
+## Physique (bloc `<script id="logique">`, sans DOM ni Three.js, lu tel quel par les tests)
+- La bille est **collée à la courbe** : une seule dimension, la distance parcourue. Pente, frottements, boosters. Elle ne peut pas dérailler, même trop vite dans un virage.
+- Gravité × 5/7 (boule pleine qui roule). Pas fixe de 1/240 s. Le booster pousse toujours vers l'avant, sur ± `ZONE`.
+- Repère du rail : la normale suit la courbe avec un rappel vers le haut, penchée dans les virages. Pas de repère de Frenet (il se retourne). Un looping se dessine, mais les tiges s'y
+  tordent pour rester à l'endroit.
+- Boosters enregistrés en `u` (numéro du segment + fraction), pas en distance : ils restent à leur place quand on modifie le circuit.
+
+## Rendu
+- Three.js 0.188.0 par CDN (importmap, version figée). `sw.js` le garde en cache, donc le jeu marche hors connexion **après une première ouverture en ligne**. Changer de version : importmap, et le robot.
+- Métal à 0.9 : sans carte d'environnement il sort noir. Elle est fabriquée au démarrage (nébuleuse + panneaux de néon invisibles en jeu).
+- Bloom à seuil 0.95 : seules les couleurs plus fortes que le blanc (`couleur(hex, force > 1)`) brillent. Une lumière de bille trop forte transforme les tiges en tache blanche.
+- Netteté : descend d'un cran toute seule si plus de la moitié des images dépassent 24 ms. Bloom à demi-taille sur écran tactile et en économie d'énergie.
+- La traînée se pose tous les 0,2 le long du rail, pas une fois par image (sinon elle fait des angles à 30 images/s).
+
+## Pièges
+- `pwa.js` pose le zoom du mode ordinateur au `DOMContentLoaded`, donc **après** le module : la page se recale à ce moment-là.
+- Téléphone à l'horizontale : `pwa.js` le prend pour le mode ordinateur et grossit tout. L'appli installée est donc bloquée en portrait, comme les autres jeux.
+- Les écouteurs du doigt sont posés avant `OrbitControls`, pour pouvoir le couper quand on attrape un point.
+
+## Sauvegarde
+`localStorage`, clé `circuitNeon` : `{ points: [[x, y, z]…], boosters: [u…] }`, relue par `nettoie()`.
+
+## Fichier seul
+`node tools/fichier-seul.js jeux/circuit-neon.html sortie.html` : la même chose, à ouvrir d'un double-clic (connexion nécessaire pour Three.js).
+
+## Tests
+- `jeux/tests/circuit-neon.test.js` (à la publication) : pente, boosters, 40 circuits au hasard, repère, ajout et retrait de points, sauvegardes.
+- `jeux/tests/outils/circuit-neon-robot.js` : joue au doigt et à la souris dans la vraie page (`MODE=tel`, `ordi`, `pc`).

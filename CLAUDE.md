@@ -25,6 +25,7 @@ Ce CLAUDE.md l'emporte en cas de désaccord. Le mode appli mobile est décrit l�
 | Timbres cachés (prototype : objets cachés, on plonge de timbre en timbre) | `jeux/timbres-caches.html` + `.js` | `docs/timbres-caches.md` |
 | La Bille de Minuit (prototype : circuits à bille, dominos, atelier libre) | `jeux/bille-de-minuit.html` + `.js` | `docs/bille-de-minuit.md` |
 | Le Hub dort (prototype pour ordinateur : pièce 3D réaliste à fouiller) | `jeux/le-hub-dort.html` + dossier `jeux/le-hub-dort/` | `docs/le-hub-dort.md` |
+| Circuit Néon (prototype 3D : circuit de billes sur deux tiges chromées, édition et suivi) | `jeux/circuit-neon.html` | `docs/circuit-neon.md` |
 | Idées de jeux à venir (feuille de route, ordre conseillé) | — | `docs/idees-jeux.md` |
 | Images générées (Flux) : consignes, prompts, quota | `jeux/img/` | `docs/images-flux.md` |
 
@@ -73,7 +74,7 @@ Quand on crée ou change beaucoup un jeu sans fiche, lui en écrire une (`docs/<
 - Racine : le hub et le socle commun (`index.html`, `crogame.webmanifest`, `pwa.js`, `icons.js`, `sw.js`, `icons/`, `fonts/`, `tools/`).
 - `jeux/` : une page par jeu, avec ses images (`img/`), bibliothèques (`lib/`) et tests (`tests/`).
 - `docs/` : fiches des jeux, feuilles de route, consignes d'images.
-- `tools/` : `publier.sh`, `build-icons.js` (génère `icons.js`), et les scripts d'images, mode d'emploi en tête de chacun :
+- `tools/` : `publier.sh`, `build-icons.js` (génère `icons.js`), `fichier-seul.js` (met un jeu dans un seul fichier HTML à ouvrir directement), et les scripts d'images, mode d'emploi en tête de chacun :
   Roche to Gem (`build-roche-to-gem-planche.py`, `-icones.py`, `-variantes.py`, qui lisent le dépôt privé `croquy/assets-packs`),
   Sable chill (`build-sable-motifs.py`, `build-sable-tableaux.py`) et Timbres cachés (`build-timbres-caches.py`). `le-hub-dort-blender/` : scripts Blender du Hub dort.
 - Découper une planche d'images sur fond blanc (planches générées par l'utilisateur) en sprites détourés : snippet
