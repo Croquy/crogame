@@ -11,7 +11,8 @@ let etape = null, fini = false;
 if (ESSAI) { D.suivi = lis(SUIVI); if (!D.suivi.length) { SANS.clear(); ecris(CLE, []); } }
 const garde = (l) => { D.suivi.push(l); ecris(SUIVI, D.suivi); };
 export function perdu(msg) { // appelé quand l'image est perdue
-  if (!ESSAI || !etape || fini) return false; fini = true; garde(`PERDUE sur « ${etape[1]} »${msg ? ' (' + msg + ')' : ''}`); if (etape[0] !== 'vide' && etape[0] !== 'tout') { SANS.add(etape[0]); ecris(CLE, [...SANS]); } else garde('arrêt : pas un élément isolé');
+  if (!ESSAI) { if (D.stage === 'accueil' || D.stage === 'en jeu') { SANS.add('poussiere'); ecris(CLE, [...SANS]); } return false; } // filet : l'effet déjà fautif reste éteint au prochain lancement
+  if (!etape || fini) return false; fini = true; garde(`PERDUE sur « ${etape[1]} »${msg ? ' (' + msg + ')' : ''}`); if (etape[0] !== 'vide' && etape[0] !== 'tout') { SANS.add(etape[0]); ecris(CLE, [...SANS]); } else garde('arrêt : pas un élément isolé');
   $('#essai').hidden = true; panel(etape[0] === 'vide' || etape[0] === 'tout' || SANS.size > 3 ? 'essaiFin' : 'essaiSuite', etape[1]); return true; }
 export const efface = () => { ecris(SUIVI, []); };
 export async function lance({ allume, image, gl }) {

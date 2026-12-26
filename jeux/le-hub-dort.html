@@ -9,7 +9,7 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.1.1'; window.HUB_VERSION = VERSION;
+const VERSION = '0.1.2'; window.HUB_VERSION = VERSION;
 Jeu.antiZoom('button,select,textarea');
 </script>
 <script src="../pwa.js"></script>
@@ -48,5 +48,5 @@ button{font:600 17px/1 inherit;font-family:inherit;color:#0d1210;background:#dfe
 const cale = () => { const z = parseFloat(document.body.style.zoom) || 1, s = document.getElementById('start').style; s.right = s.bottom = z > 1 ? 'auto' : ''; s.width = z > 1 ? Jeu.largeurUtile() + 'px' : ''; s.height = z > 1 ? Jeu.hauteurUtile() + 'px' : ''; s.padding = z > 1 ? '28px' : ''; document.querySelector('h1').style.fontSize = z > 1 ? '38px' : ''; };
 addEventListener('resize', () => requestAnimationFrame(cale)); addEventListener('DOMContentLoaded', () => requestAnimationFrame(cale));
 document.getElementById('maison').onclick = () => MT.hub(); document.getElementById('maj').onclick = () => MT.refresh();</script>
-<script type="module" src="le-hub-dort/game.js?v=0.1.1"></script>
+<script type="module" src="le-hub-dort/game.js?v=0.1.2"></script>
 </body></html>
