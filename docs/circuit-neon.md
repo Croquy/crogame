@@ -4,13 +4,17 @@ Page : `jeux/circuit-neon.html` (tout le jeu dans un seul fichier, demandé par 
 Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un circuit en 3D fait de deux tiges chromées, puis on suit la bille. Le nom est provisoire.
 
 ## Le jeu
-- **Pièces** (par défaut, demandé par l'utilisatrice le 26/12/2026) : toucher une pièce de la palette l'ajoute au bout, ou juste après la pièce choisie (toucher le rail pour en choisir une).
+- Deux façons de construire, au choix en haut de l'écran d'édition, chacune garde son circuit. L'utilisatrice trouve les montagnes russes « trop belles » (26/12/2026) : **ne pas les remplacer**, le créateur vient en plus.
+- **Créateur** (pièces, demandé par l'utilisatrice le 26/12/2026) : toucher une pièce de la palette l'ajoute au bout, ou juste après la pièce choisie (toucher le rail pour en choisir une).
   Retourner (gauche/droite, montée/descente), Supprimer, Annuler. 11 pièces : tout droit, gauche, droite, descente, montée, bosse, looping, spirale G et D, tube, booster.
   Circuit ouvert : la bille entre dans le portail rose et ressort au portail violet. Si le bout rejoint le départ, le circuit se ferme tout seul et la bille tourne.
   Des pièces qui se rentrent dedans deviennent rouges (la bille passe quand même).
-- **Dessin libre** (Réglages) : la première version, points de contrôle d'une `CatmullRomCurve3` fermée. Glisser un point à plat, la flèche règle sa hauteur ; toucher le rail pour ajouter un point ou un booster.
+- **Montagnes russes** (`libre` dans le code) : la première version, points de contrôle d'une `CatmullRomCurve3` fermée. Glisser un point à plat, la flèche règle sa hauteur ; toucher le rail pour ajouter un point ou un booster.
 - **Vue** : clic droit, clic molette ou clic gauche dans le vide la tournent, molette zoome, Maj + glisser déplace. Au doigt : un doigt tourne, deux zooment. Pendant que la bille roule, les mêmes gestes
-  tournent autour d'elle (la vue se remet derrière après 2,5 s).
+  tournent autour d'elle (la vue se remet derrière après 2,5 s). La molette ou le pincement règle la distance à la bille, gardée d'une fois sur l'autre.
+- **Mode horloge** : l'heure réelle du téléphone. Un tour = une minute pile, passage au départ au changement de minute, avec « +1 ». La position est calculée d'après l'heure du système
+  (`horaire()` : la vitesse naturelle, étirée ou serrée pour faire 60 s), donc aucune dérive, même après une veille. Seulement de grands circuits tirés par le jeu (`hasardLong()`, tour naturel de 48 à 72 s),
+  pas ceux du créateur (décidé par l'utilisatrice) ; « Circuit aléatoire » en tire un autre. Les boutons s'effacent après 5 s sans toucher. « Mode édition » rend le circuit d'avant.
 - **Suivi** : si la bille cale, un message le dit, et le retour en édition choisit l'endroit où mettre un booster. Dans un looping, la caméra le regarde de côté.
 - **Circuit aléatoire** : remplace le circuit (annulable). Toujours faisable, vérifié par simulation. En pièces : au moins 2 loopings, un tube et une spirale.
 - Pas de son ni de vibration.
@@ -23,7 +27,7 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 ## Physique (bloc `<script id="logique">`, sans DOM ni Three.js, lu tel quel par les tests)
 - La bille est **collée à la courbe** : une seule dimension, la distance parcourue. Pente, frottements, boosters. Elle ne peut pas dérailler, même trop vite dans un virage.
 - Gravité × 5/7 (boule pleine qui roule). Pas fixe de 1/240 s. Le booster pousse toujours vers l'avant, sur ± `ZONE`.
-- Repère du rail : la normale suit la courbe avec un rappel vers le haut, penchée dans les virages. Pas de repère de Frenet (il se retourne). En dessin libre, un looping se
+- Repère du rail : la normale suit la courbe avec un rappel vers le haut, penchée dans les virages. Pas de repère de Frenet (il se retourne). En montagnes russes, un looping se
   dessine mais les tiges s'y tordent ; le vrai looping est une pièce.
 - Boosters enregistrés en `u` (numéro du segment + fraction), pas en distance : ils restent à leur place quand on modifie le circuit.
 
@@ -45,12 +49,12 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 - Au doigt, le clic qui suit l'ouverture des Réglages tombait sur le voile et les refermait : le voile écoute `pointerdown`.
 
 ## Sauvegarde
-`localStorage` : `circuitNeonPieces` (`{ pieces: ['droite', 'looping'…] }`), `circuitNeon` (dessin libre : `{ points: [[x, y, z]…], boosters: [u…] }`), `circuitNeonGenre` (`pieces` ou `libre`). Relues par
+`localStorage` : `circuitNeonPieces` (`{ pieces: ['droite', 'looping'…] }`), `circuitNeon` (montagnes russes : `{ points: [[x, y, z]…], boosters: [u…] }`), `circuitNeonHorloge` (le grand circuit), `circuitNeonGenre` (`pieces`, `libre` ou `horloge`), `circuitNeonAvant` (genre à rendre en quittant l'horloge), `circuitNeonZoom`. Relues par
 `nettoiePieces()` et `nettoie()`. Ne jamais renommer une pièce : son nom est dans les sauvegardes.
 
 ## Fichier seul
 `node tools/fichier-seul.js jeux/circuit-neon.html sortie.html` : la même chose, à ouvrir d'un double-clic (connexion nécessaire pour Three.js).
 
 ## Tests
-- `jeux/tests/circuit-neon.test.js` (à la publication) : pente, boosters, 40 circuits au hasard, repère, ajout et retrait de points, sauvegardes.
-- `jeux/tests/outils/circuit-neon-robot.js` : joue au doigt et à la souris dans la vraie page (`MODE=tel`, `ordi`, `pc` ; `GENRE=pieces` ou `libre`).
+- `jeux/tests/circuit-neon.test.js` (à la publication) : pente, boosters, 40 circuits au hasard, repère, ajout et retrait de points, sauvegardes, horaire d'un tour, grands circuits.
+- `jeux/tests/outils/circuit-neon-robot.js` : joue au doigt et à la souris dans la vraie page (`MODE=tel`, `ordi`, `pc` ; `GENRE=pieces`, `libre` ou `horloge`).

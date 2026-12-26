@@ -82,3 +82,14 @@ test('circuits de pièces au hasard : la bille va au bout, rien ne se touche', (
 test('pièces enregistrées : inconnues retirées, vide refusé', () => {
   assert.deepStrictEqual(C.nettoiePieces({ pieces: ['droite', 'x', 3, 'toString', 'looping'] }), { pieces: ['droite', 'looping'] }); for (const x of [null, {}, { pieces: [] }, { pieces: 'droite' }]) assert.strictEqual(C.nettoiePieces(x), null);
 });
+test('mode horloge : un tour pile entre deux minutes, rythme naturel gardé, raccord sans saut, jamais de panne', () => {
+  for (const p of [piste(C.hasard(Jeu.alea(26), courbe)), piste(OVALE), C.assemble(['droite', 'looping', 'montee', 'montee', 'droite']), C.assemble(C.hasardPieces(Jeu.alea(3)).pieces), C.assemble(['virage-g', 'virage-g', 'virage-g', 'virage-g'])]) {
+    const h = C.horaire(p); assert.strictEqual(h.lis(0).d, 0); assert.ok(Math.abs(h.lis(1).d - p.L) < 1e-6); let av = -1, vit = [];
+    for (let i = 0; i <= 600; i++) { const q = h.lis(i / 600); assert.ok(q.d > av && q.v >= 1.4); av = q.d; vit.push(q.v); }
+    if (!p.ouverte) assert.ok(Math.abs(h.lis(0).v - h.lis(1).v) < .1, 'vitesse au raccord');
+    for (let i = 1; i < 600; i++) { const v = (h.lis((i + .5) / 600).d - h.lis((i - .5) / 600).d) / (h.T / 600); assert.ok(Math.abs(v - vit[i]) < .8, 'vitesse lue et vraie : ' + v + ' ' + vit[i]); }
+  }
+});
+test('grands circuits de l\'horloge : un tour dure à peu près une minute, rien ne se touche', () => {
+  for (let g = 1; g <= 12; g++) { const c = C.hasardLong(Jeu.alea(g * 331), courbe); assert.ok(c, 'graine ' + g); const p = piste(c), h = C.horaire(p); assert.ok(C.valable(p)); assert.ok(h.T > 48 && h.T < 72); assert.strictEqual(C.essaie(p, 2, 5), -1); assert.deepStrictEqual(C.nettoie(c, true), c); }
+});

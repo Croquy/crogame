@@ -1,7 +1,7 @@
 /* Robot de Circuit Néon : joue au doigt (ou à la souris) dans la vraie page et vérifie édition, suivi, sauvegarde. Jamais lancé à la publication.
  *   python3 -m http.server 8123 &                                      (à la racine du dépôt)
  *   node jeux/tests/outils/circuit-neon-robot.js [dossier de captures]
- *   GENRE=pieces (par défaut) | libre (points de contrôle)
+ *   GENRE=pieces (par défaut) | libre (montagnes russes, points de contrôle) | horloge
  *   MODE=tel (par défaut) | ordi (mode « site pour ordinateur » de Brave) | pc (souris)
  *   THREE=dossier du paquet three@0.188.0 : sert ces fichiers à la place du CDN (machine sans accès direct). */
 const { chromium, devices } = require('playwright'), fs = require('fs'), assert = require('assert');
@@ -12,8 +12,8 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
   const nav = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await nav.newContext(ECRANS[MODE]), erreurs = [];
   if (process.env.THREE) await ctx.route('https://cdn.jsdelivr.net/npm/three@0.188.0/**', r => r.fulfill({ body: fs.readFileSync(process.env.THREE + '/' + r.request().url().split('three@0.188.0/')[1]), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
-  const p = await ctx.newPage(); p.on('pageerror', e => erreurs.push(e.stack)); p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text())) erreurs.push(m.text()); });
-  await ctx.addInitScript(g => { if (!localStorage.getItem('circuitNeonGenre')) localStorage.setItem('circuitNeonGenre', g); }, process.env.GENRE || 'pieces');
+  const p = await ctx.newPage(); p.on('pageerror', e => erreurs.push(e.stack)); p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|Ignored attempt to cancel a touchend/.test(m.text())) erreurs.push(m.text()); });
+  await ctx.addInitScript(g => { if (!localStorage.getItem('circuitNeonGenre')) localStorage.setItem('circuitNeonGenre', g); }, process.env.GENRE === 'horloge' ? 'libre' : process.env.GENRE || 'pieces');
   const pret = () => p.waitForFunction(() => window.essai, null, { timeout: 60000 });
   await p.goto('http://localhost:8123/jeux/circuit-neon.html?test'); await pret(); await p.waitForTimeout(500);
   const cdp = await ctx.newCDPSession(p);
@@ -32,7 +32,7 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
 
   async function pieces(a) {
     const piece = async n => { const q = await p.locator(`[data-piece="${n}"]`).boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2; await doigt('bas', x, y); await doigt('haut', x, y); await p.waitForTimeout(250); }, liste = async () => (await lis()).c.pieces, attend = () => p.waitForFunction(() => !essai.retour);
-    const ecart = (u, v) => Math.hypot(...u.cam.map((q, i) => q - v.cam[i])), libre = async () => { const e = await p.evaluate(() => { const v = document.getElementById('vue'); return [v.clientWidth * .72, 90]; }); return e; };
+    const ecart = (u, v) => Math.hypot(...u.cam.map((q, i) => q - v.cam[i])), libre = async () => { const e = await p.evaluate(() => { const v = document.getElementById('vue'); return [v.clientWidth * .72, 135]; }); return e; };
     await attend();
     // ajouter au bout, annuler, supprimer la dernière
     await piece('looping'); assert.deepStrictEqual(await liste(), [...a.c.pieces, 'looping']); await attend(); await bouton('b-annulep'); assert.deepStrictEqual(await liste(), a.c.pieces); await attend();
@@ -60,16 +60,32 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
     await p.reload(); await pret(); await p.waitForTimeout(300); await bouton('b-mode'); await passe(5); assert.ok((await lis()).recul); await bouton('b-mode'); assert.deepStrictEqual((await lis()).sel, { quoi: 'piece', i: 0 }); await attend(); await photo('conseil');
     await piece('booster'); assert.deepStrictEqual(await liste(), ['droite', 'booster', 'looping', 'droite']); assert.strictEqual(await p.evaluate(() => Circuit.essaie(essai.piste, 1)), -1);
     // dessin libre et retour : chacun garde son circuit
-    await bouton('b-reglages'); await photo('reglages'); await bouton('b-type'); assert.strictEqual(await p.evaluate(() => essai.genre), 'libre'); assert.ok((await lis()).c.points); await bouton('b-reglages'); await bouton('b-type'); assert.deepStrictEqual(await liste(), ['droite', 'booster', 'looping', 'droite']);
+    await bouton('g-libre'); assert.strictEqual(await p.evaluate(() => essai.genre), 'libre'); assert.ok((await lis()).c.points); await bouton('g-pieces'); assert.deepStrictEqual(await liste(), ['droite', 'booster', 'looping', 'droite']);
     // boucle fermée et tout effacer
     await bouton('b-reglages'); await bouton('b-vide'); assert.deepStrictEqual(await liste(), ['droite']); await bouton('b-supprp'); for (const n of ['virage-g', 'virage-g', 'droite', 'virage-g', 'virage-g']) await piece(n); assert.strictEqual(await p.evaluate(() => essai.piste.ouverte), false); await attend(); await photo('boucle');
     await bouton('b-mode'); await passe(4); assert.strictEqual((await lis()).mode, 'suivi'); await p.reload(); await pret(); assert.strictEqual((await liste()).length, 6);
+  }
+
+  // mode horloge : départ au changement de minute, même après une veille ; nouveau circuit, zoom, puis retour au circuit d'avant
+  async function horloge(a) {
+    const etat = () => p.evaluate(() => { const L = essai.piste.L, d = ((essai.jeu.b.d % L) + L) % L; return { genre: essai.genre, heure: document.getElementById('heure').textContent, vraie: new Date(Date.now()).toTimeString().slice(0, 5), d, L, s: Date.now() % 60000 / 1000, points: JSON.stringify(essai.circuit.points), dist: Math.hypot(...essai.camera.position.toArray().map((q, i) => q - essai.piste.lis(essai.piste.pos, essai.piste.depart + essai.jeu.b.d, [])[i])) }; });
+    const cale = s => p.evaluate(s => { const v = Date.now; window.vraiNow = window.vraiNow || v.bind(Date); window.dec = (window.dec || 0) + ((s * 1000 - Date.now() % 60000) % 60000 + 60000) % 60000; Date.now = () => vraiNow() + window.dec; }, s);
+    await cale(50); await bouton('b-horloge'); await passe(.5); let e = await etat(); assert.strictEqual(e.genre, 'horloge'); assert.strictEqual(e.heure, e.vraie); assert.ok(e.L > 500, 'circuit trop court ' + e.L);
+    await cale(58.5); await passe(.2); e = await etat(); const h0 = e.heure; assert.ok(e.d > e.L * .85, 'pas en fin de tour : ' + e.d + '/' + e.L);
+    await p.waitForFunction(h => document.getElementById('heure').textContent !== h, h0, { timeout: 15000, polling: 50 }); e = await etat(); assert.strictEqual(e.heure, e.vraie); assert.ok(e.d < e.L * .15, 'pas au départ au changement de minute : ' + e.d); assert.ok(e.s < 5, 'heure changée à ' + e.s + ' s'); await photo('horloge');
+    await p.evaluate(() => { window.dec += 437 * 60000; }); await passe(.2); e = await etat(); assert.strictEqual(e.heure, e.vraie, 'après une veille');
+    await passe(3); const d1 = (await etat()).dist; if (!tactile) { await p.mouse.move(700, 300); for (let i = 0; i < 5; i++) await p.mouse.wheel(0, 200); } else { const [x, y] = vers([190, 300]), t = (type, k) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: k ? [{ x: x - k, y, id: 0 }, { x: x + k, y, id: 1 }] : [] }); await t('touchStart', 90); for (let k = 80; k >= 40; k -= 10) await t('touchMove', k); await t('touchEnd'); }
+    await passe(3); const d2 = (await etat()).dist; assert.ok(d2 > d1 * 1.2, 'le zoom ne recule pas : ' + d1 + ' / ' + d2);
+    const avant = (await etat()).points; await bouton('b-hasard'); await passe(.2); e = await etat(); assert.notStrictEqual(e.points, avant); assert.strictEqual(e.genre, 'horloge'); assert.strictEqual(e.heure, e.vraie);
+    await p.reload(); await pret(); await p.waitForTimeout(500); assert.strictEqual((await etat()).points, e.points, 'circuit de l\'horloge gardé'); assert.strictEqual((await etat()).genre, 'horloge');
+    await bouton('b-mode'); await passe(1); const b = await lis(); assert.strictEqual(b.mode, 'edition'); assert.deepStrictEqual(b.c, a.c, 'circuit d\'avant rendu');
   }
 
   // tout tient dans l'écran
   const pos = await p.evaluate(() => ({ defile: document.documentElement.scrollHeight - innerHeight, bas: document.querySelector('.gros').getBoundingClientRect().bottom - innerHeight }));
   assert.ok(pos.defile <= 0 && pos.bas <= 0, 'débordement ' + JSON.stringify(pos));
   const a = await lis(); await photo('edition');
+  if (process.env.GENRE === 'horloge') { await horloge(a); assert.deepStrictEqual(erreurs, []); console.log(MODE + ', horloge : tout est bon'); return nav.close(); }
   if ((process.env.GENRE || 'pieces') === 'pieces') { await pieces(a); assert.deepStrictEqual(erreurs, []); console.log(MODE + ', pièces : tout est bon'); return nav.close(); }
   // glisser un point à plat
   const v = await cible(); await tire(v.p, 40 * zoom, 0); let b = await lis();
