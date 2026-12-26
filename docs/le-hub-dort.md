@@ -12,7 +12,10 @@ Lancé le 26/12/2026. Un coin d'atelier abandonné, réaliste, à fouiller à la
 - Un outil **rangé** sert aux fabrications de l'établi. Quatre fabrications, puis « Lancer la réparation », puis le lit.
 - À la réparation, ce qui n'a pas été trouvé arrive dans le sac : on peut finir de ranger dans la pièce neuve.
 - Les tiroirs disent seulement « Ouvrir », jamais ce qu'ils contiennent.
-- Touches : ZQSD ou flèches, souris, E agir, C se baisser, F lampe, I sac (molette pour défiler), G qualité, M son, P diagnostic, Échap rendre la souris. « Recommencer la pièce » sur l'accueil.
+- Écran épuré : point de visée, bulle d'action, petits logos du sac et de la lampe, bouton Menu. L'objectif ne s'affiche que quelques secondes quand il change, et quand le sac est ouvert.
+- **Menu** (bouton ou Échap) : qualité, détail des images, son, images par seconde (masquées par défaut), économie d'énergie, diagnostic, recharger, recommencer, retour aux jeux (choix de l'utilisateur : pas de bouton maison à l'écran dans ce jeu), touches modifiables, version.
+- Touches stockées par position (`KeyW`…), affichées selon le vrai clavier (AZERTY compris). Aucun raccourci pour les réglages.
+- Notes en écriture manuscrite : deux mains, M et G (dernier champ dans `items.js`).
 - **L'utilisateur découvre l'histoire en jouant** : ne jamais lui citer les papiers, leurs cachettes ni l'histoire. L'histoire vient d'ILUSINE ; ne pas trancher pourquoi le Hub s'est endormi ni ce qu'il y avait avant.
 - Style : réaliste, usé, soleil franc. Pas d'orange, pas de néon, pas de look jouet.
 
@@ -30,7 +33,7 @@ Lancé le 26/12/2026. Un coin d'atelier abandonné, réaliste, à fouiller à la
 - Les `.blend` (85 Mo) ne sont pas dans le dépôt. Les scripts sont là pour référence. Ordre : `fetch`, `build`, `fix`, `btex`, `bake1*` (images abîmées), `bake_neuf` (images neuves), `prep2`, `scene2` (écrit `scene_a` et `scene_b`), puis pour `SC=a` et `SC=b` : `lbake` (A, B, rest), `pano`, `lmout`, `export`, et enfin `vitre`, `final tex`.
 
 ## Sauvegarde
-`localStorage` : `hub-coin-1` (tout ce qui a été ramassé), `hub-coin-suite` (rangé, fabriqué, réparation lancée, pièce neuve), `hub-coin-image` (niveau d'image), `hub-coin-essai` (repère de plantage), `hub-coin-sans` et `hub-coin-suivi` (essai guidé), `hubDortSon`.
+`localStorage` : `hub-coin-1` (tout ce qui a été ramassé), `hub-coin-suite` (rangé, fabriqué, réparation lancée, pièce neuve), `hub-coin-touches`, `hubDortQualite`, `hubDortFps`, `hub-coin-image` (niveau d'image), `hub-coin-essai` (repère de plantage), `hub-coin-sans` et `hub-coin-suivi` (essai guidé), `hubDortSon`.
 
 ## Licences
 Objets et matières : Poly Haven, CC0. Three.js : MIT. Liste complète dans `jeux/le-hub-dort/LICENCES.md`.
