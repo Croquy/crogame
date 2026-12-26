@@ -21,6 +21,7 @@ mk('planche',gr(op('weathered_planks'),.45)*np.array([1.28,1.2,1.08]),'../ph/t/w
 mk('chute',gr(op('green_metal_rust'),.0)*np.array([1.25,1.32,1.32])+22,'../ph/t/green_metal_rust/nor_gl.jpg',120,150)
 p=gr(op('painted_plaster_wall'),.1)
 pot=p*.92; pot[:]=pot*np.array([.92,.95,.94]); pot[:512]=pot[:512]*np.array([.36,.70,.65])   # haut de l'image : bleu-vert (peinture), bas : fer blanc
-mk('pot',pot,None,95,0); mk('verre_tranche',np.full((64,64,3),(205,240,224.)),None,40)
+mk('pot',pot,None,95,0); mk('verre_tranche',np.full((64,64,3),(120,165,150.)),None,40)
 red('vintage_flashlight',(.45,.72,.70),1); red('can_rusted',(.62,.60,.58),1)
 red('screwdriver',(.42,.80,.72),1)
+red('pliers',(.45,.78,.72),1)

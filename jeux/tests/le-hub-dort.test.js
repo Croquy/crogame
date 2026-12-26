@@ -27,3 +27,8 @@ test('les images et la lumière demandées existent', () => {
   for (const n of T.lightmaps) assert.ok(T.pack[`${dir}lm_${n}.hdr`], n);
   const fin = Math.max(...Object.values(T.pack).map(e => e[1] + e[2])); assert.strictEqual(fs.statSync(path.join(D, dir, 'lumiere.bin')).size, fin); }
 });
+test('chaque objet a son emplacement dans le sac, et chaque son demandé existe', async () => {
+  const { ITEMS } = await charge(), sac = fs.readFileSync(path.join(D, 'sac.js'), 'utf8'), son = fs.readFileSync(path.join(D, 'son.js'), 'utf8');
+  for (const i in ITEMS) { const cle = ITEMS[i][2] === 'mat' ? ITEMS[i][3] : i; assert.match(sac, new RegExp(`\\b${cle}: \\[`), cle); }
+  for (const n of son.match(/const SEULS = \[([^\]]+)/)[1].match(/\w+(?=')/g)) assert.ok(fs.existsSync(path.join(D, 'son', n + '.ogg')), n);
+});

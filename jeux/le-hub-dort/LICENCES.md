@@ -56,10 +56,18 @@ Récupéré le 2026-12-26 sur Poly Haven. Les teintes orange des photos ont ét�
 - rust_coarse_01 : https://polyhaven.com/a/rust_coarse_01
 - weathered_planks : https://polyhaven.com/a/weathered_planks
 - worn_mossy_plasterwall : https://polyhaven.com/a/worn_mossy_plasterwall
+- rough_linen (toile du sac) : https://polyhaven.com/a/rough_linen
 - lush_dirt_path (vue dehors) : https://polyhaven.com/a/lush_dirt_path
 
 ## Faits maison
-Pièce, établi, tiroirs, fenêtre, verrière, porte, tuyaux, panneau à outils, gravats, papiers, planches, tôles, carreaux, pot de peinture : modélisés par script dans Blender. Sons : fabriqués en code.
+Pièce, établi, tiroirs, fenêtre, verrière, porte, tuyaux, panneau à outils, gravats, papiers, planches, tôles, carreaux, pot de peinture : modélisés par script dans Blender. Sac à dos et toile : modélisés par script aussi.
+
+## Sons (tous CC0, dossier `son/`, recoupés et filtrés)
+- Vent : « Park ambiences », thimras, https://opengameart.org/content/park-ambiences
+- Oiseaux : « Ambient bird sounds », isaiah658, https://opengameart.org/content/ambient-bird-sounds
+- Gouttes : « Dripping water loop », qubodup, https://opengameart.org/content/dripping-water-loop
+- Tiroirs, interrupteur, page, planchers, coup de métal : « Various sound effects », laleksic, https://opengameart.org/content/various-sound-effects
+- Pas, sac, cuir, déclic, un craquement : « 50 RPG sound effects », Kenney (www.kenney.nl), https://opengameart.org/content/50-rpg-sound-effects
 
 ## Code
 - Three.js 0.188 : licence MIT (vendor/LICENSE-three.txt).
