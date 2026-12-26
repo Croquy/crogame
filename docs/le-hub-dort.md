@@ -6,27 +6,35 @@ Lancé le 26/12/2026. Un coin d'atelier abandonné, réaliste, à fouiller à la
 **Sur ordinateur seulement** (clavier et souris). Au téléphone, la page le dit et ne télécharge rien.
 
 ## Le jeu
-- 10 tiroirs, 18 objets à ramasser. ZQSD ou flèches, souris, E ouvrir ou prendre, C se baisser, F lampe, I sac, G qualité, M son, P diagnostic, Échap rendre la souris.
-- Prévu ensuite : atelier, réparation lancée d'un clic avec le matériel, nuit, puis pièce remise à neuf au réveil. Pas de jet d'eau.
+- Boucle (demandée par l'utilisateur) : fouiller, **ranger** outils et objets à leur place, **dépenser le matériel** à l'établi, lancer la réparation d'un clic, dormir, se réveiller dans la même pièce remise en état. Pas de jet d'eau.
+- 10 tiroirs, 35 choses à trouver : 9 outils, 10 objets, 11 matériaux, 5 papiers à lire. Liste, places et recettes dans `items.js`.
+- Ranger : une silhouette claire attend chaque chose (panneau au mur, dessus de l'établi, tiroirs étiquetés). E quand on l'a dans le sac. Un tiroir n'accepte rien tant qu'il contient encore ce qu'on n'a pas ramassé. Rien de punitif.
+- Un outil **rangé** sert aux fabrications de l'établi. Quatre fabrications, puis « Lancer la réparation », puis le lit.
+- À la réparation, ce qui n'a pas été trouvé arrive dans le sac : on peut finir de ranger dans la pièce neuve.
+- Les tiroirs disent seulement « Ouvrir », jamais ce qu'ils contiennent.
+- Touches : ZQSD ou flèches, souris, E agir, C se baisser, F lampe, I sac (molette pour défiler), G qualité, M son, P diagnostic, Échap rendre la souris. « Recommencer la pièce » sur l'accueil.
+- **L'utilisateur découvre l'histoire en jouant** : ne jamais lui citer les papiers, leurs cachettes ni l'histoire. L'histoire vient d'ILUSINE ; ne pas trancher pourquoi le Hub s'est endormi ni ce qu'il y avait avant.
 - Style : réaliste, usé, soleil franc. Pas d'orange, pas de néon, pas de look jouet.
 
 ## Technique
 - Three.js 0.188. Rebonds de lumière calculés d'avance dans Blender ; un seul soleil en direct, dont l'ombre n'est redessinée que si quelque chose bouge.
-- `game.js` (jeu), `materials.js` (matières et lumière cuite), `post.js` (rayons, halo, couleurs), `diag.js` (niveaux d'image, diagnostic), `items.js` (objets et textes provisoires).
-- Téléchargement : environ 52 Mo. Images redimensionnées au chargement selon le niveau : minimal, prudent (par défaut, environ 370 Mo de mémoire vidéo), fin (environ 900 Mo).
+- `game.js` (jeu), `materials.js` (matières et lumière cuite), `post.js` (rayons, halo, couleurs), `diag.js` (niveaux d'image, diagnostic), `items.js` (objets, textes, recettes).
+- **Deux états de la même pièce** : `data/` (abîmée) et `data/neuf/` (remise en état), chacun avec sa scène et sa lumière. Mêmes meubles et mêmes UV ; images `n_*` pour l'état neuf. `load(neuf)` vide l'un avant de charger l'autre, pendant le noir de la nuit.
+- Chaque objet a deux lumières par sommet : à sa place de départ et à sa place rangée (`pose()`).
+- Téléchargement : environ 55 Mo, puis environ 42 Mo pendant la nuit. Images redimensionnées au chargement selon le niveau : minimal, prudent (par défaut, environ 370 Mo de mémoire vidéo), fin (environ 900 Mo).
 - Son fabriqué en code, coupé par défaut. Aucune vibration.
 
 ## Pièges
 - **Écran blanc (vécu le 26/12/2026, RTX 3060 Ti, Chrome, Direct3D 11)** : le navigateur perd l'image 0,2 s après la première image, réussie. Alléger les images (900 à 370 Mo) n'a pas suffi : ce n'était pas la mémoire. L'essai guidé, lancé sur ce PC, a désigné la poussière : des GL_POINTS dont le shader de sommets lisait la carte d'ombre. Refaite en 0.1.2 avec des carrés simples et l'ombre lue dans le shader de couleur, comme les rayons, qui passaient. Ne pas remettre de GL_POINTS ni de lecture d'ombre dans un shader de sommets. En cas de nouvelle perte en jeu, la poussière reste éteinte au lancement suivant.
 - **Essai guidé** : `le-hub-dort.html?essai` (`essai.js`) allume les éléments un par un et note celui qui fait tout perdre ; il reste éteint ensuite (`hub-coin-sans`). Le relancer efface la liste.
-- Le `.blend` (85 Mo) n'est pas dans le dépôt. Les scripts sont là pour référence : ils s'enchaînent `fetch`, `build`, `fix`, les cuissons (`btex`, `bake1*`, `lbake`, `pano`), puis `export`, `tex`, `lmout`, `pack`.
+- Les `.blend` (85 Mo) ne sont pas dans le dépôt. Les scripts sont là pour référence. Ordre : `fetch`, `build`, `fix`, `btex`, `bake1*` (images abîmées), `bake_neuf` (images neuves), `prep2`, `scene2` (écrit `scene_a` et `scene_b`), puis pour `SC=a` et `SC=b` : `lbake` (A, B, rest), `pano`, `lmout`, `export`, et enfin `vitre`, `final tex`.
 
 ## Sauvegarde
-`localStorage` : `hub-coin-1` (objets ramassés), `hub-coin-image` (niveau d'image), `hub-coin-essai` (repère de plantage), `hub-coin-sans` et `hub-coin-suivi` (essai guidé), `hubDortSon`.
+`localStorage` : `hub-coin-1` (tout ce qui a été ramassé), `hub-coin-suite` (rangé, fabriqué, réparation lancée, pièce neuve), `hub-coin-image` (niveau d'image), `hub-coin-essai` (repère de plantage), `hub-coin-sans` et `hub-coin-suivi` (essai guidé), `hubDortSon`.
 
 ## Licences
 Objets et matières : Poly Haven, CC0. Three.js : MIT. Liste complète dans `jeux/le-hub-dort/LICENCES.md`.
 
 ## Tests
-- `jeux/tests/le-hub-dort.test.js` (à la publication) : chaque objet a son texte, chaque fichier utile est là.
-- `jeux/tests/outils/hub-dort-robot.mjs` : joue avec de vraies touches (tiroirs, objets, rechargement). `hub-dort-perte.mjs` : simule la perte d'image. `hub-dort-essai.mjs` : vérifie l'essai guidé. Tous demandent un serveur local à la racine du dépôt, port 8124 (`python3 -m http.server 8124`).
+- `jeux/tests/le-hub-dort.test.js` (à la publication) : textes, recettes faisables, places identiques dans les deux pièces, fichiers présents.
+- `jeux/tests/outils/hub-dort-robot.mjs` : joue toute la boucle avec de vraies touches, jusqu'au réveil (environ 6 minutes). `hub-dort-perte.mjs` : simule la perte d'image. `hub-dort-essai.mjs` : vérifie l'essai guidé. Tous demandent un serveur local à la racine du dépôt, port 8124 (`python3 -m http.server 8124`).

@@ -39,6 +39,10 @@ Récupéré le 2026-12-26 sur Poly Haven. Les teintes orange des photos ont ét�
 - modified_thermos : https://polyhaven.com/a/modified_thermos
 - old_gas_mask : https://polyhaven.com/a/old_gas_mask
 - medical_tape : https://polyhaven.com/a/medical_tape
+- vintage_day_bed : https://polyhaven.com/a/vintage_day_bed
+- cement_bag : https://polyhaven.com/a/cement_bag
+- wall_clock : https://polyhaven.com/a/wall_clock
+- potted_plant_04 : https://polyhaven.com/a/potted_plant_04
 - binder_notebook : https://polyhaven.com/a/binder_notebook
 
 ## Photos de matières (Poly Haven, CC0)
@@ -55,7 +59,7 @@ Récupéré le 2026-12-26 sur Poly Haven. Les teintes orange des photos ont ét�
 - lush_dirt_path (vue dehors) : https://polyhaven.com/a/lush_dirt_path
 
 ## Faits maison
-Pièce, établi, tiroirs, fenêtre, verrière, porte, tuyaux, panneau à outils, gravats, papiers : modélisés par script dans Blender. Sons : fabriqués en code.
+Pièce, établi, tiroirs, fenêtre, verrière, porte, tuyaux, panneau à outils, gravats, papiers, planches, tôles, carreaux, pot de peinture : modélisés par script dans Blender. Sons : fabriqués en code.
 
 ## Code
 - Three.js 0.188 : licence MIT (vendor/LICENSE-three.txt).
