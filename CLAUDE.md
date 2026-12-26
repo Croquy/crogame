@@ -26,6 +26,7 @@ Ce CLAUDE.md l'emporte en cas de désaccord. Le mode appli mobile est décrit l�
 | La Bille de Minuit (prototype : circuits à bille, dominos, atelier libre) | `jeux/bille-de-minuit.html` + `.js` | `docs/bille-de-minuit.md` |
 | Le Hub dort (prototype pour ordinateur : pièce 3D réaliste à fouiller) | `jeux/le-hub-dort.html` + dossier `jeux/le-hub-dort/` | `docs/le-hub-dort.md` |
 | Circuit Néon (prototype 3D : circuit de billes, montagnes russes à dessiner ou pièces à enchaîner, mode horloge) | `jeux/circuit-neon.html` | `docs/circuit-neon.md` |
+| Tuto : faire un jeu 3D réaliste dans le navigateur (à lire avant d'en commencer un) | — | `docs/tuto-jeu-3d-navigateur.md` |
 | Idées de jeux à venir (feuille de route, ordre conseillé) | — | `docs/idees-jeux.md` |
 | Images générées (Flux) : consignes, prompts, quota | `jeux/img/` | `docs/images-flux.md` |
 
