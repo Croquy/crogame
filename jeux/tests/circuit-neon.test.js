@@ -7,7 +7,7 @@ let THREE; const courbe = pts => new THREE.CatmullRomCurve3(pts.map(p => new THR
 test.before(async () => {                                      // three-bundle est un module en .js : on le charge par une adresse data:
   THREE = await import('data:text/javascript;base64,' + fs.readFileSync(path.join(__dirname, '../lib/three/three-bundle.min.js')).toString('base64'));
 });
-const piste = c => { const p = C.piste(courbe(c.points), c.points.length); p.boosters = c.boosters.map(u => p.sDe(u)); return p; };
+const piste = c => { const p = C.piste(courbe(c.points), c.points.length, c.loopings); p.boosters = c.boosters.map(u => p.sDe(u)); return p; };
 // Un ovale penché : une moitié descend, l'autre monte.
 const OVALE = { points: [[-12, 12, 0], [-8, 10, 8], [0, 7, 10], [8, 4, 8], [12, 2, 0], [8, 4, -8], [0, 7, -10], [-8, 10, -8]], boosters: [] };
 
@@ -82,6 +82,26 @@ test('circuits de pièces au hasard : la bille va au bout, rien ne se touche', (
 test('pièces enregistrées : inconnues retirées, vide refusé', () => {
   assert.deepStrictEqual(C.nettoiePieces({ pieces: ['droite', 'x', 3, 'toString', 'looping'] }), { pieces: ['droite', 'looping'] }); for (const x of [null, {}, { pieces: [] }, { pieces: 'droite' }]) assert.strictEqual(C.nettoiePieces(x), null);
 });
+// ── Loopings glissés dans une courbe ──
+test('la courbe maison est celle de Three.js', () => {
+  for (const pts of [OVALE.points, C.hasard(Jeu.alea(4), C.courbe).points]) for (let t = 0; t <= 1; t += .0137) { const a = courbe(pts).getPoint(t), b = C.courbe(pts).getPoint(t); assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-9); }
+});
+test('looping dans une courbe : pas de coude ni de vrille, tête en bas au sommet, boosters à leur place', () => {
+  const c = { ...OVALE, boosters: [1.5, 6.2], loopings: [[3.6, 2.6], [7.3, 3.2]] }, p = piste(c), sans = piste({ ...c, loopings: [] }), dot = (t, i, j) => pt(v3(t, i), v3(t, j));
+  assert.ok(p.L > sans.L + 2 * Math.PI * 5.5); assert.strictEqual(p.boucles.length, 2);
+  for (let i = 0; i < p.N; i++) { const j = (i + 1) % p.N; assert.ok(dot(p.tan, i, j) > .97, 'coude ' + i); assert.ok(dot(p.nor, i, j) > .95, 'vrille ' + i); }
+  p.boucles.forEach((q, k) => { assert.strictEqual(q.r, c.loopings[k][1]); assert.ok(p.lis(p.nor, (q.a + q.b) / 2, [])[1] < -.8); });
+  for (let u = 0; u < 8; u += .37) assert.ok(Math.abs(p.uDe(p.sDe(u)) - u) < 1e-6);
+  c.boosters.forEach(u => assert.ok(Math.hypot(...p.lis(p.pos, p.sDe(u), []).map((v, i) => v - sans.lis(sans.pos, sans.sDe(u), [])[i])) < .2));
+  const plus = C.insere(c, 1.5, [-4, 8, 9]); assert.deepStrictEqual(plus.loopings.map(q => q[0].toFixed(2)), ['4.60', '8.30']); assert.deepStrictEqual(C.retire(plus, 2).loopings.map(q => q[0].toFixed(2)), ['3.60', '7.30']);
+  assert.deepStrictEqual(C.nettoie({ ...c, loopings: [[1, 3], [99, 3], 'x', [2, 50]] }).loopings, [[1, 3]]);
+});
+/* Dans un looping au hasard, la bille colle au rail par sa seule vitesse, sans être aidée. */
+const colle = p => { const b = C.bille(); while (b.d < p.L * 2) { C.avance(b, p, C.PAS); const s = C.mod(p.depart + b.d, p.L), q = p.boucles.find(q => s > q.a && s < q.b); if (q && b.d > p.L * .05) assert.ok(b.v * b.v > 10 * q.r, 'flotte dans un looping'); } };
+test('circuits au hasard variés : loopings partout, plusieurs familles de tracés', () => {
+  for (let g = 1; g <= 20; g++) { const c = C.hasard(Jeu.alea(g * 41), C.courbe); assert.ok(c.loopings.length >= 1); const p = piste(c); colle(p); p.boosters.forEach(s => assert.ok(!p.boucles.some(q => s > q.a && s < q.b), 'booster dans un looping')); }
+  for (const g of ['petit', 'grand']) for (const f in C.FAMILLES) { const al = Jeu.alea(9); let ok = 0; for (let i = 0; i < 250 && !ok; i++) { const c = C.dessine(al, C.GENRES[g], f); if (c && C.valable(piste({ ...c, boosters: [] }))) ok++; } assert.ok(ok, g + ' ' + f); }
+});
 test('mode horloge : un tour pile entre deux minutes, rythme naturel gardé, raccord sans saut, jamais de panne', () => {
   for (const p of [piste(C.hasard(Jeu.alea(26), courbe)), piste(OVALE), C.assemble(['droite', 'looping', 'montee', 'montee', 'droite']), C.assemble(C.hasardPieces(Jeu.alea(3)).pieces), C.assemble(['virage-g', 'virage-g', 'virage-g', 'virage-g'])]) {
     const h = C.horaire(p); assert.strictEqual(h.lis(0).d, 0); assert.ok(Math.abs(h.lis(1).d - p.L) < 1e-6); let av = -1, vit = [];
@@ -91,5 +111,5 @@ test('mode horloge : un tour pile entre deux minutes, rythme naturel gardé, rac
   }
 });
 test('grands circuits de l\'horloge : un tour dure à peu près une minute, rien ne se touche', () => {
-  for (let g = 1; g <= 12; g++) { const c = C.hasardLong(Jeu.alea(g * 331), courbe); assert.ok(c, 'graine ' + g); const p = piste(c), h = C.horaire(p); assert.ok(C.valable(p)); assert.ok(h.T > 48 && h.T < 72); assert.strictEqual(C.essaie(p, 2, 5), -1); assert.deepStrictEqual(C.nettoie(c, true), c); }
+  for (let g = 1; g <= 12; g++) { const c = C.hasardLong(Jeu.alea(g * 331), C.courbe); assert.ok(c, 'graine ' + g); const p = piste(c), h = C.horaire(p); assert.ok(c.loopings.length >= 3); colle(p); assert.ok(C.valable(p)); assert.ok(h.T > 48 && h.T < 72); assert.strictEqual(C.essaie(p, 2, 5), -1); assert.deepStrictEqual(C.nettoie(c, true), c); }
 });

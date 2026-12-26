@@ -21,7 +21,9 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
   const vers = q => q.map(v => v * zoom);
   const doigt = (type, x, y) => tactile ? cdp.send('Input.dispatchTouchEvent', { type: { bas: 'touchStart', va: 'touchMove', haut: 'touchEnd' }[type], touchPoints: type === 'haut' ? [] : [{ x, y }] }) : type === 'bas' ? p.mouse.move(x, y).then(() => p.mouse.down()) : type === 'va' ? p.mouse.move(x, y) : p.mouse.up();
   const tire = async (a, dx, dy) => { const [x, y] = vers(a); await doigt('bas', x, y); for (let i = 1; i <= 8; i++) await doigt('va', x + dx * i / 8, y + dy * i / 8); await doigt('haut', x + dx, y + dy); await p.waitForTimeout(400); };
-  const bouton = async id => { const b = await p.locator('#' + id).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await doigt('bas', x, y); await doigt('haut', x, y); await p.waitForTimeout(350); };
+  // en mode horloge les boutons s'effacent : le premier toucher les réveille
+  const bouton = async id => { if (await p.evaluate(() => document.getElementById('ecran').classList.contains('repos'))) { await doigt('bas', ...vers([30, 300])); await doigt('haut', ...vers([30, 300])); await p.waitForFunction(() => !document.getElementById('ecran').classList.contains('repos')); await p.waitForTimeout(400); }
+    const b = await p.locator('#' + id).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await doigt('bas', x, y); await doigt('haut', x, y); await p.waitForTimeout(350); };
   const lis = () => p.evaluate(() => ({ c: JSON.parse(JSON.stringify(essai.circuit)), sel: essai.sel, mode: essai.jeu.mode, cam: essai.camera.position.toArray(), b: { ...essai.jeu.b }, recul: essai.jeu.recul }));
   const passe = s => p.evaluate(s => { for (let i = 0; i < s * 60; i++) essai.image(1 / 60); essai.dessine(); }, s);
   const photo = async n => { if (SORTIE) await p.screenshot({ path: `${SORTIE}/${MODE}-${n}.png` }); };
@@ -76,11 +78,12 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
     await p.evaluate(() => { window.dec += 437 * 60000; }); await passe(.2); e = await etat(); assert.strictEqual(e.heure, e.vraie, 'après une veille');
     await passe(3); const d1 = (await etat()).dist; if (!tactile) { await p.mouse.move(700, 300); for (let i = 0; i < 5; i++) await p.mouse.wheel(0, 200); } else { const [x, y] = vers([190, 300]), t = (type, k) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: k ? [{ x: x - k, y, id: 0 }, { x: x + k, y, id: 1 }] : [] }); await t('touchStart', 90); for (let k = 80; k >= 40; k -= 10) await t('touchMove', k); await t('touchEnd'); }
     await passe(3); const d2 = (await etat()).dist; assert.ok(d2 > d1 * 1.2, 'le zoom ne recule pas : ' + d1 + ' / ' + d2);
-    const avant = (await etat()).points; await bouton('b-hasard'); await passe(.2); e = await etat(); assert.notStrictEqual(e.points, avant); assert.strictEqual(e.genre, 'horloge'); assert.strictEqual(e.heure, e.vraie);
+    const avant = (await etat()).points; await hasard(); await passe(.2); e = await etat(); assert.notStrictEqual(e.points, avant); assert.strictEqual(e.genre, 'horloge'); assert.strictEqual(e.heure, e.vraie);
     await p.reload(); await pret(); await p.waitForTimeout(500); assert.strictEqual((await etat()).points, e.points, 'circuit de l\'horloge gardé'); assert.strictEqual((await etat()).genre, 'horloge'); await fixe();
     await bouton('b-mode'); await passe(1); const b = await lis(); assert.strictEqual(b.mode, 'edition'); assert.deepStrictEqual(b.c, a.c, 'circuit d\'avant rendu');
   }
 
+  const hasard = async () => { const v = await p.evaluate(() => JSON.stringify(essai.circuit)); await bouton('b-hasard'); await p.waitForFunction(v => JSON.stringify(essai.circuit) !== v, v, { timeout: 30000 }); };
   // caméra fixe : tout le circuit à l'écran, sous l'heure ; rien ne bouge tout seul, on tourne et on dézoome soi-même
   async function fixe() {
     const vue = () => p.evaluate(() => { essai.camera.updateMatrixWorld(); const P = essai.piste, v = document.getElementById('vue'), l = []; for (let i = 0; i < P.N; i += 6) l.push(essai.projette(...P.lis(P.pos, i * P.ds, []))); const x = l.map(q => q ? q[0] : -1e4), y = l.map(q => q ? q[1] : -1e4), h = document.getElementById('horloge');
@@ -89,7 +92,7 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
     await bouton('b-camera'); await passe(1.5); const a = await vue(); assert.ok(a.bords.every(q => q > 0), 'circuit coupé en caméra fixe : ' + a.bords); await photo('fixe');
     await passe(4); const b = await vue(); assert.ok(ecart(a, b) < .05, 'la caméra fixe bouge de ' + ecart(a, b)); assert.notStrictEqual(a.d, b.d);
     const vide = tactile ? [60, 200] : [1100, 250]; await tire(vide, 50 * zoom, 0); await passe(3); const c = await vue(); assert.ok(ecart(b, c) > 2, 'la vue fixe ne tourne pas à la main'); await passe(5); assert.ok(ecart(c, await vue()) < .05, 'la vue revient toute seule');
-    await bouton('b-hasard'); await passe(1.5); const d = await vue(); assert.ok(d.bords.every(q => q > 0), 'nouveau circuit coupé : ' + d.bords);
+    await hasard(); await passe(1.5); const d = await vue(); assert.ok(d.bords.every(q => q > 0), 'nouveau circuit coupé : ' + d.bords);
     await bouton('b-camera'); await passe(3); const e = await p.evaluate(() => essai.camera.position.distanceTo({ x: essai.piste.lis(essai.piste.pos, essai.piste.depart + essai.jeu.b.d, [])[0], y: essai.piste.lis(essai.piste.pos, essai.piste.depart + essai.jeu.b.d, [])[1], z: essai.piste.lis(essai.piste.pos, essai.piste.depart + essai.jeu.b.d, [])[2] })); assert.ok(e < 60, 'ne resuit pas la bille : ' + e);
   }
 
@@ -115,6 +118,9 @@ const ECRANS = { tel: { ...devices['Pixel 7'], viewport: { width: 384, height: 7
   // tourner la vue dans le vide
   const avant = await lis(), vide = await p.evaluate(() => { const l = []; for (let i = 0; i < essai.piste.N; i += 4) l.push(essai.projette(...essai.piste.lis(essai.piste.pos, i * essai.piste.ds, []))); const e = document.getElementById('vue'); let m, md = -1; for (let x = 40; x < e.clientWidth - 100; x += 20) for (let y = 80; y < e.clientHeight * .55; y += 20) { const d = Math.min(...l.map(q => Math.hypot(q[0] - x, q[1] - y))); if (d > md) { md = d; m = [x, y]; } } return m; });
   await tire(vide, 60 * zoom, 0); assert.ok(Math.hypot(...(await lis()).cam.map((q, i) => q - avant.cam[i])) > 1, 'la vue ne tourne pas'); assert.deepStrictEqual((await lis()).c, avant.c);
+  // looping : l'ajouter, le choisir en le touchant, le supprimer
+  { const c0 = (await lis()).c; await bouton('b-looping'); let l = await lis(); assert.strictEqual(l.c.loopings.length, 1); assert.strictEqual(l.sel.quoi, 'looping'); await passe(1.5); await photo('looping');
+    await bouton('b-suppr'); assert.strictEqual((await lis()).c.loopings.length, 0); await bouton('b-annule'); await passe(1); const q = await p.evaluate(() => { const b = essai.piste.boucles[0]; return essai.projette(...essai.piste.lis(essai.piste.pos, (b.a + b.b) / 2, [])); }); await tire(q, 0, 0); l = await lis(); assert.strictEqual(l.sel && l.sel.quoi, 'looping', 'looping touché : ' + JSON.stringify(l.sel)); await bouton('b-suppr'); await bouton('b-annule'); await bouton('b-annule'); await bouton('b-annule'); assert.deepStrictEqual((await lis()).c, c0); await passe(1); }
   // lancer, suivre
   await bouton('b-mode'); assert.strictEqual((await lis()).mode, 'suivi'); await passe(5); const s = await p.evaluate(() => ({ d: essai.jeu.b.d, k: document.getElementById('kmh').textContent, v: essai.jeu.b.v, q: essai.projette(...essai.piste.lis(essai.piste.pos, essai.piste.depart + essai.jeu.b.d, [])), w: document.getElementById('vue').clientWidth, h: document.getElementById('vue').clientHeight }));
   assert.ok(s.d > 15 && Math.abs(+s.k - s.v * 3.6) < 4, JSON.stringify(s)); assert.ok(s.q[0] > 0 && s.q[0] < s.w && s.q[1] > 0 && s.q[1] < s.h, 'bille hors champ ' + s.q); await photo('suivi');

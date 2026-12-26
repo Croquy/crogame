@@ -18,7 +18,8 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
   (`horaire()` : la vitesse naturelle, étirée ou serrée pour faire 60 s), donc aucune dérive, même après une veille. Seulement de grands circuits tirés par le jeu (`hasardLong()`, tour naturel de 48 à 72 s),
   pas ceux du créateur (décidé par l'utilisatrice) ; « Circuit aléatoire » en tire un autre. Les boutons s'effacent après 5 s sans toucher. « Mode édition » rend le circuit d'avant.
 - **Suivi** : si la bille cale, un message le dit, et le retour en édition choisit l'endroit où mettre un booster. Dans un looping, la caméra le regarde de côté.
-- **Circuit aléatoire** : remplace le circuit (annulable). Toujours faisable, vérifié par simulation. En pièces : au moins 2 loopings, un tube et une spirale.
+- **Circuit aléatoire** : remplace le circuit (annulable). Toujours faisable, vérifié par simulation. En pièces : au moins 2 loopings, un tube et une spirale. En montagnes russes : 1 ou 2 loopings.
+  L'utilisatrice trouvait que les premiers faisaient tous « une mega boucle » (26/12/2026) : garder des tracés variés.
 - Pas de son ni de vibration.
 
 ## Pièces (`PIECES`, `assemble()`)
@@ -26,11 +27,19 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 - Entrée et sortie à plat, sauf deux pentes ou deux virages identiques à la suite (pas de palier).
 - Looping : la normale vise le centre du cercle, donc les tiges ne se tordent pas. Il faut environ 10,2 d'élan en bas : deux descentes ou un booster avant. La bille n'en tombe pas : sans élan, elle redescend.
 
+## Loopings des montagnes russes et circuits au hasard
+- Un looping est enregistré comme un booster : `loopings: [[u, rayon]…]`. `tresse()` glisse le cercle dans la courbe et impose la normale vers son centre (pas de torsion). Le toucher le choisit.
+- `dessine()` : un tracé à plat d'une famille de `FAMILLES` (enroulé, nœud, pétales, balade), puis spirales (grands circuits), loopings au creux des descentes, collines ; les rails qui se croisent sont écartés en
+  hauteur, `valable()` vérifie. `GENRES` règle les tailles (`petit` : montagnes russes, `grand` : horloge, 3 loopings au moins et une spirale).
+- Dans un looping au hasard, la bille passe toujours assez vite pour coller au rail toute seule (v² > gravité × rayon) ; en horloge le rythme est de 0,83 à 1,13 fois le naturel, donc elle n'a pas l'air de flotter.
+- Un grand circuit se trouve en 0,1 à 2 s sur ordinateur : un ouvrier (`Worker`) en prépare un d'avance. C'est pour lui que `Circuit.courbe` refait la courbe de Three.js.
+- `PREMIERES` : le circuit de départ, celui que l'utilisatrice a aimé. Ne pas le changer.
+
 ## Physique (bloc `<script id="logique">`, sans DOM ni Three.js, lu tel quel par les tests)
 - La bille est **collée à la courbe** : une seule dimension, la distance parcourue. Pente, frottements, boosters. Elle ne peut pas dérailler, même trop vite dans un virage.
 - Gravité × 5/7 (boule pleine qui roule). Pas fixe de 1/240 s. Le booster pousse toujours vers l'avant, sur ± `ZONE`.
-- Repère du rail : la normale suit la courbe avec un rappel vers le haut, penchée dans les virages. Pas de repère de Frenet (il se retourne). En montagnes russes, un looping se
-  dessine mais les tiges s'y tordent ; le vrai looping est une pièce.
+- Repère du rail : la normale suit la courbe avec un rappel vers le haut, penchée dans les virages. Pas de repère de Frenet (il se retourne). Un looping dessiné point par point
+  se tord : utiliser le bouton Looping.
 - Boosters enregistrés en `u` (numéro du segment + fraction), pas en distance : ils restent à leur place quand on modifie le circuit.
 
 ## Rendu
@@ -51,12 +60,12 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 - Au doigt, le clic qui suit l'ouverture des Réglages tombait sur le voile et les refermait : le voile écoute `pointerdown`.
 
 ## Sauvegarde
-`localStorage` : `circuitNeonPieces` (`{ pieces: ['droite', 'looping'…] }`), `circuitNeon` (montagnes russes : `{ points: [[x, y, z]…], boosters: [u…] }`), `circuitNeonHorloge` (le grand circuit), `circuitNeonGenre` (`pieces`, `libre` ou `horloge`), `circuitNeonAvant` (genre à rendre en quittant l'horloge), `circuitNeonZoom`, `circuitNeonFixe`. Relues par
+`localStorage` : `circuitNeonPieces` (`{ pieces: ['droite', 'looping'…] }`), `circuitNeon` (montagnes russes : `{ points: [[x, y, z]…], boosters: [u…], loopings: [[u, rayon]…] }`, sans `loopings` avant la 0.5.0), `circuitNeonHorloge` (le grand circuit), `circuitNeonGenre` (`pieces`, `libre` ou `horloge`), `circuitNeonAvant` (genre à rendre en quittant l'horloge), `circuitNeonZoom`, `circuitNeonFixe`. Relues par
 `nettoiePieces()` et `nettoie()`. Ne jamais renommer une pièce : son nom est dans les sauvegardes.
 
 ## Fichier seul
 `node tools/fichier-seul.js jeux/circuit-neon.html sortie.html` : la même chose, à ouvrir d'un double-clic (connexion nécessaire pour Three.js).
 
 ## Tests
-- `jeux/tests/circuit-neon.test.js` (à la publication) : pente, boosters, 40 circuits au hasard, repère, ajout et retrait de points, sauvegardes, horaire d'un tour, grands circuits.
+- `jeux/tests/circuit-neon.test.js` (à la publication) : pente, boosters, 40 circuits au hasard, repère, ajout et retrait de points, sauvegardes, horaire d'un tour, loopings, familles de tracés, grands circuits.
 - `jeux/tests/outils/circuit-neon-robot.js` : joue au doigt et à la souris dans la vraie page (`MODE=tel`, `ordi`, `pc` ; `GENRE=pieces`, `libre` ou `horloge`).
