@@ -30,7 +30,7 @@ Quand on crée ou change beaucoup un jeu sans fiche, lui en écrire une (`docs/<
 
 ## Publier
 - L'utilisateur autorise le merge direct sur `main` : **publier sans attendre sa validation** (corrections, réglages, nettoyage,
-  mécanismes communs…), **sauf pour une création ou une correction de niveau de Roche to Gem** (seulement ce jeu, précisé le 23/12/2026 ; ou un nouveau circuit ; correction ajoutée le 18/12/2026) : d'abord lui montrer le schéma (pour une création) et une capture,
+  mécanismes communs…), **sauf pour une création ou une correction de niveau de Roche to Gem** (seulement ce jeu ; nouveau circuit compris) : d'abord lui montrer le schéma (pour une création) et une capture,
   attendre son accord, puis publier (décidé le 16/12/2026).
 - Utiliser **`tools/publier.sh "Titre" [page] [patch|minor|major]`** : il monte la `VERSION` de la page (et les `?v=` de
   ses scripts), lance les tests, fait branche + pull request + fusion, attend le déploiement et vérifie la page en ligne.
@@ -71,13 +71,14 @@ Quand on crée ou change beaucoup un jeu sans fiche, lui en écrire une (`docs/<
 - Racine : le hub et le socle commun (`index.html`, `crogame.webmanifest`, `pwa.js`, `icons.js`, `sw.js`, `icons/`, `fonts/`, `tools/`).
 - `jeux/` : une page par jeu, avec ses images (`img/`), bibliothèques (`lib/`) et tests (`tests/`).
 - `docs/` : fiches des jeux, feuilles de route, consignes d'images.
-- `tools/` : `publier.sh`, `build-icons.js` (génère `icons.js`), et les scripts d'images de Roche to Gem
-  (`build-roche-to-gem-planche.py`, `-icones.py`, `-variantes.py`, mode d'emploi en tête de chacun ; ils lisent le dépôt privé
-  `croquy/assets-packs`).
+- `tools/` : `publier.sh`, `build-icons.js` (génère `icons.js`), et les scripts d'images, mode d'emploi en tête de chacun :
+  Roche to Gem (`build-roche-to-gem-planche.py`, `-icones.py`, `-variantes.py`, qui lisent le dépôt privé `croquy/assets-packs`),
+  Sable chill (`build-sable-motifs.py`, `build-sable-tableaux.py`) et Timbres cachés (`build-timbres-caches.py`).
 - Découper une planche d'images sur fond blanc (planches générées par l'utilisateur) en sprites détourés : snippet
   `snippets/decoupe-planche.py` de `Ref_coding` (PNG séparés + `sprites.json` + atlas). Les sprites découpés vont dans
   `croquy/assets-packs`, dossier `croquy-generes/`.
 - Une page dans un sous-dossier vise le socle avec `../`.
+- Historique git des jeux avant le 26/12/2026 : dans `croquy/My-Tools`. Les anciennes adresses `/My-Tools/jeux/…` n'existent plus (pas de renvoi).
 - Tests rapides (logique, sauvegarde, formules, menus) : `node --test jeux/tests/*.test.js`, lancés par `publier.sh` à chaque publication.
 - Tests physiques de Roche to Gem (simulation des niveaux, lents) : `node --test jeux/tests/physique/*.test.js`, **pas** lancés à la
   publication (décidé le 16/12/2026). Les lancer à la main seulement quand on touche à la physique (moteur, collisions, vitesses,
@@ -98,7 +99,8 @@ Quand on crée ou change beaucoup un jeu sans fiche, lui en écrire une (`docs/<
   (bouton ↻ des jeux), `MT.hub()` (bouton maison) et recharge la page au retour après 15 min d'absence ou un changement de jour (il appelle
   `save`/`saveState` de la page avant). Un script local d'un jeu se charge avec `?v=<VERSION>`.
 - Les jeux ont un bouton maison (`MT.hub()`, retour au hub, décidé le 26/12/2026) et un bouton ↻. Chaque jeu est une appli installable à part : manifeste
-  `jeux/<jeu>.webmanifest` (id, nom, start_url, scope = la page) et icônes `icons/<jeu>-*.png`. Le hub est une appli aussi (`crogame.webmanifest`).
+  `jeux/<jeu>.webmanifest` (id, nom, start_url, scope = la page) et icônes `icons/<jeu>-*.png`. Le hub est une appli aussi (`crogame.webmanifest`) ; son `scope` couvre
+  tout le site, donc les jeux ouverts depuis lui restent en plein écran.
 - **Même domaine que My-Tools** (`croquy.github.io`) : `localStorage` et caches sont partagés entre les deux sites. C'est ce qui a gardé les parties
   au déménagement. Ne jamais renommer une clé de sauvegarde, ne jamais vider `localStorage` en entier, et `sw.js` n'efface que les caches `crogame-*`.
 - Progression des jeux en `localStorage` uniquement ; une mise à jour convertit les vieilles sauvegardes, sans jamais effacer.
