@@ -2,7 +2,7 @@
 
 Liste des idées de jeux mobiles pas encore codées, triées par ordre conseillé. Écrite le 14/12/2026 à partir de la liste de l'utilisateur (15 concepts + 4 maquettes). Quand un jeu démarre, il reçoit sa propre fiche `docs/<jeu>.md` et sa ligne dans le sommaire de `CLAUDE.md`, et sort de cette liste.
 
-Mis à jour le 25/12/2026 : Bus Jam (`docs/bus-jam.md`) et Timbres cachés (`docs/timbres-caches.md`) sont lancés en prototype, l'Atelier de briques existe déjà (Brick Workshop).
+Mis à jour le 26/12/2026 : Bus Jam (`docs/bus-jam.md`), Timbres cachés (`docs/timbres-caches.md`) et La Bille de Minuit (`docs/bille-de-minuit.md`) sont lancés en prototype, l'Atelier de briques existe déjà (Brick Workshop).
 
 ## Constats avant de se lancer
 
@@ -67,6 +67,7 @@ Mis à jour le 25/12/2026 : Bus Jam (`docs/bus-jam.md`) et Timbres cachés (`doc
 | 12 | Énigmes de rangement | logique | moyen | moyen | non |
 | 13 | Les fauteuils du bus | puzzle grille | faible | faible | animaux de Bus Jam |
 | 14 | Les timbres cachés : lancé le 25/12/2026 | objets cachés | faible | élevé | non |
+| 15 | La Bille de Minuit : lancé le 26/12/2026 | construction / physique | moyen | faible (dessiné par code) | Matter.js (Roche to Gem) |
 
 ## Checklist technique d'un nouveau jeu
 

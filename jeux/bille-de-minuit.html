@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>La Bille de Minuit</title>
+<meta name="theme-color" content="#0d0a1a">
+<link rel="manifest" href="bille-de-minuit.webmanifest">
+<link rel="apple-touch-icon" href="../icons/bille-de-minuit-180.png">
+<link rel="icon" type="image/png" href="../icons/bille-de-minuit-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="../icons.js"></script>
+<script src="jeu-mobile.js"></script>
+<script>
+/* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
+const VERSION = '0.1.0';
+Jeu.antiZoom('button,input');
+</script>
+<script src="lib/matter/matter.min.js"></script>
+<script src="bille-de-minuit.js?v=0.1.0"></script>
+<script src="../pwa.js"></script>
+<style>
+/* La Bille de Minuit (prototype). Physique, pièces et tuto : bille-de-minuit.js. Fiche : docs/bille-de-minuit.md. */
+@font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Matemasie;src:url(../fonts/matemasie-latin-400-normal.woff2) format("woff2");font-display:swap}
+:root{--bg:#0d0a1a;--surface:#1a1530;--surface2:#221c3d;--line:rgba(189,147,249,.18);--ink:#f1eefc;--mid:#c9c2e0;--dim:#8b84a8;--purple:#bd93f9;--pink:#ff79c6;--cyan:#8be9fd;--mint:#98fbca}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{overflow:hidden;background:var(--bg);color:var(--ink);font:600 14px/1.35 Quicksand,'Segoe UI',system-ui,sans-serif}
+button{font:inherit;font-weight:700;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--purple);outline-offset:1px}
+[hidden]{display:none!important}
+/* hauteur recalée en JS (--h) : 100vh × zoom casse le mode « site pour ordinateur » de Brave */
+.ecran{height:var(--h,100vh);max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px;background:radial-gradient(ellipse at top,#1a1235,#0d0a1a 60%);padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:8px;flex:none}
+.top .t{flex:1;text-align:center;line-height:1.25}.top .t b{display:block;font-size:16px}.top .t small{display:block;color:var(--mid);font-size:12.5px}
+.ib{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+.ib svg{width:21px;height:21px}
+button:disabled{opacity:.35}
+h1{flex:1;text-align:center;font:400 25px/1.2 Matemasie,Quicksand,sans-serif;background:linear-gradient(135deg,#a855f7,#ec4899 55%,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1px #2e1065;paint-order:stroke fill;padding:2px 0 5px}
+main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px}
+main section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px}
+h2{font-size:15px;line-height:20px;font-weight:700}
+section p{color:var(--mid);font-size:13px;margin:2px 0 10px}
+.tutos{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.circuits{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.carte{padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface2);overflow:hidden;position:relative;text-align:center;font-size:12px;line-height:1.2}
+.carte canvas{display:block;width:100%}
+.carte span{display:block;padding:6px 3px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.carte i{position:absolute;right:4px;top:4px;color:var(--mint);font-size:15px;background:rgba(13,10,26,.75);border-radius:50%;padding:2px}
+.tutos .carte span{white-space:normal;height:38px;display:flex;align-items:center;justify-content:center;font-size:11.5px}
+.gros{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:12px;border:1px solid var(--purple);background:rgba(189,147,249,.18);padding:0 14px;width:100%}
+.gros svg{width:20px;height:20px}
+.phare{border:0;background:linear-gradient(135deg,var(--purple),var(--pink) 55%,var(--cyan));color:#1a1030}
+.vue{flex:1;min-height:0;position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#130f26}
+.vue canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.palette{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;flex:none}
+.palette button{height:50px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:3px 0 0;font-size:11px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;touch-action:none}
+.palette canvas{width:44px;height:28px;pointer-events:none}
+.palette em{position:absolute;right:5px;top:3px;font-style:normal;color:var(--cyan)}
+.enjeu .palette{opacity:.3;pointer-events:none}
+.bas{display:flex;gap:6px;flex:none}.bas .gros{flex:2.2;width:auto;padding:0 8px}.bas .petit{flex:1;font-size:13px;border-color:var(--line);background:var(--surface);gap:5px}
+.outils{position:absolute;display:flex;gap:6px;transform:translate(-50%,0);background:var(--surface2);border:1px solid var(--purple);border-radius:14px;padding:4px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.outils button{height:40px;padding:0 11px;border:0;border-radius:10px;background:none;display:flex;align-items:center;gap:6px;font-size:13px}
+.outils button:active{background:var(--surface)}
+.toast{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--purple);border-radius:14px;padding:8px 14px;font-size:13px;text-align:center;width:max-content;max-width:92%;pointer-events:none;opacity:0;transition:opacity .2s}
+.toast.on{opacity:1}
+.voile{position:fixed;inset:0;height:var(--h,100vh);background:rgba(8,5,18,.72);display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}
+.fen{width:100%;max-width:400px;max-height:100%;background:var(--surface);border:1px solid var(--line);border-radius:24px;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.fen header{display:flex;align-items:center;gap:8px;padding:12px 12px 6px 18px}.fen header h2{flex:1;font-size:17px}
+.fen .corps{padding:4px 18px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;color:var(--mid)}
+.fen .corps button{color:var(--ink)}.fen .corps .phare{color:#1a1030}
+.fen input{height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--ink);font:inherit;font-size:16px;padding:0 12px;width:100%;user-select:text;-webkit-user-select:text}
+.fen small{color:var(--dim)}
+.rose{border-color:var(--pink);background:rgba(255,121,198,.15)}
+</style>
+</head>
+<body>
+<div class="ecran" id="menu">
+  <div class="top">
+    <button class="ib" id="b-hub" title="Tous les jeux" aria-label="Tous les jeux"><i data-ic="house"></i></button>
+    <h1>La Bille de Minuit</h1>
+    <button class="ib" id="b-maj" title="Mettre à jour" aria-label="Mettre à jour"><i data-ic="arrow-clockwise"></i></button>
+    <button class="ib" id="b-regl" title="Réglages" aria-label="Réglages"><i data-ic="gear-six"></i></button>
+  </div>
+  <main>
+    <section><h2>Apprendre</h2><p>Cinq circuits où il manque des pièces.</p><div class="tutos" id="l-tuto"></div></section>
+    <section><h2>Atelier libre</h2><p>Toutes les pièces, un tableau vide, et tu construis ce que tu veux.</p><button class="gros phare" id="b-neuf"><i data-ic="plus"></i>Nouveau circuit</button></section>
+    <section><h2>Mes circuits</h2><p id="vide">Les circuits que tu réussis et ceux que tu construis arrivent ici, pour les revoir se dérouler.</p><div class="circuits" id="l-circuits"></div></section>
+  </main>
+</div>
+
+<div class="ecran" id="jeu" hidden>
+  <div class="top">
+    <button class="ib" id="b-menu" title="Retour" aria-label="Retour"><i data-ic="caret-left"></i></button>
+    <div class="t"><b id="titre"></b><small id="but"></small></div>
+    <button class="ib" id="b-plus" title="Ce circuit" aria-label="Ce circuit"><i data-ic="pencil-simple"></i></button>
+  </div>
+  <div class="vue" id="vue"><canvas id="cv"></canvas>
+    <div class="outils" id="outils" hidden><button id="o-tour"><i data-ic="arrow-clockwise"></i>Tourner</button><button id="o-suppr"><i data-ic="trash"></i>Retirer</button></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <div class="palette" id="palette"></div>
+  <div class="bas" id="b-edit">
+    <button class="gros petit" id="b-annule"><i data-ic="arrow-u-up-left"></i>Annuler</button>
+    <button class="gros petit" id="b-indice"><i data-ic="sparkle"></i>Indice</button>
+    <button class="gros phare" id="b-lance"></button>
+  </div>
+  <div class="bas" id="b-voir" hidden>
+    <button class="ib" id="v-avant" style="height:46px" title="Circuit précédent" aria-label="Circuit précédent"><i data-ic="caret-left"></i></button>
+    <button class="gros petit" id="v-modif"><i data-ic="pencil-simple"></i><span></span></button>
+    <button class="gros phare" id="v-revoir"><i data-ic="play"></i>Revoir</button>
+    <button class="ib" id="v-apres" style="height:46px" title="Circuit suivant" aria-label="Circuit suivant"><i data-ic="caret-right"></i></button>
+  </div>
+</div>
+<div class="voile" id="voile" hidden><div class="fen" role="dialog" aria-modal="true" aria-labelledby="f-titre"><header><h2 id="f-titre"></h2><button class="ib" id="f-x" title="Fermer" aria-label="Fermer"><i data-ic="x"></i></button></header><div class="corps" id="f-corps"></div></div></div>
+
+<script>
+const $ = id => document.getElementById(id), C = Bille.C, P = Bille.PIECES, CLE = 'billeDeMinuit';
+const copie = o => JSON.parse(JSON.stringify(o));
+const son = Jeu.reglage('billeDeMinuitSon', false);          // coupé au départ : la joueuse joue sans son
+
+/* ---------- Sauvegarde ---------- */
+// S.tuto[n] : pièces posées quand le circuit n a été réussi ; S.essai[n] : tentative en cours ; S.circuits : les circuits de l'atelier.
+let S = charge();
+function charge() {
+  const vide = { v: 1, tuto: {}, essai: {}, circuits: [], suite: 1 };
+  let brut = null;
+  try { brut = localStorage.getItem(CLE); if (!brut) return vide; const s = JSON.parse(brut), r = vide;
+    for (const k of ['tuto', 'essai']) for (const n in s[k] || {}) if (Bille.TUTO[n]) r[k][n] = Bille.nettoie({ H: Bille.TUTO[n].H, pieces: s[k][n] }).pieces;
+    r.circuits = (s.circuits || []).map((c, i) => Object.assign(Bille.nettoie(c), { id: +c.id || 1e6 + i, nom: String(c.nom || 'Circuit').slice(0, 30), ok: !!c.ok }));
+    r.suite = Math.max(+s.suite || 1, ...r.circuits.map(c => c.id + 1)); return r;
+  } catch (e) { try { if (brut) localStorage.setItem(CLE + 'Secours', brut); } catch (e2) {} return vide; }
+}
+let alerte = false;
+function save() { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) { if (!alerte) { alerte = true; toast('Enregistrement impossible : la mémoire du navigateur est pleine ou bloquée.', 5000); } } }
+
+/* ---------- Dessin ---------- */
+const COUL = { rampe: '#98fbca', rampeF: '#8f82cc', tige: '#ff9ad5', etagere: '#a58be0', relais: '#8be9fd', trampo: '#ff79c6', bascule: '#bd93f9', moulin: '#8be9fd', entonnoir: '#b7a6f5', cloche: '#98fbca', seau: '#ff79c6' };
+const DOM = ['#ffb3dd', '#d4b8ff', '#b5f1ff', '#bdfddd', '#f3ecff'];
+let ombre = false;
+const cou = c => ombre ? 'rgba(4,2,14,.42)' : c;
+function trait(g, x1, y1, x2, y2, e, c) { g.strokeStyle = cou(c); g.lineWidth = e; g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+function rond(g, x, y, r, c) { g.fillStyle = cou(c); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function vis(g, x, y) { if (ombre) return; rond(g, x, y, 2.6, 'rgba(20,12,45,.75)'); rond(g, x - .6, y - .7, 1, 'rgba(255,255,255,.75)'); }
+function barre(g, x1, y1, x2, y2, c) {
+  trait(g, x1, y1, x2, y2, 8, c); if (ombre) return;
+  const l = Math.hypot(x2 - x1, y2 - y1) || 1; let nx = (y2 - y1) / l, ny = -(x2 - x1) / l; if (ny > 0) { nx = -nx; ny = -ny; }
+  trait(g, x1 + nx * 2, y1 + ny * 2, x2 + nx * 2, y2 + ny * 2, 1.8, 'rgba(255,255,255,.55)');
+  trait(g, x1 - nx * 2.6, y1 - ny * 2.6, x2 - nx * 2.6, y2 - ny * 2.6, 1.6, 'rgba(20,8,50,.22)');
+}
+function rect(g, x, y, l, h, r, c) { g.fillStyle = cou(c); g.beginPath(); g.roundRect(x, y, l, h, r); g.fill(); }
+function dBille(g, x, y) {
+  const r = Bille.R; if (ombre) return rond(g, x, y, r, '#000');
+  const d = g.createRadialGradient(x - 3.5, y - 4, 1, x, y, r); d.addColorStop(0, '#ffffff'); d.addColorStop(.28, '#dfe3f5'); d.addColorStop(.62, '#8d92b5'); d.addColorStop(.86, '#454a6e'); d.addColorStop(1, '#a9a4d8');
+  g.fillStyle = d; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+// Dessine une pièce à partir de ses corps `k` (ceux de la simulation, ou ceux de repos en édition). devant : ce qui passe par-dessus la bille.
+function dPiece(g, p, k, fx) {
+  const x = Bille.px(p.x), y = Bille.px(p.y);
+  if (p.t === 'rampe') { const x2 = Bille.px(p.x2), y2 = Bille.px(p.y2); barre(g, x, y, x2, y2, p.fixe ? COUL.rampeF : COUL.rampe); vis(g, x, y); vis(g, x2, y2); }
+  else if (p.t === 'tige') { rond(g, x, y, 6, COUL.tige); if (!ombre) { rond(g, x, y, 3, 'rgba(60,10,60,.35)'); rond(g, x - 2, y - 2.4, 1.6, 'rgba(255,255,255,.9)'); } }
+  else if (p.t === 'dominos') {
+    rect(g, x - 60, y - 4, 120, 8, 3, COUL.etagere); if (!ombre) { rect(g, x - 58, y - 3.4, 116, 1.6, 1, 'rgba(255,255,255,.45)'); vis(g, x - 40, y + .6); vis(g, x + 40, y + .6); }
+    k.dominos.forEach((b, i) => { g.save(); g.translate(b.position.x, b.position.y); g.rotate(b.angle); rect(g, -Bille.DW / 2, -Bille.DH, Bille.DW, Bille.DH, 2, DOM[i]);
+      if (!ombre) { rect(g, -Bille.DW / 2, -Bille.DH, 1.6, Bille.DH, 1, 'rgba(255,255,255,.55)'); trait(g, -2, -20, 2, -20, 1, 'rgba(50,20,90,.5)'); rond(g, 0, -31, 1.4, 'rgba(50,20,90,.65)'); rond(g, 0, -13, 1.4, 'rgba(50,20,90,.65)'); rond(g, 0, -7, 1.4, 'rgba(50,20,90,.65)'); } g.restore(); });
+  } else if (p.t === 'relais') { rect(g, x - 14, y - 4, 28, 8, 4, COUL.relais); if (!ombre) rect(g, x - 11, y - 3.2, 22, 1.6, 1, 'rgba(255,255,255,.6)'); vis(g, x, y + .8); }
+  else if (p.t === 'trampo') {
+    const a = Bille.TRAMPO[p.r || 0], e = fx && fx.saut ? Math.max(0, 1 - (fx.t - fx.saut) / .35) : 0;
+    g.save(); g.translate(x, y); g.rotate(a);
+    if (!ombre) { g.strokeStyle = 'rgba(201,194,224,.8)'; g.lineWidth = 1.6; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i <= 8; i++) g.lineTo(-20 + i * 5, i % 2 ? 12 : 4); g.stroke(); trait(g, -22, 13, 22, 13, 3, '#6f61a8'); }
+    g.strokeStyle = cou(COUL.trampo); g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(-26, 0); g.quadraticCurveTo(0, Math.sin(e * 9) * e * 12, 26, 0); g.stroke();
+    if (!ombre) { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(-24, -2); g.quadraticCurveTo(0, -2 + Math.sin(e * 9) * e * 12, 24, -2); g.stroke(); rond(g, -26, 0, 2.4, '#fff'); rond(g, 26, 0, 2.4, '#fff'); }
+    g.restore();
+  } else if (p.t === 'bascule') {
+    const a = k.pivots[0].angle; g.fillStyle = cou('#6f61a8'); g.beginPath(); g.moveTo(x, y - 2); g.lineTo(x - 13, y + 24); g.lineTo(x + 13, y + 24); g.closePath(); g.fill();
+    g.save(); g.translate(x, y); g.rotate(a); barre(g, -56, 0, 56, 0, COUL.bascule); g.restore(); if (!ombre) { rond(g, x, y, 5, '#f1eefc'); rond(g, x, y, 2.2, '#5b3f9b'); }
+  } else if (p.t === 'moulin') {
+    g.save(); g.translate(x, y); g.rotate(k.pivots[0].angle);
+    for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); trait(g, 0, 0, 42, 0, 7, COUL.moulin); if (!ombre) { trait(g, 8, -1.6, 41, -1.6, 1.6, 'rgba(255,255,255,.6)'); rect(g, 26, -3.5, 18, 7, 3, 'rgba(189,147,249,.75)'); } }
+    g.restore(); if (!ombre) { rond(g, x, y, 7.5, '#f1eefc'); rond(g, x, y, 3, '#3d6f94'); }
+  } else if (p.t === 'entonnoir') {
+    if (!ombre) { g.fillStyle = 'rgba(183,166,245,.13)'; g.beginPath(); g.moveTo(x - 58, y - 26); g.lineTo(x + 58, y - 26); g.lineTo(x + 17, y + 12); g.lineTo(x - 17, y + 12); g.fill(); }
+    barre(g, x - 58, y - 26, x - 17, y + 12, COUL.entonnoir); barre(g, x + 58, y - 26, x + 17, y + 12, COUL.entonnoir);
+  } else if (p.t === 'cloche') {
+    const s = fx && fx.cloche >= 0 ? fx.t - fx.cloche : -1, a = s >= 0 ? Math.sin(s * 22) * Math.exp(-s * 2.2) * .7 : 0;
+    if (s >= 0 && !ombre) { const h = g.createRadialGradient(x, y, 4, x, y, 34); h.addColorStop(0, 'rgba(152,251,202,.55)'); h.addColorStop(1, 'rgba(152,251,202,0)'); g.fillStyle = h; g.fillRect(x - 36, y - 36, 72, 72); }
+    g.save(); g.translate(x, y - 13); g.rotate(a); const c = s >= 0 || !fx ? COUL.cloche : '#5fa58a';
+    rond(g, 0, 25, 3.6, '#f1eefc'); g.fillStyle = cou(c); g.beginPath(); g.moveTo(-13, 22); g.quadraticCurveTo(-9, 18, -9, 10); g.quadraticCurveTo(-8, 0, 0, 0); g.quadraticCurveTo(8, 0, 9, 10); g.quadraticCurveTo(9, 18, 13, 22); g.closePath(); g.fill();
+    if (!ombre) { g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-5, 15); g.quadraticCurveTo(-5, 5, -1, 4); g.stroke(); rond(g, 0, -1, 2.4, '#f1eefc'); } g.restore();
+  } else if (p.t === 'bille') {   // la pince de départ
+    g.strokeStyle = cou('#bd93f9'); g.lineWidth = 3.5; g.lineCap = 'round'; g.beginPath(); g.arc(x + 3, y, 14.5, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
+  } else if (p.t === 'seau') dSeau(g, x, y, false);
+}
+function dSeau(g, x, y, devant) {
+  g.beginPath(); g.moveTo(x - 32, y - 20); g.lineTo(x - 25, y + 19); g.lineTo(x + 25, y + 19); g.lineTo(x + 32, y - 20); g.closePath();
+  if (!devant) { g.fillStyle = cou('rgba(90,30,90,.65)'); g.fill(); return; }
+  const d = g.createLinearGradient(x - 30, 0, x + 30, 0); d.addColorStop(0, 'rgba(255,121,198,.85)'); d.addColorStop(.3, 'rgba(255,170,220,.55)'); d.addColorStop(1, 'rgba(200,80,170,.85)'); g.fillStyle = d; g.fill();
+  trait(g, x - 32, y - 20, x + 32, y - 20, 5, '#ffc4e6'); trait(g, x - 28, y - 2, x + 28, y - 2, 2, 'rgba(255,255,255,.35)');
+}
+const repos = new Map();
+function corpsRepos(p) { const c = Bille.cle(p); if (!repos.has(c)) { if (repos.size > 600) repos.clear(); repos.set(c, Bille.corps(p)); } return repos.get(c); }
+const ORDRE = { cloche: 0, seau: 0, entonnoir: 1, bille: 1 }, rang = p => ORDRE[p.t] === undefined ? 2 : ORDRE[p.t];
+function fond(g, H, y0, y1) {
+  const d = g.createLinearGradient(0, 0, 0, H * C); d.addColorStop(0, '#2b2152'); d.addColorStop(.5, '#1f183e'); d.addColorStop(1, '#191232'); g.fillStyle = d; g.fillRect(0, y0, 400, y1 - y0);
+  const a = Math.max(0, Math.floor(y0 / C)), b = Math.min(H, Math.ceil(y1 / C));
+  g.fillStyle = 'rgba(189,147,249,.2)'; g.beginPath(); for (let y = a; y < b; y++) for (let x = 0; x < 10; x++) { const X = Bille.px(x), Y = Bille.px(y) + .9; g.moveTo(X + 3.2, Y); g.arc(X, Y, 3.2, 0, 7); } g.fill();
+  g.fillStyle = '#0c0819'; g.beginPath(); for (let y = a; y < b; y++) for (let x = 0; x < 10; x++) { const X = Bille.px(x), Y = Bille.px(y); g.moveTo(X + 2.8, Y); g.arc(X, Y, 2.8, 0, 7); } g.fill();
+}
+// pieces : liste de { p, k, fx }. billes : positions, ou null pour celles de repos.
+function dCircuit(g, liste, billes) {
+  liste = liste.slice().sort((a, b) => rang(a.p) - rang(b.p));
+  billes = billes || liste.flatMap(o => o.k.mobiles.map(b => b.position));
+  ombre = true; g.save(); g.translate(3, 5); liste.forEach(o => dPiece(g, o.p, o.k, o.fx)); billes.forEach(b => dBille(g, b.x, b.y)); g.restore(); ombre = false;
+  liste.forEach(o => dPiece(g, o.p, o.k, o.fx)); billes.forEach(b => dBille(g, b.x, b.y));
+  liste.forEach(o => { if (o.p.t === 'seau') dSeau(g, Bille.px(o.p.x), Bille.px(o.p.y), true); });
+}
+function vignette(c, l, h) {
+  const cv = document.createElement('canvas'), n = Math.min(3, Jeu.nettete()); cv.width = l * n; cv.height = h * n; cv.style.aspectRatio = l + '/' + h;
+  const g = cv.getContext('2d'), e = Math.min(cv.width / 400, cv.height / (c.H * C)); g.fillStyle = '#191232'; g.fillRect(0, 0, cv.width, cv.height);
+  g.translate((cv.width - 400 * e) / 2, (cv.height - c.H * C * e) / 2); g.scale(e, e); fond(g, c.H, 0, c.H * C); dCircuit(g, c.pieces.map(p => ({ p, k: corpsRepos(p) }))); return cv;
+}
+function pictoPiece(t) {
+  const cv = document.createElement('canvas'); cv.width = 176; cv.height = 112; const g = cv.getContext('2d');
+  const p = { t, x: 4, y: 4, x2: 6, y2: 5, r: 0 }, z = { rampe: 1.7, tige: 2.6, dominos: 1.35, relais: 2.4, trampo: 2.3, bascule: 1.35, moulin: 1.1, entonnoir: 1.35, cloche: 2.5, bille: 2.7, seau: 1.8 }[t];
+  const cy = { rampe: 20, dominos: -20, relais: -10, trampo: 5, bascule: 4, entonnoir: -7, bille: -3 }[t] || 0;
+  g.translate(88, 56); g.scale(z, z); g.translate(-Bille.px(4) - (t === 'rampe' ? 40 : t === 'bille' ? 3 : 0), -Bille.px(4) - cy); dCircuit(g, [{ p, k: Bille.corps(p) }]); return cv;
+}
+
+/* ---------- Son (petits bruits fabriqués, coupés par défaut) ---------- */
+let ac = null, dernier = 0;
+function note(f, d, v, type) { const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); }
+function bruit(e) {
+  if (!son.val) return; if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) { return; } if (ac.state === 'suspended') ac.resume();
+  const n = performance.now(); if (e.t === 'choc') { if (n - dernier < 45) return; dernier = n; note(e.sur === 'tige' ? 1900 : 900 + e.f * 500, .09, .03 + e.f * .12, 'triangle'); }
+  else if (e.t === 'domino') note(1300 + Math.random() * 300, .05, .09, 'square'); else if (e.t === 'saut') { note(260, .22, .16); note(520, .12, .06); }
+  else if (e.t === 'cloche') { note(1568, 1.3, .16); note(3136, .8, .06); } else if (e.t === 'seau') { note(660, .3, .13); setTimeout(() => ac && note(990, .5, .13), 110); }
+}
+
+/* ---------- État du jeu ---------- */
+// J.mode : 'tuto' (n), 'libre' (circuit c de l'atelier), 'voir' (liste + rang dans la collection).
+let J = null, m = null, acc = 0, sel = null, geste = null, trace = null, hist = [], etincelles = [], sale = true, finA = 0, indice = null;
+const cv = $('cv'), ctx = cv.getContext('2d'), V = { l: 0, h: 0, e: 1, x: 0, cam: 0, haut: 0 };
+const toutes = () => J.fixe.concat(J.poses), modifiable = () => J && J.mode !== 'voir' && !m;
+function toast(t, ms) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), ms || 2600); }
+
+function ouvre(j) {
+  J = j; m = null; sel = null; geste = null; trace = null; hist = []; etincelles = []; indice = null; finA = 0; toast.t && $('toast').classList.remove('on');
+  $('menu').hidden = true; $('jeu').hidden = false; $('jeu').classList.remove('enjeu');
+  const voir = j.mode === 'voir';
+  $('titre').textContent = j.nom; $('but').textContent = j.but || ''; $('palette').hidden = voir; $('b-edit').hidden = voir; $('b-voir').hidden = !voir;
+  $('b-indice').hidden = j.mode !== 'tuto'; $('b-plus').hidden = !j.c;
+  if (voir) { $('v-modif').querySelector('span').textContent = j.c ? 'Modifier' : 'Copier'; $('v-avant').disabled = $('v-apres').disabled = collection().length < 2; }
+  palette(); cale(); V.cam = 0; boutons(); if (voir) lance();
+}
+const ouvreTuto = n => { const T = Bille.TUTO[n]; ouvre({ mode: 'tuto', n, nom: (n + 1) + '. ' + T.nom, but: T.but, H: T.H, fixe: T.fixe.map(p => Object.assign({ fixe: 1 }, p)), poses: copie(S.essai[n] || []) }); };
+const ouvreLibre = c => ouvre({ mode: 'libre', c, nom: c.nom, H: c.H, fixe: [], poses: copie(c.pieces) });
+function collection() {
+  return Object.keys(S.tuto).map(Number).sort((a, b) => a - b).map(n => ({ cle: 't' + n, nom: Bille.TUTO[n].nom, H: Bille.TUTO[n].H, pieces: Bille.tuto(n, S.tuto[n]).pieces, ok: true }))
+    .concat(S.circuits.map(c => ({ cle: 'c' + c.id, nom: c.nom, H: c.H, pieces: c.pieces, ok: c.ok, c })));
+}
+function ouvreVoir(cle, pas) {
+  const l = collection(), i = (l.findIndex(o => o.cle === cle) + (pas || 0) + l.length) % l.length, o = l[i];
+  ouvre({ mode: 'voir', cle: o.cle, c: o.c, nom: o.nom, H: o.H, fixe: [], poses: copie(o.pieces) });
+}
+function menu() {
+  m = null; J = null; geste = null; $('jeu').hidden = true; $('menu').hidden = false;
+  const lt = $('l-tuto'), lc = $('l-circuits'); lt.textContent = ''; lc.textContent = '';
+  const carte = (c, nom, ok, f, l, h) => { const b = document.createElement('button'), s = document.createElement('span'); b.className = 'carte'; b.append(vignette(c, l, h)); s.textContent = nom; b.append(s); if (ok) b.insertAdjacentHTML('beforeend', '<i>' + MT.icon('check') + '</i>'); b.onclick = f; return b; };
+  Bille.TUTO.forEach((T, n) => lt.append(carte({ H: T.H, pieces: Bille.tuto(n, S.tuto[n] || []).pieces }, T.nom, S.tuto[n], () => ouvreTuto(n), 64, 90)));
+  const l = collection(); l.forEach(o => lc.append(carte(o, o.nom, o.ok, () => ouvreVoir(o.cle), 110, 140))); $('vide').hidden = l.length > 0;
+}
+
+// Chromium avale parfois le « click » d'un toucher qui suit de près un glisser (vécu : « Lancer » sans effet juste après avoir posé une pièce).
+// Les boutons utilisés pendant la construction réagissent donc au doigt levé ; le click ne sert plus qu'au clavier.
+function appui(id, f) {
+  const b = $(id); let d = null, fait = 0;
+  b.addEventListener('pointerdown', e => { d = [e.clientX, e.clientY]; });
+  b.addEventListener('pointerup', e => { if (d && !b.disabled && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 30) { fait = Date.now(); f(); } d = null; });
+  b.addEventListener('click', () => { if (Date.now() - fait > 700) f(); });
+}
+
+/* ---------- Palette et pose ---------- */
+const PAL = ['rampe', 'tige', 'dominos', 'relais', 'bille', 'trampo', 'bascule', 'moulin', 'entonnoir', 'cloche'], pictos = {};
+const MAX = { bille: 5, seau: 1 }, MAX_PIECES = 90;
+const compte = t => J.poses.filter(p => p.t === t).length;
+const reste = t => J.mode === 'tuto' ? Bille.TUTO[J.n].manque.filter(p => p.t === t).length - compte(t) : Math.min((MAX[t] || 99) - compte(t), MAX_PIECES - J.poses.length);
+function palette() {
+  const el = $('palette'); el.textContent = ''; if (J.mode === 'voir') return;
+  const l = J.mode === 'tuto' ? PAL.filter(t => Bille.TUTO[J.n].manque.some(p => p.t === t)) : PAL.concat();
+  l.forEach(t => { const b = document.createElement('button'); b.dataset.t = t; b.title = P[t].aide; pictos[t] = pictos[t] || pictoPiece(t); const c = document.createElement('canvas'); c.width = 176; c.height = 112; c.getContext('2d').drawImage(pictos[t], 0, 0); b.append(c, P[t].nom); if (J.mode === 'tuto') b.append(document.createElement('em')); b.addEventListener('pointerdown', prendre); b.addEventListener('click', e => { if (e.detail === 0) poseSeule(t); }); el.append(b); });
+}
+function boutons() {
+  if (!J) return; const enjeu = !!m && J.mode !== 'voir';
+  $('jeu').classList.toggle('enjeu', enjeu); $('b-annule').disabled = !hist.length || enjeu; $('b-indice').disabled = enjeu;
+  $('b-lance').innerHTML = enjeu ? MT.icon('arrow-counter-clockwise') + 'Arrêter' : MT.icon('play') + 'Lancer';
+  document.querySelectorAll('#palette button').forEach(b => { const r = reste(b.dataset.t); b.disabled = r <= 0; const e = b.querySelector('em'); if (e) e.textContent = r; });
+  outils(); sale = true;
+}
+function neuve(t, x, y) { const p = { t, x, y }; if (t === 'rampe') { p.x2 = x + 3; p.y2 = y + 1; } if (P[t].tours) p.r = 0; return p; }
+const autres = p => toutes().filter(q => q !== p);
+// Toucher une pièce de la palette sans la glisser : elle se pose à l'endroit libre le plus proche du milieu de l'écran.
+function poseSeule(t) {
+  if (!modifiable() || reste(t) <= 0) return; let mieux = null, dm = 1e9; const cx = 4.5, cy = (V.cam + V.h / V.e / 2) / C - .5;
+  for (let y = 0; y < J.H; y++) for (let x = 0; x < 10; x++) { const p = neuve(t, t === 'rampe' ? x - 1 : x, y), d = Math.hypot(x - cx, y - cy); if (d < dm && Bille.posable(p, toutes(), J.H)) { dm = d; mieux = p; } }
+  if (!mieux) return toast('Plus de place par ici.'); memo(); J.poses.push(mieux); sel = mieux; change();
+}
+function memo() { hist.push(copie(J.poses)); if (hist.length > 60) hist.shift(); }
+function change() {   // après chaque modification : enregistre
+  indice = null; trace = null; $('toast').classList.remove('on');
+  if (J.mode === 'tuto') S.essai[J.n] = copie(J.poses); else { J.c.pieces = copie(J.poses); J.c.ok = false; }
+  save(); boutons();
+}
+
+/* ---------- Gestes ---------- */
+function monde(e) { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * V.l, y = (e.clientY - r.top) / r.height * V.h; return { x: (x - V.x) / V.e, y: y / V.e + V.cam, ex: x, ey: y }; }
+const trou = v => Math.round(v / C - .5);
+function distance(p, q) {   // distance (px du tableau) du point q à la pièce p
+  const x = Bille.px(p.x), y = Bille.px(p.y), seg = (x1, y1, x2, y2) => { const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((q.x - x1) * dx + (q.y - y1) * dy) / (dx * dx + dy * dy))); return Math.hypot(q.x - x1 - t * dx, q.y - y1 - t * dy); };
+  const boite = (l, h, d) => Math.max(0, Math.abs(q.x - x) - l, Math.abs(q.y - y - d) - h);
+  switch (p.t) { case 'rampe': return seg(x, y, Bille.px(p.x2), Bille.px(p.y2)); case 'dominos': return boite(58, 22, -18); case 'bascule': return boite(54, 14, 0); case 'moulin': return Math.max(0, Math.hypot(q.x - x, q.y - y) - 38); case 'entonnoir': return boite(56, 20, -7); case 'seau': return boite(30, 18, 0); case 'relais': return boite(12, 12, -8); case 'trampo': return Math.max(0, Math.hypot(q.x - x, q.y - y) - 20); default: return Math.hypot(q.x - x, q.y - y); }
+}
+function sous(q) { let r = null, dm = 20; toutes().forEach(p => { const d = distance(p, q) - (p === sel ? 4 : 0); if (d < dm) { dm = d; r = p; } }); return r; }
+function prendre(e) {
+  if (!modifiable() || geste) return; const b = e.currentTarget; if (b.disabled) return;
+  e.preventDefault(); geste = { type: 'neuf', t: b.dataset.t, id: e.pointerId, sx: e.clientX, sy: e.clientY, p: null };
+}
+cv.addEventListener('pointerdown', e => {
+  if (!J || geste) return; const q = monde(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+  if (!modifiable()) { geste = { type: 'pan', id: e.pointerId, y: q.ey, cam: V.cam, loin: true }; return; }
+  if (sel && sel.t === 'rampe') { const d1 = Math.hypot(q.x - Bille.px(sel.x), q.y - Bille.px(sel.y)), d2 = Math.hypot(q.x - Bille.px(sel.x2), q.y - Bille.px(sel.y2)); if (Math.min(d1, d2) < 24) { geste = { type: 'bout', id: e.pointerId, p: sel, b: d1 < d2 ? 1 : 2, avant: copie(sel), ok: true }; $('outils').hidden = true; return; } }
+  const p = sous(q);
+  if (p && !p.fixe) { geste = { type: 'bouge', id: e.pointerId, p, avant: copie(p), dx: q.x - Bille.px(p.x), dy: q.y - Bille.px(p.y), sx: q.ex, sy: q.ey, ok: true }; sel = p; outils(); sale = true; return; }
+  geste = { type: 'pan', id: e.pointerId, y: q.ey, cam: V.cam, visse: p };
+});
+addEventListener('pointermove', e => {
+  if (!geste || e.pointerId !== geste.id || !J) return; const G = geste, q = monde(e); G.ey = q.ey;
+  if (G.type === 'pan') { if (Math.abs(q.ey - G.y) > 8) G.loin = true; if (G.loin) { G.main = 1; V.cam = borne(G.cam - (q.ey - G.y) / V.e); outils(); sale = true; } return; }
+  if (G.type === 'neuf') {
+    if (!G.p) { if (Math.hypot(e.clientX - G.sx, e.clientY - G.sy) < 10) return; G.p = neuve(G.t, 0, 0); G.neuf = true; G.loin = true; sel = null; $('outils').hidden = true; }
+    const dx = G.t === 'rampe' ? 60 : 0; pose(G, q.x - dx, q.y - 46 / V.e); G.dehors = q.ey > V.h + 4; sale = true; return;
+  }
+  if (G.type === 'bout') { const p = G.p, k = G.b === 1 ? ['x', 'y'] : ['x2', 'y2'], a = G.b === 1 ? [p.x2, p.y2] : [p.x, p.y];
+    let nx = Math.max(0, Math.min(9, trou(q.x))), ny = Math.max(0, Math.min(J.H - 1, trou(q.y))), dx = nx - a[0], dy = ny - a[1], d = Math.hypot(dx, dy);
+    if (d > Bille.LONG_MAX) { const s = Bille.LONG_MAX / d; nx = a[0] + Math.trunc(dx * s); ny = a[1] + Math.trunc(dy * s); d = Math.hypot(nx - a[0], ny - a[1]); }
+    if (d >= 1) { p[k[0]] = nx; p[k[1]] = ny; } G.loin = true; G.ok = Bille.posable(p, autres(p), J.H); sale = true; return; }
+  if (!G.loin && Math.hypot(q.ex - G.sx, q.ey - G.sy) < 8) return; G.loin = true; $('outils').hidden = true;
+  pose(G, q.x - G.dx, q.y - G.dy); G.dehors = q.ey > V.h + 12 && G.p.t !== 'seau'; sale = true;
+});
+function pose(G, x, y) {   // cale la pièce tenue sur le trou le plus proche, sans sortir du tableau
+  const p = G.p; let nx = trou(x), ny = trou(y); const a = { dominos: 1, bascule: 1, moulin: 1, entonnoir: 1 }[p.t] || 0;
+  if (p.t === 'rampe') { const dx = p.x2 - p.x, dy = p.y2 - p.y; nx = Math.max(Math.max(0, -dx), Math.min(9 - Math.max(0, dx), nx)); ny = Math.max(Math.max(0, -dy), Math.min(J.H - 1 - Math.max(0, dy), ny)); p.x2 = nx + dx; p.y2 = ny + dy; }
+  else { nx = Math.max(a, Math.min(9 - a, nx)); ny = Math.max(0, Math.min(J.H - 1, ny)); }
+  p.x = nx; p.y = ny; G.ok = Bille.posable(p, autres(p), J.H);
+}
+function lache(e, annule) {
+  if (!geste || e.pointerId !== geste.id) return; const G = geste; geste = null; sale = true; if (!J) return;
+  if (G.type === 'pan') { if (!G.loin && modifiable()) { sel = null; if (G.visse) toast('Cette pièce est vissée : pose les tiennes autour.'); } outils(); return; }
+  if (G.type === 'neuf') {
+    if (!G.p) { if (!annule) poseSeule(G.t); return; } if (annule || G.dehors) return;
+    if (!G.ok) return toast('Pas la place ici.'); memo(); J.poses.push(G.p); sel = G.p; return change();
+  }
+  if (!G.loin) return outils();
+  const apres = copie(G.p), idem = JSON.stringify(apres) === JSON.stringify(G.avant); Object.assign(G.p, G.avant); if (annule || idem) return outils();
+  if (G.dehors) { memo(); J.poses.splice(J.poses.indexOf(G.p), 1); sel = null; return change(); }
+  if (!G.ok) { outils(); return toast('Pas la place ici.'); } memo(); Object.assign(G.p, apres); change();
+}
+addEventListener('pointerup', e => lache(e)); addEventListener('pointercancel', e => lache(e, true));
+function outils() {
+  const o = $('outils'); if (!modifiable() || !sel || geste && geste.loin) { o.hidden = true; return; }
+  $('o-tour').hidden = !(P[sel.t].tours || sel.t === 'rampe'); $('o-suppr').hidden = sel.t === 'seau'; if ($('o-tour').hidden && $('o-suppr').hidden) { o.hidden = true; return; } o.hidden = false;
+  const ys = sel.t === 'rampe' ? [sel.y, sel.y2] : [sel.y], xs = sel.t === 'rampe' ? (sel.x + sel.x2) / 2 : sel.x, bas = (Bille.px(Math.max(...ys)) + (sel.t === 'moulin' ? 54 : 34) - V.cam) * V.e, haut = (Bille.px(Math.min(...ys)) - (sel.t === 'dominos' || sel.t === 'moulin' ? 60 : 34) - V.cam) * V.e - 50;
+  const y = bas + 50 < V.h ? bas : Math.max(4, haut), l = o.offsetWidth / 2 + 4; o.style.left = Math.max(l, Math.min(V.l - l, V.x + Bille.px(xs) * V.e)) + 'px'; o.style.top = Math.max(4, Math.min(V.h - 54, y)) + 'px';
+}
+appui('o-tour', () => {
+  if (!sel || !modifiable()) return; const q = copie(sel), n = P[sel.t].tours || 1;
+  for (let i = 0; i < n; i++) { if (q.t === 'rampe') [q.y, q.y2] = [q.y2, q.y]; else q.r = (q.r + 1) % n; if (Bille.posable(q, autres(sel), J.H)) { memo(); Object.assign(sel, q); return change(); } }
+  toast('Pas la place de tourner ici.');
+});
+appui('o-suppr', () => { if (!sel || !modifiable()) return; memo(); J.poses.splice(J.poses.indexOf(sel), 1); sel = null; change(); });
+appui('b-annule', () => { if (!hist.length || !modifiable()) return; J.poses = hist.pop(); sel = null; change(); });
+appui('b-indice', () => {
+  if (!modifiable()) return; const T = Bille.TUTO[J.n], c = p => Bille.cle(Bille.normal(p)), deja = J.poses.map(c), q = T.manque.find(p => !deja.includes(c(p)));
+  if (!q) return toast('Tout est en place : lance la bille !'); sel = null; indice = q; outils(); sale = true; toast('Essaie ' + { rampe: 'une rampe', tige: 'une tige', dominos: 'des dominos', trampo: 'un trampoline tourné comme ça' }[q.t] + ' ici.');
+});
+
+/* ---------- Déroulé ---------- */
+function lance() {
+  if (!J.poses.concat(J.fixe).some(p => p.t === 'bille')) return toast('Il faut au moins une bille de départ.');
+  $('toast').classList.remove('on'); sel = null; indice = null; geste = null; etincelles = []; acc = 0; finA = 0; m = Bille.monde({ H: J.H, pieces: toutes() });
+  m.traces = m.billes.map(() => []); m.n = 0; m.sauts = new Map(); m.suivi = 0; if (J.H > 14) V.voulu = 0; trace = null; boutons();
+}
+function arrete() { if (!m) return; trace = m.traces; m = null; boutons(); }
+appui('b-lance', () => m ? arrete() : lance());
+function avance(dt) {
+  if (finA) { finA -= dt; if (finA <= 0) { finA = 0; fin(); } }
+  if (!m) return; acc = Math.min(acc + dt, .13); const pas = Bille.PAS / 1000;
+  while (acc >= pas && !m.fini) { acc -= pas; m.pas(); if (m.n++ % 8 === 0) m.billes.forEach((o, i) => { if (o.partie && !o.etat && o.calme < .1 && m.traces[i].length < 1500) m.traces[i].push([o.b.position.x, o.b.position.y]); }); }
+  m.evs.forEach(e => {
+    bruit(e);
+    if (e.t === 'saut') m.sauts.set(m.pieces.filter(k => k.p.t === 'trampo').sort((a, b) => Math.hypot(Bille.px(a.p.x) - e.x, Bille.px(a.p.y) - e.y) - Math.hypot(Bille.px(b.p.x) - e.x, Bille.px(b.p.y) - e.y))[0], m.t);
+    if (e.t === 'seau' || e.t === 'cloche') for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, v = 60 + (i * 37 % 90); etincelles.push({ x: e.x, y: e.y - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, t: 0, c: DOM[i % 5] }); }
+  }); m.evs.length = 0;
+  if (m.gagne && !m.vu) { m.vu = true; m.gagneA = m.t; }
+  if (!finA && !m.clos && (m.fini || (m.vu && m.t - m.gagneA > 1.6 && J.mode !== 'voir'))) { m.clos = true; finA = m.vu ? .3 : .5; }
+}
+function fin() {
+  if (!m) return; const g = m.gagne, r = m;
+  if (J.mode === 'voir') return;
+  if (g) {
+    if (J.mode === 'tuto') { S.tuto[J.n] = copie(J.poses); save(); const n = J.n, der = n + 1 >= Bille.TUTO.length; arrete();
+      return fenetre('Circuit réussi', c => { c.append(texte(der ? 'Tu connais toutes les bases. L\'atelier libre a aussi une bascule, un moulin et d\'autres pièces à essayer.' : 'Il est rangé dans « Mes circuits », tu peux le revoir quand tu veux.'), bouton(der ? 'Atelier libre' : 'Circuit suivant', der ? 'plus' : 'play', () => der ? choixTaille() : (ferme(), ouvreTuto(n + 1)), 'phare'), bouton('Revoir', 'arrow-counter-clockwise', () => { ferme(); ouvreVoir('t' + n); })); }); }
+    J.c.ok = true; save(); arrete(); return toast('Arrivée ! Le circuit est dans « Mes circuits ».', 3200);
+  }
+  const manque = r.cloches.filter(k => k.t < 0).length, sorties = r.billes.filter(o => o.etat === 2).length, att = r.billes.some(o => !o.partie && !o.etat); arrete();
+  toast(!toutes().some(p => p.t === 'seau') ? 'Fini.' : r.arrivees && manque ? (manque > 1 ? 'La bille arrive, mais des cloches n\'ont pas sonné.' : 'La bille arrive, mais la cloche n\'a pas sonné.') : att ? 'La bille relais attend toujours qu\'on la pousse.' : sorties ? 'À côté ! Les pointillés montrent le trajet.' : 'La bille s\'est arrêtée en route. Les pointillés montrent le trajet.', 3400);
+}
+function dessine() {
+  const g = ctx, n = cv.width / V.l; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#191232'; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(n * V.e, 0, 0, n * V.e, n * V.x, -V.cam * n * V.e + n * V.haut); fond(g, J.H, V.cam, Math.min(J.H * C, V.cam + V.h / V.e));
+  const pts = l => l.forEach(t => { for (let i = 0; i < t.length; i += 2) rond(g, t[i][0], t[i][1], 1.9, 'rgba(139,233,253,.55)'); });
+  if (trace && !m) pts(trace);
+  if (m) {
+    m.traces.forEach(t => { const d = Math.max(0, t.length - 16); for (let i = d; i < t.length; i++) rond(g, t[i][0], t[i][1], 2 + 6 * (i - d) / 16, 'rgba(189,147,249,' + (.28 * (i - d) / 16).toFixed(3) + ')'); });
+    dCircuit(g, m.pieces.map(k => ({ p: k.p, k, fx: { t: m.t, saut: m.sauts.get(k), cloche: k.p.t === 'cloche' ? m.cloches.find(q => q.p === k.p).t : -1 } })), m.billes.map(o => o.b.position));
+  } else {
+    const tenu = geste && geste.loin && geste.p; dCircuit(g, toutes().filter(p => p !== tenu).map(p => ({ p, k: corpsRepos(p) })));
+    if (sel && !tenu) halo(g, sel, 'rgba(255,255,255,.85)');
+    if (indice) { g.save(); g.globalAlpha = .55; dCircuit(g, [{ p: indice, k: corpsRepos(indice) }]); g.restore(); halo(g, indice, 'rgba(152,251,202,.9)'); }
+    if (tenu) { g.save(); g.globalAlpha = geste.dehors ? .25 : geste.ok ? 1 : .55; dCircuit(g, [{ p: tenu, k: corpsRepos(tenu) }]); g.restore(); halo(g, tenu, geste.ok && !geste.dehors ? 'rgba(152,251,202,.9)' : 'rgba(255,85,85,.95)'); }
+  }
+  etincelles.forEach(s => { g.globalAlpha = Math.max(0, 1 - s.t / .9); rond(g, s.x, s.y, 3, s.c); }); g.globalAlpha = 1;
+  const vis = V.h / V.e, tot = J.H * C; if (tot > vis + 2) { g.setTransform(n, 0, 0, n, 0, 0); const h = V.h * vis / tot; rect(g, V.l - 5, 4 + (V.h - 8 - h) * V.cam / (tot - vis), 3, h, 2, 'rgba(189,147,249,.6)'); }
+}
+function halo(g, p, c) {
+  const x = Bille.px(p.x), y = Bille.px(p.y); g.strokeStyle = c; g.lineWidth = 1.6; g.setLineDash([5, 4]); g.beginPath();
+  if (p.t === 'rampe') { const X = Bille.px(p.x2), Y = Bille.px(p.y2); g.arc(x, y, 12, 0, 7); g.moveTo(X + 12, Y); g.arc(X, Y, 12, 0, 7); }
+  else { const [l, h, d] = { dominos: [64, 28, -18], bascule: [62, 30, 0], moulin: [48, 48, 0], entonnoir: [66, 26, -7], seau: [38, 27, 0], relais: [20, 19, -8], trampo: [34, 30, 0], cloche: [18, 20, 1] }[p.t] || [17, 17, 0]; g.roundRect(x - l, y + d - h, 2 * l, 2 * h, 8); }
+  g.stroke(); g.setLineDash([]);
+}
+
+/* ---------- Boucle, caméra, taille ---------- */
+const borne = c => Math.max(0, Math.min(Math.max(0, J.H * C - V.h / V.e), c));
+function camera(dt) {
+  const max = J.H * C - V.h / V.e; if (max <= 1) return;
+  if (m) {   // suit la bille qui avance, sinon les dominos qui tombent
+    if (geste && geste.main) return;
+    const l = m.billes.filter(o => o.partie && !o.etat && o.calme < .4), d = m.dominos.filter(o => o.b.angle && Math.abs(o.b.angle) < 1.1);
+    const y = l.length ? Math.max(...l.map(o => o.b.position.y)) : d.length ? d[0].b.pivot.y : null; if (y !== null) V.voulu = borne(y - V.h / V.e * .45);
+    V.cam += (V.voulu - V.cam) * Math.min(1, dt * 7); V.cam = borne(V.cam);
+  } else if (geste && geste.p && geste.loin && !geste.dehors) {   // pièce tenue près d'un bord : le tableau défile
+    const v = geste.ey < 46 ? -1 : geste.ey > V.h - 46 && geste.type !== 'neuf' ? 1 : 0; if (v) { V.cam = borne(V.cam + v * 260 * dt); sale = true; }
+  }
+}
+function cale() {
+  document.documentElement.style.setProperty('--h', Jeu.hauteurUtile() + 'px'); if (!J) return;
+  const v = $('vue'), n = Jeu.nettete(); V.l = v.clientWidth; V.h = v.clientHeight; const L = Math.round(V.l * n), H = Math.round(V.h * n); if (cv.width !== L || cv.height !== H) { cv.width = L; cv.height = H; }
+  V.e = Math.min(V.l / 400, V.h / (Math.min(14, J.H) * C)); V.x = (V.l - 400 * V.e) / 2; V.haut = 0; V.cam = borne(V.cam); outils(); sale = true;
+}
+const cadence = Jeu.cadence();
+function boucle(t) {
+  requestAnimationFrame(boucle); const dt = cadence(t); if (!dt || !J) return;
+  camera(dt); avance(dt); if (!J) return;
+  if (etincelles.length) { etincelles.forEach(s => { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt; }); etincelles = etincelles.filter(s => s.t < .9); sale = true; }
+  if (m && !(m.fini && !etincelles.length && m.fige > 40)) { sale = true; if (m.fini) m.fige = (m.fige || 0) + 1; }
+  if (sale) { sale = false; dessine(); }
+}
+addEventListener('resize', () => requestAnimationFrame(cale));
+
+/* ---------- Fenêtres ---------- */
+const texte = t => { const p = document.createElement('p'); p.textContent = t; return p; };
+function bouton(t, ic, f, cl) { const b = document.createElement('button'); b.className = 'gros ' + (cl || ''); b.innerHTML = MT.icon(ic); b.append(t); b.onclick = f; return b; }
+function fenetre(titre, remplit) { $('f-titre').textContent = titre; const c = $('f-corps'); c.textContent = ''; remplit(c); $('voile').hidden = false; }
+function ferme() { $('voile').hidden = true; if (document.activeElement) document.activeElement.blur(); }
+$('f-x').onclick = ferme; $('voile').addEventListener('click', e => { if (e.target === $('voile')) ferme(); }); addEventListener('keydown', e => { if (e.key === 'Escape') ferme(); });
+function choixTaille() {
+  const cree = H => { const id = S.suite++, c = { id, nom: 'Circuit ' + id, H, ok: false, pieces: [{ t: 'bille', x: 1, y: 0 }, { t: 'seau', x: 7, y: H - 2 }] }; S.circuits.push(c); save(); ferme(); ouvreLibre(c); toast('Glisse les pièces du bas sur le tableau.', 3500); };
+  fenetre('Nouveau circuit', c => c.append(bouton('Petit tableau, un écran', 'plus', () => cree(14)), bouton('Grand tableau, deux écrans', 'plus', () => cree(28)), texte('Sur le grand tableau, l\'image suit la bille pendant la descente.')));
+}
+function reglages() {
+  fenetre('Réglages', c => {
+    const bs = bouton('', 'chat-circle', () => { son.bascule(); ecrit(); }), ecrit = () => { bs.textContent = 'Son : ' + (son.val ? 'oui' : 'non'); }; ecrit();
+    const be = bouton('', 'chat-circle', () => {}); Jeu.boutonEco(be, cale); const v = document.createElement('small'); v.textContent = 'Version ' + VERSION + '. Ce jeu ne vibre pas.'; c.append(bs, be, v);
+  });
+}
+$('b-plus').onclick = () => {
+  if (!J || !J.c) return; const c = J.c;
+  fenetre('Ce circuit', d => {
+    const i = document.createElement('input'); i.value = c.nom; i.maxLength = 30; i.setAttribute('aria-label', 'Nom du circuit'); const nomme = () => { c.nom = i.value.trim() || c.nom; J.nom = c.nom; $('titre').textContent = c.nom; save(); }; i.oninput = nomme; i.onkeydown = e => { if (e.key === 'Enter') ferme(); };
+    d.append(i, bouton('Faire une copie', 'plus', () => { copieCircuit(c.nom, c.H, c.pieces, c.ok); }), bouton('Supprimer ce circuit', 'trash', () => fenetre('Supprimer « ' + c.nom + ' » ?', f => f.append(texte('Il disparaîtra de « Mes circuits », sans retour possible.'), bouton('Supprimer', 'trash', () => { S.circuits = S.circuits.filter(o => o !== c); save(); ferme(); menu(); }, 'rose'))), 'rose'));
+  });
+};
+function copieCircuit(nom, H, pieces, ok) { const c = { id: S.suite++, nom: (nom + ' (copie)').slice(0, 30), H, ok, pieces: copie(pieces).map(p => { delete p.fixe; return p; }) }; S.circuits.push(c); save(); ferme(); ouvreLibre(c); toast('Copie enregistrée, tu peux tout changer.'); }
+$('v-modif').onclick = () => J.c ? ouvreLibre(J.c) : copieCircuit(J.nom, J.H, J.poses, true);
+$('v-revoir').onclick = () => lance(); $('v-avant').onclick = () => ouvreVoir(J.cle, -1); $('v-apres').onclick = () => ouvreVoir(J.cle, 1);
+$('b-neuf').onclick = choixTaille; $('b-regl').onclick = reglages; $('b-menu').onclick = menu; $('b-hub').onclick = () => MT.hub(); $('b-maj').onclick = () => MT.refresh();
+
+addEventListener('DOMContentLoaded', () => { cale(); menu(); requestAnimationFrame(boucle); });
+</script>
+</body>
+</html>
