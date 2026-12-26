@@ -12,6 +12,8 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 - **Montagnes russes** (`libre` dans le code) : la première version, points de contrôle d'une `CatmullRomCurve3` fermée. Glisser un point à plat, la flèche règle sa hauteur ; toucher le rail pour ajouter un point ou un booster.
 - **Vue** : clic droit, clic molette ou clic gauche dans le vide la tournent, molette zoome, Maj + glisser déplace. Au doigt : un doigt tourne, deux zooment. Pendant que la bille roule, les mêmes gestes
   tournent autour d'elle (la vue se remet derrière après 2,5 s). La molette ou le pincement règle la distance à la bille, gardée d'une fois sur l'autre.
+- **Caméra fixe** (bouton pendant que la bille roule, demandé par l'utilisatrice le 26/12/2026) : cadre tout le circuit, sous l'heure en mode horloge, puis ne bouge plus toute seule. On tourne et on zoome
+  comme en édition. Le dézoom maximal suit la taille du circuit (`zoomMax()`, `orbite.maxDistance`), et la bille grossit vue de loin. Choix gardé (`circuitNeonFixe`).
 - **Mode horloge** : l'heure réelle du téléphone. Un tour = une minute pile, passage au départ au changement de minute, avec « +1 ». La position est calculée d'après l'heure du système
   (`horaire()` : la vitesse naturelle, étirée ou serrée pour faire 60 s), donc aucune dérive, même après une veille. Seulement de grands circuits tirés par le jeu (`hasardLong()`, tour naturel de 48 à 72 s),
   pas ceux du créateur (décidé par l'utilisatrice) ; « Circuit aléatoire » en tire un autre. Les boutons s'effacent après 5 s sans toucher. « Mode édition » rend le circuit d'avant.
@@ -49,7 +51,7 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
 - Au doigt, le clic qui suit l'ouverture des Réglages tombait sur le voile et les refermait : le voile écoute `pointerdown`.
 
 ## Sauvegarde
-`localStorage` : `circuitNeonPieces` (`{ pieces: ['droite', 'looping'…] }`), `circuitNeon` (montagnes russes : `{ points: [[x, y, z]…], boosters: [u…] }`), `circuitNeonHorloge` (le grand circuit), `circuitNeonGenre` (`pieces`, `libre` ou `horloge`), `circuitNeonAvant` (genre à rendre en quittant l'horloge), `circuitNeonZoom`. Relues par
+`localStorage` : `circuitNeonPieces` (`{ pieces: ['droite', 'looping'…] }`), `circuitNeon` (montagnes russes : `{ points: [[x, y, z]…], boosters: [u…] }`), `circuitNeonHorloge` (le grand circuit), `circuitNeonGenre` (`pieces`, `libre` ou `horloge`), `circuitNeonAvant` (genre à rendre en quittant l'horloge), `circuitNeonZoom`, `circuitNeonFixe`. Relues par
 `nettoiePieces()` et `nettoie()`. Ne jamais renommer une pièce : son nom est dans les sauvegardes.
 
 ## Fichier seul

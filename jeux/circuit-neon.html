@@ -13,7 +13,7 @@
 <script src="../pwa.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 Jeu.antiZoom('button');
 </script>
 <!-- Three.js par CDN, version figée. sw.js le garde en cache : le jeu installé marche hors connexion après une première ouverture. -->
@@ -72,7 +72,10 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
 @media (min-width:900px) and (pointer:fine){.gros button{flex-direction:row;gap:8px;font-size:14px;height:50px}}
 .gros svg{width:20px;height:20px;flex:none}
 #b-mode{border:0;background:linear-gradient(135deg,var(--purple),var(--pink) 55%,var(--cyan));color:#1a1030}
-.vitesse{align-self:flex-start;position:relative;width:132px;height:104px;pointer-events:none}
+.ligne{display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+.ligne button{pointer-events:auto;margin-left:auto;height:46px;padding:0 14px;display:flex;align-items:center;gap:8px;font-size:13px}.ligne button svg{width:20px;height:20px}
+.ligne button[aria-pressed=true]{border-color:var(--cyan)}
+.vitesse{position:relative;width:132px;height:104px;pointer-events:none}
 .vitesse svg{position:absolute;left:10px;top:8px;width:110px;height:88px}
 .vitesse path{fill:none;stroke-width:6;stroke-linecap:round;stroke:rgba(189,147,249,.2)}
 .vitesse #arc{stroke:url(#deg)}
@@ -112,11 +115,11 @@ h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradi
   <div class="eclair" id="eclair"></div>
   <div class="message verre" id="message" role="status"></div>
   <div class="bas" id="bas">
-    <div class="vitesse verre" id="vitesse" hidden>
+    <div class="ligne" id="ligne" hidden><div class="vitesse verre" id="vitesse">
       <svg viewBox="0 0 110 88" aria-hidden="true"><defs><linearGradient id="deg"><stop stop-color="#8be9fd"/><stop offset=".5" stop-color="#bd93f9"/><stop offset="1" stop-color="#ff79c6"/></linearGradient></defs>
         <path d="M20.4 82.6A48 48 0 1 1 89.6 82.6"/><path id="arc" pathLength="100" stroke-dasharray="0 200" d="M20.4 82.6A48 48 0 1 1 89.6 82.6"/></svg>
       <b id="kmh">0</b><small>km/h</small>
-    </div>
+    </div><button id="b-camera" class="verre"></button></div>
     <div class="aide verre" id="aide"></div>
     <div class="palette verre" id="palette" role="group" aria-label="Pièces"></div>
     <div class="outils verre actions" id="actions">
@@ -655,7 +658,7 @@ function dessineTrace(t) {
       brin(p, b, a1); brin(trace[Math.max(0, i - 1)], b, a2).sub(brin(trace[Math.min(trace.length - 1, i + 1)], b, a3));
       a4.copy(camera.position).sub(a1); a2.cross(a4);
       if (a2.lengthSq() < 1e-8) a2.copy(p.b);
-      const age = 1 - (t - p.t) / DUREE, l = large * (.25 + .75 * age); a2.setLength(l);
+      const age = 1 - (t - p.t) / DUREE, l = large * bille.scale.x * (.25 + .75 * age); a2.setLength(l);
       const f = Math.max(0, age) ** 1.8 * p.f * Math.min(1, i / 4) * borne((a4.length() - 2.6) / 4, 0, 1);   // s'efface tout près de la caméra, sinon elle voit un mur blanc
       pos.setXYZ(k, a1.x + a2.x, a1.y + a2.y, a1.z + a2.z); pos.setXYZ(k + 1, a1.x - a2.x, a1.y - a2.y, a1.z - a2.z);
       col.setXYZ(k, teinte.r * f, teinte.g * f, teinte.b * f); col.setXYZ(k + 1, teinte.r * f, teinte.g * f, teinte.b * f);
@@ -750,24 +753,27 @@ function changeGenre(g) { garde(); genre = g; histoire = []; sel = null; if (jeu
 /* L'horloge a son propre circuit ; en sortant, on retrouve celui qu'on modifiait. */
 function entreHorloge() {
   if (genre !== 'horloge') { garde(); try { localStorage.setItem(CLES.avant, genre); } catch (e) {} genre = 'horloge'; }
-  histoire = []; sel = null; circuit = lisCircuit(); construit(); garde(); lance();
+  histoire = []; sel = null; circuit = lisCircuit(); construit(); garde(); lance(true);
 }
-function sortHorloge() { garde(); genre = 'libre'; try { if (localStorage.getItem(CLES.avant) === 'pieces') genre = 'pieces'; } catch (e) {} circuit = lisCircuit(); construit(); garde(); cadre(false); edite(); }
+function sortHorloge() { garde(); genre = 'libre'; try { if (localStorage.getItem(CLES.avant) === 'pieces') genre = 'pieces'; } catch (e) {} circuit = lisCircuit(); construit(); garde(); edite(); cadre(false); retour = null; orbite.enabled = true; }
 function nouveau(c) {
   if (!c) return dit('Pas trouvé de circuit qui roule, réessaie.');
   if (genre !== 'horloge') memo(); sel = null; change(c);
-  if (jeu.mode === 'suivi') lance(); else cadre(true);
+  if (jeu.mode === 'suivi') lance(true); else cadre(true);
 }
 window.save = garde;                                           // pwa.js l'appelle avant de recharger la page
 
 /* ── Interface ── */
 let finMessage = 0;
+/* Caméra fixe pendant que la bille roule : tout le circuit à l'écran, plus rien ne bouge tout seul, OrbitControls garde la main comme en édition. */
+let fixe = false; try { fixe = localStorage.getItem('circuitNeonFixe') === '1'; } catch (e) {}
 function dit(texte, duree = 3.5) { $('message').textContent = texte; $('message').classList.add('la'); finMessage = duree; }
 function tait() { $('message').classList.remove('la'); finMessage = 0; }
 function majBoutons() {
   const ed = jeu.mode === 'edition';
   $('b-mode').innerHTML = ed ? MT.icon('play') + 'Lancer la bille' : MT.icon('pencil-simple') + 'Mode édition';
-  const pc = genre === 'pieces'; $('outils').hidden = !ed || pc; $('palette').hidden = $('actions').hidden = !ed || !pc; $('aide').hidden = !ed; $('vitesse').hidden = ed || jeu.horloge;
+  const pc = genre === 'pieces'; $('outils').hidden = !ed || pc; $('palette').hidden = $('actions').hidden = !ed || !pc; $('aide').hidden = !ed; $('ligne').hidden = ed; $('vitesse').hidden = jeu.horloge;
+  $('b-camera').innerHTML = MT.icon('video-camera') + (fixe ? 'Suivre la bille' : 'Caméra fixe'); $('b-camera').setAttribute('aria-pressed', fixe);
   $('genres').hidden = !ed; $('g-libre').setAttribute('aria-pressed', !pc); $('g-pieces').setAttribute('aria-pressed', pc); $('b-vide').hidden = !pc;
   $('b-horloge').hidden = genre === 'horloge'; $('horloge').hidden = !jeu.horloge;
   $('b-annule').disabled = $('b-annulep').disabled = !histoire.length;
@@ -811,6 +817,7 @@ for (const g of ['libre', 'pieces']) appui('g-' + g, () => { if (genre !== g) ch
 appui('b-vide', () => { $('reglages').hidden = true; if (jeu.mode === 'suivi') edite(); nouveau({ pieces: ['droite'] }); });
 appui('b-mode', () => jeu.mode === 'edition' ? lance() : genre === 'horloge' ? sortHorloge() : edite());
 appui('b-horloge', entreHorloge);
+appui('b-camera', () => { fixe = !fixe; try { localStorage.setItem('circuitNeonFixe', fixe ? '1' : '0'); } catch (e) {} if (fixe) cadre(true); else suitBille(); majBoutons(); });
 appui('b-hasard', () => { nouveau(auHasard()); });
 const ici = () => {                                            // où ajouter : la sélection, sinon le rail le plus proche du centre de l'écran
   if (sel) return sel.quoi === 'rail' ? sel.s : sel.quoi === 'booster' ? piste.boosters[sel.i] + 5 : piste.sDe(sel.i + .5);
@@ -918,17 +925,20 @@ orbite.enableDamping = true; orbite.dampingFactor = .09; orbite.minDistance = 8;
 orbite.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE };
 toile.addEventListener('contextmenu', e => e.preventDefault());
 function lisZoom() { try { return localStorage.getItem('circuitNeonZoom'); } catch (e) {} }
-function zoome(k) { autour.zoom = borne(autour.zoom * k, .4, 5); try { localStorage.setItem('circuitNeonZoom', autour.zoom.toFixed(3)); } catch (e) {} }
+/* Dézoomer jusqu'à voir tout le circuit, quelle que soit sa longueur (la vue de suivi est à 8 de la bille). */
+const zoomMax = () => { let m = 0; for (let i = 0; i < piste.N; i += 8) m = Math.max(m, Math.hypot(piste.pos[i * 3] - piste.pos[0], piste.pos[i * 3 + 2] - piste.pos[2])); return Math.max(5, m * 2 / 8 / Math.min(1, camera.aspect)); };
+function zoome(k) { autour.zoom = borne(autour.zoom * k, .4, zoomMax()); try { localStorage.setItem('circuitNeonZoom', autour.zoom.toFixed(3)); } catch (e) {} }
+const colle = () => jeu.mode === 'suivi' && !fixe;               // la caméra est accrochée à la bille
 /* Pendant que la bille roule : glisser tourne autour d'elle, molette ou deux doigts rapprochent. La vue se remet derrière la bille après un moment. */
-const autour = { lacet: 0, tangage: 0, zoom: borne(parseFloat(lisZoom()) || 1, .4, 5), repos: 9, doigts: new Map(), ecart: 0 };
-toile.addEventListener('pointerdown', e => { if (jeu.mode !== 'suivi') return; toile.setPointerCapture(e.pointerId); autour.doigts.set(e.pointerId, lieu(e)); autour.ecart = 0; e.preventDefault(); });
+const autour = { lacet: 0, tangage: 0, zoom: borne(parseFloat(lisZoom()) || 1, .4, 60), repos: 9, doigts: new Map(), ecart: 0 };
+toile.addEventListener('pointerdown', e => { if (!colle()) return; toile.setPointerCapture(e.pointerId); autour.doigts.set(e.pointerId, lieu(e)); autour.ecart = 0; e.preventDefault(); });
 toile.addEventListener('pointermove', e => {
-  const a = autour.doigts.get(e.pointerId); if (!a || jeu.mode !== 'suivi') return; const b = lieu(e); autour.doigts.set(e.pointerId, b);
+  const a = autour.doigts.get(e.pointerId); if (!a || !colle()) return; const b = lieu(e); autour.doigts.set(e.pointerId, b);
   if (autour.doigts.size === 2) { const [p, q] = [...autour.doigts.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (autour.ecart) zoome(autour.ecart / d); autour.ecart = d; return; }
   autour.lacet -= (b[0] - a[0]) * .008; autour.tangage = borne(autour.tangage + (b[1] - a[1]) * .006, -1, 1.1); autour.repos = 0;
 });
 for (const n of ['pointerup', 'pointercancel']) toile.addEventListener(n, e => { autour.doigts.delete(e.pointerId); autour.ecart = 0; });
-toile.addEventListener('wheel', e => { if (jeu.mode === 'suivi') { e.preventDefault(); zoome(Math.exp(borne(e.deltaY, -200, 200) * .0012)); } }, { passive: false });
+toile.addEventListener('wheel', e => { if (colle()) { e.preventDefault(); zoome(Math.exp(borne(e.deltaY, -200, 200) * .0012)); } }, { passive: false });
 
 /* ── Caméras ── */
 let retour = null;                                             // trajet de la caméra vers la vue d'édition
@@ -936,25 +946,28 @@ const vueEdition = { p: V(0, 0, 0), c: V(0, 0, 0) }, regard = V(0, 0, 0);
 const reperes = () => { const l = []; for (let i = 0; i < piste.N; i += 5) l.push([piste.pos[i * 3], piste.pos[i * 3 + 1], piste.pos[i * 3 + 2]]); return l; };
 /* Bord gauche utile : la palette occupe la gauche sur grand écran. */
 const murEcran = () => { const b = $('palette'); return !b.hidden && b.offsetWidth < 220 ? 2 * (b.offsetLeft + b.offsetWidth) / ecran.w - 1 : -1; };
+/* Haut utile : sous l'heure en mode horloge. */
+const plafond = () => jeu.horloge ? 1 - 2 * ($('horloge').offsetTop + $('horloge').offsetHeight) / ecran.h - .04 : .73;
 const solEcran = () => 1 - 2 * $('bas').offsetTop / ecran.h;    // haut des boutons, de -1 (bas de l'écran) à 1
 /* Après une pièce ajoutée : on ne bouge la vue que si le circuit en sort, et on garde l'angle choisi. */
-function recadre() { camera.updateMatrixWorld(); const sol = solEcran(); if (retour || !reperes().every(p => { a1.set(...p).project(camera); return a1.z < 1 && a1.x < .93 && a1.x > murEcran() + .05 && a1.y < .76 && a1.y > sol; })) cadre(true, true); }
+function recadre() { camera.updateMatrixWorld(); const sol = solEcran(); if (retour || !reperes().every(p => { a1.set(...p).project(camera); return a1.z < 1 && a1.x < .93 && a1.x > murEcran() + .05 && a1.y < plafond() + .03 && a1.y > sol; })) cadre(true, true); }
 function cadre(doux, memeAngle) {
   const l3 = reperes(), boite = new THREE.Box3(); l3.forEach(p => boite.expandByPoint(a1.set(...p)));
-  const c = boite.getCenter(V(0, 0, 0)), vue = new THREE.PerspectiveCamera(55, camera.aspect, .1, 400);
+  const c = boite.getCenter(V(0, 0, 0)), vue = new THREE.PerspectiveCamera(55, camera.aspect, .1, 2000);
   const sens = memeAngle ? (retour ? vueEdition.p.clone().sub(vueEdition.c) : camera.position.clone().sub(orbite.target)).normalize() : V(.55, .62, .85).normalize(), plat = Math.max(.35, Math.hypot(sens.x, sens.z));
   /* On recule jusqu'à ce que tout le circuit tienne entre la barre du haut et les boutons. */
-  const sol = solEcran() + .06, mur = murEcran() + .14, droite = V(sens.z, 0, -sens.x).normalize(); let d = 16;
+  const toit = plafond(), sol = solEcran() + .06, mur = murEcran() + .14, droite = V(sens.z, 0, -sens.x).normalize(); let d = 16;
   const milieu = c.clone(), etendue = () => {
     vue.position.copy(c).addScaledVector(sens, d); vue.lookAt(c); vue.updateMatrixWorld();
     const l = l3.map(p => a1.set(...p).project(vue).toArray()), y = l.map(p => p[1]), x = l.map(p => p[0]);
     return { g: Math.min(...x), dr: Math.max(...x), haut: Math.max(...y), bas: Math.min(...y), devant: l.every(p => p[2] < 1) };
   };
-  for (; d < 165; d += 3) {
+  for (; d < 600; d *= 1.06) {
     c.copy(milieu);                                              // centrer en hauteur change la perspective : on ajuste puis on revérifie
-    for (let k = 0; k < 3; k++) { const e = etendue(), u = d * Math.tan(55 * Math.PI / 360); c.y += borne(((e.haut + e.bas) / 2 - (.69 + sol) / 2) * u / plat, -d, d); c.addScaledVector(droite, borne(((e.g + e.dr) / 2 - (.86 + mur) / 2) * u * camera.aspect, -d, d)); }
-    const e = etendue(); if (e.devant && e.g > mur - .03 && e.dr < .89 && e.haut < .73 && e.bas > sol - .04) break;
+    for (let k = 0; k < 3; k++) { const e = etendue(), u = d * Math.tan(55 * Math.PI / 360); c.y += borne(((e.haut + e.bas) / 2 - (toit - .04 + sol) / 2) * u / plat, -d, d); c.addScaledVector(droite, borne(((e.g + e.dr) / 2 - (.86 + mur) / 2) * u * camera.aspect, -d, d)); }
+    const e = etendue(); if (e.devant && e.g > mur - .03 && e.dr < .89 && e.haut < toit && e.bas > sol - .04) break;
   }
+  orbite.maxDistance = Math.max(170, d * 2);
   vueEdition.c.copy(c); vueEdition.p.copy(c).addScaledVector(sens, d);
   if (doux) { retour = { t: 0, p: camera.position.clone(), c: (jeu.mode === 'edition' ? orbite.target : regard).clone() }; orbite.enabled = false; }
   else { camera.position.copy(vueEdition.p); orbite.target.copy(c); }
@@ -982,11 +995,14 @@ function cible(p, c) {
 
 function remetBille() { jeu.b = Circuit.bille(piste); jeu.minute = null; jeu.reste = 0; jeu.recul = false; jeu.arret = 0; trace.length = 0; placeBille(); }
 function placeBille() { repere(piste.depart + jeu.b.d); bille.position.copy(P).addScaledVector(N, ASSISE); }
-function lance() {
+function suitBille() { retour = null; orbite.enabled = false; Object.assign(autour, { lacet: 0, tangage: 0, repos: 9, ecart: 0 }); autour.doigts.clear(); }
+function lance(neuf) {
   if (jeu.mode === 'edition') { if (!retour) { vueEdition.p.copy(camera.position); vueEdition.c.copy(orbite.target); } regard.copy(orbite.target); }
   jeu.horloge = genre === 'horloge'; if (jeu.horloge) jeu.touche = jeu.t;
   jeu.table = jeu.horloge ? Circuit.horaire(piste) : null; jeu.rythme = jeu.horloge ? jeu.table.T / 60 : 1; DUREE = .75 / Math.min(1, jeu.rythme);
-  jeu.mode = 'suivi'; retour = null; prise = null; geste = null; sel = null; choisit(); videGaine(surApercu); surChoc.visible = false; Object.assign(autour, { lacet: 0, tangage: 0, repos: 9 }); autour.doigts.clear(); orbite.enabled = false; groupeEdition.visible = false; tait(); remetBille(); majBoutons();
+  if (jeu.horloge) ecritHeure(maintenant());                    // avant le cadrage, qui se cale sous l'heure
+  jeu.mode = 'suivi'; suitBille(); prise = null; geste = null; sel = null; choisit(); videGaine(surApercu); surChoc.visible = false; groupeEdition.visible = false; tait(); remetBille(); majBoutons();
+  if (fixe) { orbite.enabled = true; if (neuf) cadre(true, true); else recadre(); }   // depuis l'édition, la vue ne bouge que si le circuit en sort
 }
 function edite() {
   const cale = jeu.recul || jeu.arret ? piste.depart + jeu.b.loin - (genre === 'libre' ? 4 : 0) : null;   // la bille a calé : on montre où mettre le booster
@@ -995,7 +1011,8 @@ function edite() {
   else if (genre === 'libre') sel = { quoi: 'rail', s: mod(cale, piste.L) };
   else { const i = Circuit.avantCale(piste, piste.ouverte ? cale : mod(cale, piste.L)); sel = i < 0 ? null : { quoi: 'piece', i }; }
   choisit();
-  retour = { t: 0, p: camera.position.clone(), c: regard.clone() }; majBoutons();
+  if (fixe && !retour) { vueEdition.p.copy(camera.position); vueEdition.c.copy(orbite.target); }
+  retour = { t: 0, p: camera.position.clone(), c: regard.clone() }; orbite.enabled = false; majBoutons(); if (fixe) cadre(true, true);
   if (cale !== null && sel) $('aide').textContent = 'Un booster ici aiderait la bille à monter';
 }
 
@@ -1030,7 +1047,7 @@ const reveille = () => { jeu.touche = jeu.t; }; for (const n of ['pointerdown', 
 const axe = V(0, 0, 0), q = new THREE.Quaternion(), pc = V(0, 0, 0), rc = V(0, 0, 0);
 let kmhVu = -1;
 /* La caméra saute avec la bille d'un portail à l'autre, sous un éclair. */
-function traverse() { Object.assign(autour, { lacet: 0, tangage: 0 }); cible(camera.position, regard); if (!CALME) $('eclair').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); }
+function traverse() { if (fixe) return; Object.assign(autour, { lacet: 0, tangage: 0 }); cible(camera.position, regard); if (!CALME) $('eclair').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); }
 function roule(dt) {
   const b = jeu.b, avantV = b.v; let dAvant = b.d;
   if (jeu.horloge) {
@@ -1070,7 +1087,9 @@ function image(dt) {
   $('ecran').classList.toggle('repos', jeu.horloge && jeu.t - jeu.touche > 5 && $('reglages').hidden);
   enseigne.visible = jeu.horloge; if (enseigne.visible) { enseigne.position.copy(portail.position); enseigne.position.y += 3.4; enseigne.material.opacity = Math.min(1, Math.max(0, (camera.position.distanceTo(enseigne.position) - 13) / 7)); }
   if (aRefaire) { aRefaire = false; construit(); remetBille(); }
-  if (jeu.mode === 'suivi') { roule(dt); suit(dt); }
+  bille.scale.setScalar(jeu.mode === 'suivi' ? borne(camera.position.distanceTo(bille.position) / 40, 1, 3.5) : 1);   // vue de loin, la bille grossit pour rester visible
+  if (jeu.mode === 'suivi') roule(dt);
+  if (colle()) suit(dt);
   else {
     if (Math.abs(camera.fov - 55) > .01) { camera.fov += (55 - camera.fov) * (1 - Math.exp(-dt * 6)); camera.updateProjectionMatrix(); }
     if (retour) {
@@ -1078,7 +1097,7 @@ function image(dt) {
       camera.position.lerpVectors(retour.p, vueEdition.p, k); orbite.target.lerpVectors(retour.c, vueEdition.c, k); camera.lookAt(orbite.target);
       if (retour.t === 1) { retour = null; orbite.enabled = true; orbite.update(); }
     } else if (orbite.enabled) orbite.update();
-    camera.updateMatrixWorld(); majEdition(jeu.t);
+    camera.updateMatrixWorld(); regard.copy(orbite.target); if (jeu.mode === 'edition') majEdition(jeu.t);
   }
   dessineTrace(jeu.t); bougeEtincelles(dt);
   [...groupeBoosters.children, portail, arrivee].forEach((g, i) => {
@@ -1106,7 +1125,7 @@ function taille() {
   [etoiles, poussieres].forEach(p => { p.material.uniforms.px.value = px; });
   const avant = camera.aspect; camera.aspect = w / h; camera.updateProjectionMatrix(); return (avant < 1) !== (camera.aspect < 1);
 }
-addEventListener('resize', () => requestAnimationFrame(() => { if (taille() && jeu.mode === 'edition' && !prise) cadre(true); }));
+addEventListener('resize', () => requestAnimationFrame(() => { if (taille() && !colle() && !prise) cadre(true); }));
 Jeu.boutonEco($('b-eco'), taille);
 const cadence = Jeu.cadence();
 function boucle(t) {
@@ -1122,7 +1141,7 @@ function boucle(t) {
   taille(); construit(); placeBille(); cadre(false); majBoutons(); $('attente').remove(); if (genre === 'horloge') lance();   // l'appli rouverte (ou rechargée à minuit par pwa.js) reste une horloge
   requestAnimationFrame(boucle);
   addEventListener('DOMContentLoaded', () => { taille(); cadre(false); });   // pwa.js pose le zoom du mode ordinateur à ce moment-là, après ce module
-  if (new URLSearchParams(location.search).has('test')) window.essai = { jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get genre() { return genre; }, autour, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
+  if (new URLSearchParams(location.search).has('test')) window.essai = { orbite, get fixe() { return fixe; }, jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get genre() { return genre; }, autour, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
 }
 /* Première visite : le service worker arrive après Three.js. On lui fait repasser les fichiers du CDN pour qu'il les garde (jeu hors connexion). */
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.ready.then(() => new Promise(r => { if (navigator.serviceWorker.controller) r(); else navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); }))
