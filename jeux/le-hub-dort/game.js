@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { HDRLoader } from './vendor/HDRLoader.js';
 import { patch, ENV, regleEnv } from './materials.js';
 import { PIECES, AUTRE, PORTES, SAS } from './pieces.js';
+import { prends, lisJson, enCoffre } from './fichiers.js';
+import { emballe, deballe, remplace } from './partie.js';
 import { Post } from './post.js';
 import { ITEMS, MATIERES, RECETTES, ANCIENS, pieceDe } from './items.js';
 import { Sac } from './sac.js';
@@ -32,8 +34,8 @@ let got = 0, want = 1; const bar = $('#bar i'), tick = () => { bar.style.width =
 const BASE = new URL('.', import.meta.url); let PACK = null; const packs = {};
 async function bytes(u) { const e = PACK?.[u]; if (!e) return raw(u); const a = await (packs[e[0]] ||= raw(e[0])); return a.slice(e[1], e[1] + e[2]); }
 const BRUT = new Map(); // fichiers déjà reçus : repasser une porte ne retélécharge rien
-async function raw(u) { if (BRUT.has(u)) { const a = BRUT.get(u); got += a.length; tick(); return a; } const a = await telecharge(u); BRUT.set(u, a); return a; }
-async function telecharge(u) { const r = await fetch(new URL(u, BASE)); if (!r.ok) throw new Error(u + ' ' + r.status); const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; got += value.length; tick(); } const a = new Uint8Array(n); let o = 0; for (const p of parts) { a.set(p, o); o += p.length; } return a; }
+async function raw(u) { if (BRUT.has(u)) { const a = BRUT.get(u); got += a.length; tick(); return a; } const a = await telecharge(u); if (!enCoffre(u)) BRUT.set(u, a); return a; }
+const telecharge = (u) => prends(u, (n) => { got += n; tick(); });
 const TEX = new Map(), GARDE = new Set(); // GARDE : images des objets du sac et du sas, jamais vidées
 // Les images partent une par une vers la carte graphique, réduites selon le niveau choisi, puis la copie en mémoire est libérée.
 const BIG = /\/(bench|drawers|floor|wallA|wallB|frame|door|debris)_/; let line = Promise.resolve();
@@ -61,7 +63,7 @@ const materiaux = (envTex, garde) => async (t, o, plant) => { const m = new THRE
 // Chaque pièce a deux états, chacun dans son dossier : abîmée, et remise en état
 async function load(neuf = false, piece = ici) {
   if (!sas.g) await chargeSas(); vider(); NEUF = neuf; ici = piece; lieu = PIECES[piece]; const DIR = neuf ? lieu.neuf : lieu.dir; eclaire(lieu); room = new THREE.Group(); room.userData.tex = []; const R = room; got = 0;
-  const man = await (await fetch(new URL(DIR + 'scene.json', BASE))).json(); want = man.bytes; PACK = man.pack || null; const bin = (await bytes(DIR + 'scene.bin')).buffer;
+  const man = await lisJson(DIR + 'scene.json'); want = man.bytes; PACK = man.pack || null; const bin = (await bytes(DIR + 'scene.bin')).buffer;
   const pano = await hdr(DIR + 'pano.hdr'); pano.mapping = THREE.EquirectangularReflectionMapping; pano.flipY = true; const pm = new THREE.PMREMGenerator(renderer); const envTex = pm.fromEquirectangular(pano).texture; ENV.map.value = envTex; pano.dispose(); pm.dispose(); R.userData.tex.push(envTex);
   const lms = {}; await Promise.all(man.lightmaps.map(async (n) => { lms[n] = await hdr(`${DIR}lm_${n}.hdr`); R.userData.tex.push(lms[n]); }));
   const geo = lisGeo(bin), std = materiaux(envTex);
@@ -100,7 +102,7 @@ function lueurs(R, neuf) { const m = (g, c, x, y, z) => { const q = new THREE.Me
 // ---------- le sas : toujours en mémoire, avec les deux portes et les objets que le sac doit savoir montrer partout
 const sas = { g: null, etat: 'libre', vient: 'atelier' }, portes = {};
 for (const n of [1, 2]) { const p = PORTES[n], q = { n, ...p, porte: true, t: 0, goal: 0, v: 0, avant: new THREE.Group(), arriere: new THREE.Group(), pivot: new THREE.Group() }; q.pivot.position.set(p.p[0], 0, p.p[1]); for (const k of ['avant', 'arriere']) { q[k].position.set(-p.p[0], 0, -p.p[1]); q.pivot.add(q[k]); } portes[n] = q; scene.add(q.pivot); }
-async function chargeSas() { const man = await (await fetch(new URL('data/sas/scene.json', BASE))).json(), g = new THREE.Group(), P0 = PACK; PACK = man.pack; const bin = (await bytes('data/sas/scene.bin')).buffer, pano = await hdr('data/sas/pano.hdr'), lm = await hdr('data/sas/lm_sas.hdr'); PACK = P0; for (const k in packs) delete packs[k];
+async function chargeSas() { const man = await lisJson('data/sas/scene.json'), g = new THREE.Group(), P0 = PACK; PACK = man.pack; const bin = (await bytes('data/sas/scene.bin')).buffer, pano = await hdr('data/sas/pano.hdr'), lm = await hdr('data/sas/lm_sas.hdr'); PACK = P0; for (const k in packs) delete packs[k];
   pano.mapping = THREE.EquirectangularReflectionMapping; pano.flipY = true; const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(pano).texture; pano.dispose(); pm.dispose(); const geo = lisGeo(bin), std = materiaux(env, true), Z = { zone: SAS.env, sansSoleil: true };
   await Promise.all(man.meshes.map(async (m) => { const q = geo(m); if (m.kind === 'sac') { const mat = m.glass ? new THREE.MeshStandardMaterial() : await std(m.tex, { vlight: true }); let it = objets.get(m.item); if (!it) objets.set(m.item, it = { id: m.item, sorte: ITEMS[m.item][2], g: new THREE.Group(), bb: new THREE.Box3(), secours: true }); it.g.add(new THREE.Mesh(q, mat)); it.bb.union(q.boundingBox); return; }
     const mesh = new THREE.Mesh(q, await std(m.tex, m.kind === 'prop' ? { vlight: true, ...Z } : { lm, packed: true, ...Z })); mesh.name = m.name; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.k = 'objets'; (m.kind === 'battant' ? portes[m.porte].arriere : g).add(mesh); }));
@@ -108,7 +110,7 @@ async function chargeSas() { const man = await (await fetch(new URL('data/sas/sc
   for (const n of [1, 2]) { const q = portes[n].noir = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.5), new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide })); q.position.set(0, 1.2, n === 1 ? 2.03 : 4.27); g.add(q); } // du noir derrière la porte de la pièce non chargée, sinon le ciel passe par les fentes
   g.visible = false; sas.g = g; scene.add(g); }
 // Prépare la pièce voisine pendant qu'on joue : les fichiers sont déjà là quand on passe la porte
-async function prepare(piece) { try { const p = PIECES[piece], dir = etat(piece).neuf ? p.neuf : p.dir, man = await (await fetch(new URL(dir + 'scene.json', BASE))).json(), L = new Set([dir + 'scene.bin', dir + 'lumiere.bin']); for (const m of man.meshes) if (m.tex) { L.add(`tex/${m.tex}_C.webp`).add(`tex/${m.tex}_N.webp`); if (!['custom', 'battant', 'drawer'].includes(m.kind)) L.add(`tex/${m.tex}_A.webp`); } for (const u of L) if (!lost) await raw(u); } catch { /* tant pis, on chargera dans le sas */ } }
+async function prepare(piece) { try { const p = PIECES[piece], dir = etat(piece).neuf ? p.neuf : p.dir, man = await lisJson(dir + 'scene.json'), L = new Set([dir + 'scene.bin', dir + 'lumiere.bin']); for (const m of man.meshes) if (m.tex) { L.add(`tex/${m.tex}_C.webp`).add(`tex/${m.tex}_N.webp`); if (!['custom', 'battant', 'drawer'].includes(m.kind)) L.add(`tex/${m.tex}_A.webp`); } for (const u of L) if (!lost) await raw(u); } catch { /* tant pis, on chargera dans le sas */ } }
 // Passe d'une pièce à l'autre, portes fermées
 async function passe(piece) { sas.etat = 'charge'; const t0 = performance.now(); stage('sas'); try { await load(etat(piece).neuf, piece); if (lost) return; await renderer.compileAsync(scene, camera).catch((e) => note('matières : ' + e.message)); } catch (e) { if (lost) return; note('sas : ' + e.message); panel('load'); return; } if (lost) return; if (SANS.size) allume(on);
   note(`${lieu.nom} : ${((performance.now() - t0) / 1000).toFixed(1)} s`); sas.etat = 'libre'; stage('en jeu'); bruit.ambiance(NEUF, ici); const p = portes[lieu.porte]; p.goal = 1; bruit.joue('ouvre', .5, { vitesse: .6 }); dirty = 3; hud(); setTimeout(() => { montreBut(); if (ici === 'reserve' && !NEUF && !torchOn) toast(`Il fait noir ici. ${nomTouche(K.lampe)} pour la lampe.`, 6); }, 900); }
@@ -139,7 +141,7 @@ let motes, arret = false, fond = null; function dust(n) { const p = new Float32A
     vertexShader: 'attribute vec3 coin; uniform float t; uniform vec2 r; varying vec3 q; varying vec2 u; varying float a; void main(){ float s=coin.z; vec3 p=position+vec3(sin(t*.13+s*40.),sin(t*.09+s*90.)*.6,cos(t*.11+s*70.))*.16; vec4 v=modelViewMatrix*vec4(p,1.); float d=max(-v.z,.15); q=p; u=coin.xy; a=(.25+.75*s)*smoothstep(.15,.5,-v.z); gl_Position=projectionMatrix*v; gl_Position.xy+=coin.xy*clamp(r.y*(.0011+.0016*s*s)/d,1.,5.)/r*max(gl_Position.w,0.); }',
     fragmentShader: 'uniform highp sampler2DShadow tS; uniform mat4 M; varying vec3 q; varying vec2 u; varying float a; void main(){ vec4 c=M*vec4(q,1.); c.xyz/=c.w; float l=textureLod(tS,vec3(c.xy,c.z-.001),0.); gl_FragColor=vec4(vec3(1.,.95,.86)*a*l*1.5*(1.-smoothstep(.2,1.,length(u))),1.); }' })); motes.frustumCulled = false; motes.visible = false; room.add(motes); }
 // ---------- sons, faits en code
-const son = Jeu.reglage('hubDortSon', false), bruit = creeSon(BASE, () => son.val);
+const son = Jeu.reglage('hubDortSon', false), bruit = creeSon(() => son.val);
 const clack = () => bruit.joue('pose', .45), slide = (ouvre) => bruit.joue(ouvre ? 'ouvre' : 'ferme', .4);
 // ---------- touches (par position sur le clavier ; on affiche la lettre du vrai clavier)
 const ACTIONS = [['avancer', 'Avancer', 'KeyW'], ['reculer', 'Reculer', 'KeyS'], ['gauche', 'Aller à gauche', 'KeyA'], ['droite', 'Aller à droite', 'KeyD'], ['agir', 'Prendre, ouvrir, ranger', 'KeyE'], ['baisser', 'Se baisser', 'KeyC'], ['lampe', 'Lampe', 'KeyF'], ['sac', 'Ouvrir le sac', 'KeyI']];
@@ -229,6 +231,7 @@ const coups = () => { for (let i = 0; i < 3; i++) setTimeout(() => { bruit.joue(
 let attendTouche = null;
 addEventListener('keydown', (e) => { if (attendTouche) { e.preventDefault(); if (e.code !== 'Escape') { if (/^Key/.test(e.code) && e.key.length === 1) lettres.set(e.code, e.key.toUpperCase()); const autre = Object.keys(K).find((a) => K[a] === e.code); if (autre) K[autre] = K[attendTouche]; K[attendTouche] = e.code; try { localStorage.setItem(CLES, JSON.stringify(K)); } catch { /* navigation privée */ } } attendTouche = null; touches(); return; }
   if (e.repeat || lost || dort) return; if (/^(Key|Semicolon|Comma)/.test(e.code) && e.key.length === 1 && !e.ctrlKey && !e.altKey) lettres.set(e.code, e.key.toUpperCase());
+  if ($('#partie').classList.contains('on')) { if (e.code === 'Escape') { e.preventDefault(); fenPartie(false); } return; }
   if (menu) { if (e.code === 'Escape' || document.querySelector('#etabli.on,#coffret.on') && e.code === K.agir) { e.preventDefault(); $('#menu').classList.contains('on') ? pause(false) : sacOuvert ? ($('#papier').classList.contains('on') ? $('#papier').classList.remove('on') : sacOuvre(false)) : ferme(); } else if (sacOuvert && (e.code === K.sac || e.code === K.agir)) { e.preventDefault(); sacOuvre(false); } return; }
   if (e.target.closest?.('button,select,textarea') && e.code === 'Enter') return; if (!playing) return; if (e.code === 'Escape') { pause(true); return; } if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
   keys[e.code] = 1; if (e.code === K.agir || e.code === 'Enter') act(); else if (e.code === K.baisser) P.crouch = !P.crouch; else if (e.code === K.sac) sacOuvre(!sacOuvert); else if (e.code === K.lampe) { torchOn = !torchOn; regleTorche(); if ($('#toast').textContent.startsWith('Il fait noir')) $('#toast').classList.remove('on'); dirty = 2; $('#llampe').classList.toggle('on', torchOn); bruit.joue('lampe', .35); } });
@@ -242,7 +245,13 @@ function dessineSac(dt) { const v = sacVue.vise; if (sacVue.avance(dt)) sacDirty
 function pause(on) { if (on && (menu || dort || lost)) return; menu = on; for (const k in keys) keys[k] = 0; $('#menu').classList.toggle('on', on); if (on) { document.exitPointerLock?.(); touches(); $('#reprendre').textContent = playing ? 'Reprendre' : 'Fermer'; $('#reprendre').focus(); } else if (playing) lock(); }
 function touches() { const L = $('#touches'); L.replaceChildren(...ACTIONS.map(([a, nom]) => { const l = el('li'), b = el('button', attendTouche === a ? 'Appuie sur une touche' : nomTouche(K[a])); b.setAttribute('aria-label', `${nom} : ${nomTouche(K[a])}, changer`); b.onclick = () => { attendTouche = a; touches(); }; l.append(el('span', nom), b); return l; })); $('#ksac').textContent = nomTouche(K.sac); $('#klampe').textContent = nomTouche(K.lampe); $('#tip').dataset.t = ''; }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing && !menu) pause(true); });
-$('#bmenu').onclick = () => pause(!menu); $('#reglages').onclick = () => pause(true); $('#reprendre').onclick = () => pause(false); $('#origine').onclick = () => { for (const a of ACTIONS) K[a[0]] = a[2]; try { localStorage.removeItem(CLES); } catch { /* rien */ } touches(); }; $('#version').textContent = 'Version ' + (window.HUB_VERSION || '?');
+$('#bmenu').onclick = () => pause(!menu); $('#reglages').onclick = () => pause(true); $('#reprendre').onclick = () => pause(false); $('#origine').onclick = () => { for (const a of ACTIONS) K[a[0]] = a[2]; try { localStorage.removeItem(CLES); } catch { /* rien */ } touches(); }; const fenPartie = (on) => { $('#partie').classList.toggle('on', on); if (on) { $('#pcode').value = ''; $('#pmsg').textContent = ''; $('#pcopie').textContent = 'Copier ma partie'; $('#pcopie').focus(); } };
+$('#emporter').onclick = () => fenPartie(true); $('#pferme').onclick = () => fenPartie(false);
+$('#pcopie').onclick = async () => { save(); const x = $('#pcode'); x.value = emballe((k) => localStorage.getItem(k)); let ok = false; try { await navigator.clipboard.writeText(x.value); ok = true; } catch { x.focus(); x.select(); try { ok = document.execCommand('copy'); } catch { /* sélection à la main */ } } $('#pcopie').textContent = ok ? 'Copié' : 'Copier ma partie'; $('#pmsg').textContent = ok ? 'Le code est copié. Garde-le quelque part, ou colle-le ici sur l’autre adresse du jeu.' : 'Le code est sélectionné : fais Ctrl + C.'; };
+$('#preprend').onclick = () => { const o = deballe($('#pcode').value); if (!o) { $('#pmsg').textContent = 'Ce code n’est pas complet. Recopie-le en entier, du premier au dernier caractère.'; return; } try { remplace(o); } catch { $('#pmsg').textContent = 'Le navigateur refuse d’enregistrer ici.'; return; } location.reload(); };
+// Dans la page d'un autre site (itch.io), Brave efface ce qui est enregistré quand on ferme : on prévient
+if (window !== window.top && navigator.brave) $('#prudence').hidden = false;
+$('#version').textContent = 'Version ' + (window.HUB_VERSION || '?');
 const fpsOn = Jeu.reglage('hubDortFps', false), montreFps = () => { $('#bfps').textContent = 'Images par seconde : ' + (fpsOn.val ? 'affichées' : 'masquées'); $('#fps').hidden = !fpsOn.val; }; $('#bfps').onclick = () => { fpsOn.bascule(); montreFps(); }; montreFps();
 $('#qualite').value = auto ? -1 : ql; $('#qualite').onchange = (e) => { const v = +e.target.value; qual.set(v); auto = v < 0; ql = v < 0 ? 1 : v; slow = 0; resize(); };
 addEventListener('keyup', (e) => { keys[e.code] = 0; if (e.code === K.agir || e.code === 'Enter') lache(); }); addEventListener('blur', () => { attendTouche = null; for (const k in keys) keys[k] = 0; });

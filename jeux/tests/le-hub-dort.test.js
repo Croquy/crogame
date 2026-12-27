@@ -49,3 +49,7 @@ test('la réserve : chaque ouvrant a sa façade, chaque objet caché son ouvrant
   for (const T of [R, RN]) { const t = T.drawers.map(d => d.id); assert.ok(t.length >= 10); for (const i of t) assert.ok(T.meshes.some(m => m.kind === 'ouvre' && m.id === i), i); for (const m of T.meshes) if (m.kind === 'item' && m.start.dr) assert.ok(t.includes(m.start.dr), m.name); assert.ok(T.meshes.some(m => m.kind === 'battant' && m.porte === 2)); }
   for (const T of [S, N]) assert.ok(T.meshes.some(m => m.kind === 'battant' && m.porte === 1)); for (const n of [1, 2]) assert.ok(Z.meshes.some(m => m.kind === 'battant' && m.porte === n));
 });
+test('le code de partie se relit, et un code abîmé est refusé', async () => {
+  const { emballe, deballe } = await import('../le-hub-dort/partie.js'), s = { 'hub-coin-1': '["scie","note"]', 'hub-coin-suite': '{"range":["scie"],"mot":"é"}', hubDortSon: '1' };
+  const c = emballe(k => s[k] ?? null); assert.deepStrictEqual(deballe('  ' + c.slice(0, 30) + '\n' + c.slice(30)), s); for (const x of [c.slice(0, -2), c.replace('HUB1', 'HUB2'), '', 'bonjour']) assert.strictEqual(deballe(x), null);
+});

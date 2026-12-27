@@ -42,6 +42,7 @@ Lancé le 26/12/2026. Un bâtiment abandonné, réaliste, à fouiller et à rép
 - Les `.blend` (85 Mo) ne sont pas dans le dépôt. Les scripts sont là pour référence. Ordre : `fetch`, `build`, `fix`, `btex`, `bake1*` (images abîmées), `bake_neuf` (images neuves), `prep2`, `scene2` (écrit `scene_a` et `scene_b`), puis pour `SC=a` et `SC=b` : `lbake` (A, B, rest), `pano`, `lmout`, `export`, et enfin `vitre`, `final tex`.
 
 ## Sauvegarde
+**Emporter ma partie** (`partie.js`, dans le menu) : donne un code à coller à une autre adresse du jeu, pour y retrouver sa partie. Un code abîmé est refusé, et la partie en cours n'est pas touchée.
 `localStorage` : `hub-coin-1` (tout ce qui a été ramassé), `hub-coin-suite` (rangé, fabriqué, réparation lancée, pièce neuve), `hub-coin-touches`, `hubDortQualite`, `hubDortFps`, `hub-coin-image` (niveau d'image), `hub-coin-essai` (repère de plantage), `hub-coin-sans` et `hub-coin-suivi` (essai guidé), `hubDortSon`.
 
 ## Licences

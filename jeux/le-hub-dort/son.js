@@ -1,8 +1,9 @@
 // Le Hub dort : l'ambiance et les bruits, tous enregistrés pour de vrai (LICENCES.md). Chargés seulement si le son est allumé.
+import { prends } from './fichiers.js';
 const SEULS = ['craque0', 'craque1', 'craque2', 'craque3', 'goutte0', 'goutte1', 'goutte2', 'goutte3', 'goutte4', 'oiseau0', 'oiseau1', 'oiseau2', 'oiseau3', 'oiseau4',
   'ouvre', 'ferme', 'lampe', 'page', 'pose', 'prend', 'sac', 'tape', 'bois', 'pas0', 'pas1', 'pas2', 'pas3', 'pas4', 'vent'];
 const hasard = (a, b) => a + Math.random() * (b - a);
-export function creeSon(base, actif) {
+export function creeSon(actif) {
   const pistes = {}; let ac, sortie, lance, vent, dernier = {}, neuf = false;
   const joue = (n, v = .5, o = {}) => {
     const b = pistes[n]; if (!b || !actif() || ac.state !== 'running' || document.hidden) return;
@@ -19,7 +20,7 @@ export function creeSon(base, actif) {
     if (lance) return lance;
     return lance = (async () => {
       ac = new AudioContext(); sortie = ac.createGain(); sortie.gain.value = 1; sortie.connect(ac.destination);
-      await Promise.all(SEULS.map(async (n) => { try { const r = await fetch(new URL(`son/${n}.ogg`, base)); if (r.ok) pistes[n] = await ac.decodeAudioData(await r.arrayBuffer()); } catch { /* un bruit de moins */ } }));
+      await Promise.all(SEULS.map(async (n) => { try { pistes[n] = await ac.decodeAudioData((await prends(`son/${n}.ogg`)).buffer); } catch { /* un bruit de moins */ } }));
       if (pistes.vent) { const s = ac.createBufferSource(); vent = ac.createGain(); s.buffer = pistes.vent; s.loop = true; vent.gain.value = 0; s.connect(vent).connect(sortie); s.start(); ambiance(neuf); }
       sème(9, 26, () => parmi('oiseau', 5, hasard(.05, .13) * (neuf ? 1.3 : 1), { cote: hasard(-.8, .3), loin: neuf ? 5200 : 3800 }));
       sème(4, 15, () => { if (!neuf) parmi('goutte', 5, hasard(.05, .16), { cote: hasard(-.7, .7) }); });
