@@ -24,6 +24,15 @@ Lancé le 26/12/2026. Jeu à part de La Bille de Minuit (2D) : ici on dessine un
   L'utilisatrice trouvait que les premiers faisaient tous « une mega boucle » (26/12/2026) : garder des tracés variés.
 - Pas de son ni de vibration.
 
+## Horloge TV (`jeux/circuit-neon-tv.html`)
+Page à part, l'horloge seule, caméra fixe (demandée par l'utilisatrice le 27/12/2026 : sa première version, une copie du jeu, ramait sur sa télé et était mal centrée).
+- **Pas de WebGL ni de Three.js.** `prepare()` projette le circuit à plat depuis l'angle qui remplit le mieux l'écran, `dessine()` le peint une fois dans une image ; ensuite seule une petite toile (bille + traînée) bouge.
+- La logique (`Circuit`) est lue dans `circuit-neon.html` au démarrage : une seule source. Changer `horaire`, `piste`, `hasardLong` ou `courbe` là-bas change aussi la TV.
+- Démarre sur un des circuits embarqués (`PRETS`), puis en invente d'autres d'avance dans un Worker (au bout de 90 s, repli sur `PRETS`). Nouveau circuit aux dizaines de minutes ; OK de la télécommande, Entrée ou clic : tout de suite.
+- Marge de 5 % (télés qui rognent les bords), jamais plus de 1920 px, une image sur deux si la télé peine. N'écrit rien dans `localStorage`.
+- Limites : la bille passe toujours devant les rails. Syntaxe prudente (pas de `?.`, `inset`, `clamp()`) pour les vieux navigateurs de télé.
+- `?test` donne `window.essai`. Tests : `jeux/tests/circuit-neon-tv.test.js`.
+
 ## Pièces (`PIECES`, `assemble()`)
 - Chaque pièce donne position ET normale dans son repère, sur une grille (`CASE` 4, `ETAGE` 3) : une boucle peut se refermer exactement. Ajouter une pièce : une ligne dans `PIECES`, une dans `PALETTE`.
 - Entrée et sortie à plat, sauf deux pentes ou deux virages identiques à la suite (pas de palier).

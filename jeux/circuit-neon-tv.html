@@ -2,1309 +2,195 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Circuit Néon · Horloge TV</title>
 <meta name="theme-color" content="#070614">
-<link rel="manifest" href="circuit-neon.webmanifest">
-<link rel="apple-touch-icon" href="../icons/circuit-neon-180.png">
 <link rel="icon" type="image/png" href="../icons/circuit-neon-192.png">
-<script src="../icons.js"></script>
-<script src="jeu-mobile.js"></script>
 <script src="../pwa.js"></script>
 <script>
-/* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.8.1';
-Jeu.antiZoom('button');
+/* Version : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
+const VERSION = '0.9.0';
 </script>
-<!-- Three.js par CDN, version figée. sw.js le garde en cache : le jeu installé marche hors connexion après une première ouverture. -->
-<script type="importmap">{"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
-}}</script>
 <style>
-/* Circuit Néon (prototype). Fiche : docs/circuit-neon.md. */
-@font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+/* Horloge de Circuit Néon pour la télé : le circuit est dessiné UNE fois dans une image, seule la bille bouge. Pas de WebGL. Fiche : docs/circuit-neon.md.
+   Navigateurs de télé souvent vieux : pas de inset, clamp(), ?. ni ??. */
 @font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:Matemasie;src:url(../fonts/matemasie-latin-400-normal.woff2) format("woff2");font-display:swap}
-:root{--bg:#070614;--line:rgba(189,147,249,.28);--ink:#f1eefc;--mid:#c9c2e0;--purple:#bd93f9;--pink:#ff79c6;--cyan:#8be9fd}
-*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-width:0}
-html,body{overflow:hidden;background:var(--bg);color:var(--ink);font:600 14px/1.35 Quicksand,'Segoe UI',system-ui,sans-serif}
-button{font:inherit;font-weight:700;color:inherit;cursor:pointer}
-button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
-button:disabled{opacity:.4;cursor:default}
-[hidden]{display:none!important}
-/* hauteur calée en JS (--h) : 100vh × zoom casse le mode « site pour ordinateur » de Brave */
-.ecran{position:relative;height:var(--h,100vh);overflow:hidden}
-#vue{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
-.verre{background:rgba(24,18,52,.46);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3)}
-.haut{position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px;pointer-events:none}
-.haut button{pointer-events:auto}
-h1{flex:1;text-align:center;pointer-events:none}
-h1 span{font:400 22px/1.3 Matemasie,Quicksand,sans-serif;background:linear-gradient(135deg,#a855f7,#ec4899 55%,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
-.ib svg{width:21px;height:21px}
-.bas{position:absolute;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px;pointer-events:none}
-.bas>*{pointer-events:auto}
-.aide{align-self:center;padding:7px 14px;font-size:13px;text-align:center;color:var(--mid);pointer-events:none}
-.outils{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px}
-.outils button{height:52px;border:0;border-radius:11px;background:rgba(189,147,249,.12);font-size:12px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0}
-.outils svg{width:19px;height:19px}
-.outils button:active:not(:disabled),.ib:active{background:rgba(189,147,249,.35)}
-.actions{grid-template-columns:repeat(3,1fr)}
-.actions button{height:42px;flex-direction:row;font-size:13px;gap:6px}
-.palette{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;padding:6px}
-.palette button{height:56px;border:1px solid transparent;border-radius:11px;background:rgba(189,147,249,.1);font-size:11px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
-.palette button:active:not(:disabled){background:rgba(189,147,249,.35);border-color:var(--cyan)}
-.palette svg{width:40px;height:32px;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.palette .a{stroke:var(--cyan);stroke-width:7}.palette .b{stroke:#1b1538;stroke-width:3.4}.palette .c{stroke:var(--pink);stroke-width:3}.palette .d{stroke:var(--purple);stroke-width:2}
-.genres{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 48px);transform:translateX(-50%);display:flex;padding:3px;gap:3px;border-radius:13px}
-.genres button{height:40px;padding:0 16px;border:0;border-radius:10px;background:none;color:var(--mid);font-size:13px;white-space:nowrap}
-.genres button[aria-pressed=true]{background:rgba(189,147,249,.3);color:var(--ink)}
-.horloge{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 46px);transform:translateX(-50%);text-align:center;pointer-events:none}
-.horloge time{display:block;font-size:68px;font-weight:700;line-height:1.05;letter-spacing:1px;font-variant-numeric:tabular-nums;text-shadow:0 0 10px rgba(139,233,253,.9),0 0 34px rgba(154,92,255,.95)}
-.horloge i{display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--cyan),var(--purple),var(--pink));transform-origin:left;transform:scaleX(0);box-shadow:0 0 12px var(--purple)}
-.horloge span{position:absolute;left:100%;top:4px;margin-left:8px;font-size:40px;font-weight:700;color:var(--pink);text-shadow:0 0 12px var(--pink),0 0 30px #9a5cff;opacity:0}
-.haut,.bas{transition:opacity .6s}
-.repos .haut,.repos .bas{opacity:0}.repos .haut *,.repos .bas *{pointer-events:none}
-.eclair{position:absolute;inset:0;background:radial-gradient(circle,#e9dcff,#9a5cff 60%,#3a1a80);opacity:0;pointer-events:none}
-.gros{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
-.gros button{height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 4px;white-space:nowrap;font-size:12.5px;line-height:1.1}
-@media (min-width:900px) and (pointer:fine){.gros button{flex-direction:row;gap:8px;font-size:14px;height:50px}}
-.gros svg{width:20px;height:20px;flex:none}
-#b-mode{border:0;background:linear-gradient(135deg,var(--purple),var(--pink) 55%,var(--cyan));color:#1a1030}
-.ligne{display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
-.ligne button{pointer-events:auto;margin-left:auto;height:46px;padding:0 14px;display:flex;align-items:center;gap:8px;font-size:13px}.ligne button svg{width:20px;height:20px}
-.ligne button[aria-pressed=true]{border-color:var(--cyan)}
-.vitesse{position:relative;width:132px;height:104px;pointer-events:none}
-.vitesse svg{position:absolute;left:10px;top:8px;width:110px;height:88px}
-.vitesse path{fill:none;stroke-width:6;stroke-linecap:round;stroke:rgba(189,147,249,.2)}
-.vitesse #arc{stroke:url(#deg)}
-.vitesse b{position:absolute;left:0;right:0;top:32px;text-align:center;font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
-.vitesse small{position:absolute;left:0;right:0;top:67px;text-align:center;color:var(--mid);font-size:12px}
-.message{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 98px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);padding:10px 16px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
-.message.la{opacity:1}
-.voile{position:absolute;inset:0;background:rgba(7,6,20,.55);display:flex;align-items:center;justify-content:center;padding:18px}
-.fen{width:100%;max-width:360px;padding:16px;background:rgba(26,21,48,.94);display:flex;flex-direction:column;gap:10px}
-.fen header{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:700}
-.fen>button{height:46px;border-radius:11px;border:1px solid var(--line);background:rgba(189,147,249,.12);display:flex;align-items:center;justify-content:center;gap:8px}
-.fen small{color:var(--mid);text-align:center}
-/* grand écran à la souris : la palette passe à gauche */
-@media (min-width:900px) and (pointer:fine){
-  .palette{position:fixed;left:10px;top:50%;transform:translateY(-50%);width:190px;grid-template-columns:1fr 1fr;gap:7px;padding:8px}
-  .palette button{height:66px;font-size:12px}.palette svg{width:50px;height:38px}
-  .palette button:hover:not(:disabled){background:rgba(189,147,249,.24);border-color:var(--line)}
-}
-#attente{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:30px;background:var(--bg);color:var(--mid)}
-#attente b{font-size:17px;color:var(--ink);max-width:460px}
-#attente ol{text-align:left;max-width:460px;padding-left:20px;display:flex;flex-direction:column;gap:6px}
-#attente button{height:46px;padding:0 24px;border-radius:12px;border:1px solid var(--purple);background:rgba(189,147,249,.18)}
-#attente small{max-width:460px;overflow-wrap:anywhere;font-size:12px}
-#attente li,#attente small{user-select:text;-webkit-user-select:text}
-
-/* Variante TV : aucune interface d'édition, affichage lisible à distance. */
-.haut{left:2vw;right:2vw;top:1.5vh;justify-content:center;}
-.haut button,.bas,.genres,.voile{display:none!important}
-h1 span{font-size:clamp(18px,2.2vw,30px);opacity:.72}
-.horloge{top:5vh;}
-.horloge time{font-size:clamp(58px,7vw,104px);letter-spacing:2px;}
-.horloge i{height:5px;margin-top:8px;}
-.horloge span{font-size:clamp(30px,4vw,52px)}
-.message{display:none!important}
-#eclair{display:none!important}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#070614;color:#f1eefc;font:700 16px/1 Quicksand,'Segoe UI',system-ui,sans-serif;cursor:none}
+#scenes,.scene,.scene canvas:first-child{position:absolute;left:0;top:0;width:100%;height:100%}
+.scene{opacity:0;transition:opacity 1.2s}
+.scene.la{opacity:1}
+.scene .anneau{position:absolute;opacity:0;transition:opacity .5s}
+.scene .anneau.la{opacity:1;transition-duration:.12s}
+#bille{position:absolute;left:0;top:0;will-change:transform}
+#horloge{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
+#heure{display:block;letter-spacing:.02em;font-variant-numeric:tabular-nums;text-shadow:0 0 .14em rgba(139,233,253,.9),0 0 .5em rgba(154,92,255,.95)}
+#barre{height:.06em;margin-top:.06em;border-radius:1em;background:linear-gradient(90deg,#8be9fd,#bd93f9,#ff79c6);transform-origin:left;transform:scaleX(0)}
+#plus{position:absolute;left:100%;top:.1em;margin-left:.2em;color:#ff79c6;text-shadow:0 0 .3em #ff79c6;opacity:0;font-size:.55em}
+#souci{position:absolute;left:10%;right:10%;bottom:8%;text-align:center;font-size:24px;line-height:1.4;color:#c9c2e0}
 </style>
 </head>
 <body>
-<div class="ecran" id="ecran">
-  <canvas id="vue" tabindex="-1" aria-label="Horloge Circuit Néon"></canvas>
-  <div class="haut">
-    <button class="ib verre" id="b-hub" aria-label="Retour aux jeux"><i data-ic="house"></i></button>
-    <h1><span>Circuit Néon</span></h1>
-    <button class="ib verre" id="b-reglages" aria-label="Réglages"><i data-ic="gear-six"></i></button>
-  </div>
-  <div class="genres verre" id="genres" role="group" aria-label="Genre de circuit"><button id="g-libre">Montagnes russes</button><button id="g-pieces">Créateur</button></div>
-  <div class="horloge" id="horloge" hidden><time id="heure"></time><i id="minute"></i><span id="plus" aria-hidden="true">+1</span></div>
-  <div class="eclair" id="eclair"></div>
-  <div class="message verre" id="message" role="status"></div>
-  <div class="bas" id="bas">
-    <div class="ligne" id="ligne" hidden><div class="vitesse verre" id="vitesse">
-      <svg viewBox="0 0 110 88" aria-hidden="true"><defs><linearGradient id="deg"><stop stop-color="#8be9fd"/><stop offset=".5" stop-color="#bd93f9"/><stop offset="1" stop-color="#ff79c6"/></linearGradient></defs>
-        <path d="M20.4 82.6A48 48 0 1 1 89.6 82.6"/><path id="arc" pathLength="100" stroke-dasharray="0 200" d="M20.4 82.6A48 48 0 1 1 89.6 82.6"/></svg>
-      <b id="kmh">0</b><small>km/h</small>
-    </div><button id="b-camera" class="verre"></button></div>
-    <div class="aide verre" id="aide"></div>
-    <div class="palette verre" id="palette" role="group" aria-label="Pièces"></div>
-    <div class="outils verre actions" id="actions">
-      <button id="b-retourne"><i data-ic="arrow-clockwise"></i>Retourner</button>
-      <button id="b-supprp"><i data-ic="trash"></i>Supprimer</button>
-      <button id="b-annulep"><i data-ic="arrow-u-up-left"></i>Annuler</button>
-    </div>
-    <div class="outils verre" id="outils">
-      <button id="b-point"><i data-ic="plus"></i>Point</button>
-      <button id="b-booster"><i data-ic="sparkle"></i>Booster</button>
-      <button id="b-looping"><i data-ic="spiral"></i>Looping</button>
-      <button id="b-suppr"><i data-ic="trash"></i>Supprimer</button>
-      <button id="b-annule"><i data-ic="arrow-u-up-left"></i>Annuler</button>
-    </div>
-    <div class="gros">
-      <button id="b-mode" class="verre"></button>
-      <button id="b-horloge" class="verre"><i data-ic="clock"></i>Mode horloge</button>
-      <button id="b-hasard" class="verre"><i data-ic="shuffle"></i>Circuit aléatoire</button>
-    </div>
-  </div>
-  <div class="voile" id="reglages" hidden>
-    <div class="fen verre" role="dialog" aria-label="Réglages">
-      <header>Réglages<button class="ib verre" id="b-ferme" aria-label="Fermer"><i data-ic="x"></i></button></header>
-      <button id="b-eco"></button>
-      <button id="b-vide"><i data-ic="trash"></i>Tout effacer</button>
-      <button id="b-depart"><i data-ic="arrow-counter-clockwise"></i>Reprendre le circuit de départ</button>
-      <button id="b-maj"><i data-ic="arrow-clockwise"></i>Recharger le jeu</button>
-      <small id="version"></small>
-    </div>
-  </div>
-  <div id="attente">Chargement de la 3D…</div>
-</div>
+<div id="scenes"></div>
+<canvas id="bille"></canvas>
+<div id="horloge"><time id="heure"></time><div id="barre"></div><span id="plus" aria-hidden="true">+1</span></div>
+<div id="souci" hidden></div>
+<script>
+/* Circuits de départ, déjà calculés : une télé met du temps à en inventer un, l'horloge ne doit pas attendre. */
+const PRETS = [{points:[[30.6,7.3,0],[32,8.2,4.4],[33.2,9.4,8.8],[34.2,10.7,13.3],[35.1,12.4,17.8],[35.8,14.6,22.4],[36.2,14.8,26.9],[36.3,14.2,31.5],[34.7,13.1,35.7],[30.7,11.6,37.7],[26.4,9.8,36.5],[23.2,8.1,33.1],[20.4,6.5,29.5],[17.7,5.1,25.8],[15.2,4.3,21.9],[12.7,4,18.1],[10.2,4.1,14.2],[7.8,5.1,10.3],[5.4,7.3,6.3],[3.1,9.7,2.4],[0.7,12,-1.5],[-1.7,14.1,-5.5],[-4.1,16.1,-9.4],[-6.5,17.6,-13.3],[-9,18.1,-17.2],[-11.5,17.5,-21],[-14.1,16.2,-24.8],[-16.9,14.4,-28.5],[-19.7,12.4,-32.1],[-22.8,10.4,-35.5],[-26.4,8.8,-38.3],[-30.9,7.7,-38.8],[-34.5,7.5,-36.2],[-36,8.2,-31.8],[-36.3,9.6,-27.3],[-36.2,11.5,-22.7],[-35.8,13.6,-18.1],[-35.2,15.8,-13.5],[-34.4,17.6,-9],[-33.4,18.6,-4.5],[-32.2,18.4,-0.1],[-30.9,17.1,4.3],[-29.4,15.2,8.7],[-27.8,13.1,13],[-25.9,10.9,17.2],[-23.9,8.9,21.3],[-21.6,7.4,25.3],[-19,6.7,29.1],[-16.1,7,32.6],[-12.7,8.2,35.7],[-8.8,9.9,38.2],[-4.5,11.9,39.7],[0,14,39.9],[4.5,15.8,38.8],[8.5,17.1,36.6],[12,17.6,33.6],[15.2,17.5,30.3],[18,17.3,26.6],[20.5,17.1,22.8],[22.7,16.8,18.8],[24.8,16.8,14.7],[26.7,17.4,10.5],[28.4,18.1,6.2],[30,17.9,1.9],[31.8,16.9,-2.3],[35.9,15.8,-4],[39.8,14.8,-1.9],[40.7,14.6,2.4],[37.9,14.5,5.9],[33.4,13.8,5.8],[30.7,12.9,2.3],[31.6,12,-2],[35.6,10.9,-4],[39.6,9.4,-2.2],[40.8,7.4,2.1],[38.2,5.3,5.7],[33.7,3.9,6],[30.7,2.9,2.7],[31.2,2.1,-1.8],[32.5,2.2,-6.2],[33.6,3.7,-10.7],[34.6,5.3,-15.2],[35.4,6.3,-19.7],[36,7,-24.3],[36.3,8.5,-28.8],[35.9,10.5,-33.4],[33.1,12.7,-36.9],[28.7,14.9,-37.5],[24.9,16.6,-35.1],[22,17.7,-31.5],[19.2,17.8,-27.8],[16.6,16.9,-24.1],[14.1,15.2,-20.2],[11.6,13.1,-16.3],[9.2,10.8,-12.4],[6.8,8.4,-8.5],[4.4,6.2,-4.6],[2,4.8,-0.7],[-0.4,4.8,3.3],[-2.7,6.2,7.2],[-5.2,8.1,11.1],[-7.6,10.2,15],[-10.1,12.2,18.9],[-12.7,13.9,22.7],[-15.3,15.3,26.4],[-18.1,16,30.1],[-21.1,15.8,33.6],[-24.3,14.6,36.8],[-28.4,12.9,38.9],[-32.8,10.8,38],[-35.5,8.7,34.4],[-36.2,6.7,29.8],[-36.3,5.3,25.2],[-36.1,4.7,20.7],[-35.6,4.7,16.1],[-34.8,5.3,11.5],[-34,7.3,7],[-32.9,9.9,2.6],[-31.7,12.4,-1.9],[-30.3,14.3,-6.2],[-28.7,15,-10.6],[-27,14.3,-14.8],[-25.1,12.3,-19],[-22.9,9.9,-23.1],[-20.5,7.6,-27],[-17.7,6.3,-30.6],[-14.6,6.5,-34],[-11.1,8.1,-36.9],[-7,10.2,-39],[-2.5,12.5,-40],[2,14.2,-39.6],[6.3,14.6,-37.9],[10.1,13.3,-35.3],[13.5,10.8,-32.2],[16.4,7.9,-28.7],[19.1,5.3,-25],[21.5,3.9,-21],[23.7,4,-17],[25.7,5.2,-12.9],[27.5,6,-8.6],[29.1,6.6,-4.3]],loopings:[[113.583,3.8],[81.162,3.2],[15.449,4],[136.866,3.5]],boosters:[51.13,61.098,85.302,102.258,117.535,1.727,14.412,20.419,36.236]},{points:[[57.9,10.4,0],[56.1,12.1,-4.1],[52.3,13.8,-6.7],[47.9,15.4,-7.9],[43.3,16.9,-8.1],[38.7,18.1,-7.5],[34.3,18.9,-6.3],[30,19.4,-4.6],[25.9,19.5,-2.5],[22.1,18.9,0.1],[18.5,17.4,2.9],[15.2,15.4,6.1],[12.1,13.2,9.6],[9.4,11.2,13.3],[7,8.8,17.2],[5,6.5,21.3],[3.3,4.7,25.6],[2,4,30],[1.2,4.3,34.5],[0.8,5,39.1],[1,5.8,43.7],[1.7,7.7,48.3],[3.2,10.5,52.6],[5.6,13.3,56.5],[9,15.9,59.6],[13.4,17.3,60.4],[17.1,16.7,57.9],[18.6,13.9,53.6],[18.6,11,49],[17.5,8.1,44.5],[15.6,5.2,40.3],[13.2,2.8,36.4],[10.3,4.8,32.8],[7.1,7.7,29.6],[3.5,10.6,26.7],[-0.3,13.5,24.1],[-4.3,16.4,21.9],[-8.5,17.9,20],[-12.9,17.5,18.5],[-17.4,15.7,17.4],[-21.9,12.8,16.6],[-26.5,10,16.3],[-31.1,7.3,16.4],[-35.7,5.9,16.9],[-40.1,5.8,17.9],[-44.5,6,19.4],[-48.6,7.4,21.5],[-52.3,9.8,24.1],[-55.5,12.6,27.5],[-57.5,15.5,31.6],[-57.4,17.9,36.1],[-54.2,19.5,39.2],[-49.7,19.7,39.6],[-45.3,17.4,38.3],[-41.3,14.5,36],[-37.8,11.6,33],[-34.8,8.7,29.6],[-32.2,5.8,25.8],[-30,2.9,21.7],[-28.3,2,17.4],[-27,4.4,13],[-26,7.3,8.5],[-25.5,10.2,4],[-25.4,13.1,-0.6],[-25.6,16,-5.2],[-26.3,18.9,-9.8],[-27.3,21.8,-14.3],[-28.7,20.6,-18.6],[-30.6,17.7,-22.8],[-32.9,14.8,-26.8],[-35.6,11.9,-30.6],[-38.7,9,-33.9],[-42.4,6.1,-36.7],[-46.5,4.8,-38.8],[-50.9,5.1,-39.7],[-55.3,6.3,-38.6],[-57.8,8,-34.8],[-57.1,9.9,-30.3],[-54.7,11.8,-26.5],[-51.3,13.2,-23.3],[-47.5,14,-20.8],[-43.3,14.2,-18.9],[-38.9,14.4,-17.6],[-34.4,14.6,-16.7],[-29.8,15.1,-16.3],[-25.2,16.5,-16.3],[-20.6,18.4,-16.8],[-16.1,19.8,-17.6],[-11.7,20.1,-18.9],[-8.1,19.3,-21.5],[-7.9,18.5,-26],[-11.1,17.7,-29],[-15.5,16.9,-28.3],[-17.8,16,-24.5],[-16.3,15.2,-20.3],[-12.1,14.6,-18.9],[-8.3,14.1,-21.2],[-7.7,13.4,-25.6],[-10.7,12.7,-28.8],[-15.2,11.9,-28.5],[-17.7,11.2,-24.9],[-16.6,10.4,-20.6],[-12.5,9.8,-18.8],[-8.6,9.2,-20.8],[-7.6,8.5,-25.2],[-10.4,7.8,-28.6],[-14.8,6.9,-28.7],[-17.7,6.2,-25.3],[-16.8,5.4,-21],[-13,4.6,-18.8],[-8.5,4.3,-20],[-4.3,4,-21.8],[-0.3,3.4,-24.1],[3.5,3,-26.7],[7.1,2.9,-29.6],[10.3,3.2,-32.8],[13.2,3.5,-36.4],[15.6,4.5,-40.3],[17.5,6.6,-44.5],[18.6,9.5,-49],[18.6,12.4,-53.6],[17.1,14.9,-57.9],[13.4,16.3,-60.4],[9,16.2,-59.6],[5.6,14.7,-56.5],[3.2,12.4,-52.6],[1.7,9.7,-48.3],[1,7.2,-43.7],[0.8,5.7,-39.1],[1.2,5.5,-34.5],[2,7,-30],[3.3,9.3,-25.6],[5,11.9,-21.3],[7,14.5,-17.2],[9.4,16.7,-13.3],[12.1,17.7,-9.6],[15.2,16.8,-6.1],[18.5,14.9,-2.9],[22.1,12.5,0],[25.9,10.2,2.5],[30,8.2,4.6],[34.3,6.7,6.3],[38.7,6.4,7.5],[43.3,6.4,8.1],[47.9,6.8,7.9],[52.3,7.6,6.7],[56.1,8.9,4.1]],loopings:[[142.223,3.5],[18.674,3],[115.298,2.9],[43.861,2.9]],boosters:[82.82,118.23,120.356,133.059,1.867,22.206,34.678,47.976,63.003,64.921]},{points:[[53.9,10.1,0],[52,12.6,-4.1],[47.9,14.7,-5.8],[43.3,15.2,-5.7],[38.9,12.9,-4.5],[34.7,10.1,-2.6],[30.9,7.2,0.1],[27.6,4.9,3.2],[24.7,3.1,6.8],[22.3,2.5,10.7],[20.4,2.5,14.9],[19.1,2.8,19.3],[18.5,3.7,23.9],[18.4,5.3,28.5],[19.1,7.4,33],[20.5,9.6,37.4],[22.8,11.7,41.4],[26,13.5,44.5],[30.5,14.8,45.2],[34,15.4,42.4],[34.5,15.3,38],[32.1,14.6,34.1],[28.7,13.6,30.9],[24.8,12.3,28.6],[20.5,10.9,26.9],[16,9.5,25.9],[11.4,8.2,25.6],[6.9,7.1,25.8],[2.3,6.4,26.7],[-2,5.8,28.1],[-6.2,5.8,30.1],[-10,6.9,32.7],[-13.4,9,35.8],[-16.3,11.9,39.4],[-18.4,14.7,43.4],[-19.6,16.7,47.9],[-18.9,17.9,52.3],[-15.4,18.5,55.1],[-11,18.2,54.4],[-8.3,17.2,50.8],[-7.3,16,46.3],[-7.4,15.1,41.7],[-8.4,14.2,37.2],[-10.1,12.7,33],[-12.4,10.7,29],[-15.2,8.7,25.3],[-18.5,7.3,22.1],[-22.1,7.7,19.3],[-26.1,8.8,17.1],[-30.4,9.9,15.3],[-34.8,10.7,14.2],[-39.4,11.1,13.8],[-44,11.3,14.2],[-48.4,11.6,15.5],[-52.3,12,17.9],[-54.2,12.2,21.9],[-52.5,11.9,26.1],[-48.3,11.3,27.7],[-43.9,10.5,26.5],[-40.1,8.9,24],[-36.8,7.2,20.7],[-34.2,5.8,17],[-32.2,5.1,12.8],[-30.8,5,8.5],[-30,5.4,3.9],[-29.8,5.1,-0.7],[-30.2,4,-5.2],[-31.1,3.5,-9.7],[-32.7,4.1,-14.1],[-34.9,5.9,-18.1],[-37.7,8.2,-21.7],[-41.2,10.1,-24.8],[-45.2,11.3,-27],[-49.7,12.1,-27.6],[-53.3,12.5,-25],[-54,12.6,-20.6],[-51.2,12.1,-17],[-47.1,11.9,-15],[-42.7,12.3,-14],[-38.1,12.1,-13.9],[-33.5,10.8,-14.5],[-29.1,8.3,-15.8],[-24.9,5.7,-17.7],[-21,4,-20.1],[-17.5,3.6,-23],[-14.3,3.3,-26.4],[-11.6,3.5,-30.1],[-9.5,4.5,-34.2],[-8,6.2,-38.5],[-7.3,8.3,-43.1],[-7.5,10.4,-47.6],[-8.8,11.8,-52],[-12.2,12.8,-54.9],[-16.7,13.4,-54.6],[-19.5,13.4,-51.1],[-19.3,12.7,-46.5],[-17.9,11.9,-42.2],[-15.5,11.2,-38.3],[-12.4,10.2,-34.8],[-8.9,8.9,-31.9],[-5,7.1,-29.5],[-0.8,5.2,-27.7],[3.7,4,-26.4],[8.2,6.6,-25.7],[12.8,9.5,-25.6],[17.4,12.4,-26.1],[21.8,15.2,-27.3],[26,18.1,-29.2],[29.8,21,-31.7],[34.1,19.1,-32.8],[37.7,17.4,-30.1],[37.9,16.7,-25.7],[34.5,15.6,-22.8],[30.1,14.3,-23.4],[27.9,13.4,-27.3],[29.5,13,-31.4],[33.7,12.8,-32.9],[37.4,12.3,-30.5],[38,11.4,-26.1],[34.9,10.3,-22.9],[30.5,9.4,-23.2],[28,8.7,-26.8],[29.2,8.2,-31.1],[33.2,7.8,-32.9],[37.2,7.3,-30.9],[38.1,6.5,-26.5],[35.4,5.5,-23.1],[30.9,4.6,-23],[28.1,4,-26.4],[28.9,3.3,-30.8],[32.1,3.3,-34.1],[34.5,3.3,-38],[34,3.4,-42.4],[30.5,3.6,-45.2],[26,3.6,-44.5],[22.8,3.6,-41.4],[20.5,3.2,-37.4],[19.1,2.2,-33],[18.4,3.5,-28.5],[18.5,6.4,-23.9],[19.1,9.3,-19.3],[20.4,12.2,-14.9],[22.3,15.1,-10.7],[24.7,17.4,-6.8],[27.6,17.3,-3.2],[30.9,15.4,-0.1],[34.7,12.6,2.6],[38.9,9.7,4.5],[43.3,6.8,5.7],[47.9,6.1,5.8],[52,7.7,4.1]],loopings:[[64.528,3.9],[136.226,3.2],[9.56,3.7],[103.419,3]],boosters:[138.965,140.909,14.461,32.284,34.838,63.792,88.92,102.864,105.601]},{points:[[45.4,12.6,0],[43.7,10.9,-4.2],[40,9,-6.7],[35.5,7.2,-7.6],[30.9,6.1,-7.2],[26.6,6.5,-5.8],[22.6,7.4,-3.5],[19.1,8.1,-0.5],[16.1,8.5,3],[13.7,8.7,6.9],[12,9,11.2],[10.9,9.8,15.6],[10.6,11.2,20.2],[11,12.5,24.8],[12.4,13.7,29.2],[14.6,14.7,33.2],[17.8,15.4,36.4],[22,15.7,38.3],[26.5,15.7,37.7],[29.4,15.8,34.4],[29.7,15.9,29.8],[28,16,25.6],[25.1,16.1,22.1],[21.4,16.2,19.4],[17.2,16.3,17.5],[12.7,16.5,16.4],[8.2,16.7,16],[3.6,16.9,16.4],[-0.9,17,17.5],[-5.1,16.9,19.3],[-7.6,16.3,23],[-6.3,15.8,27.3],[-2.2,15.1,29],[1.7,14.2,26.8],[2.5,13.1,22.4],[-0.4,12.4,19],[-4.8,12.1,19.2],[-7.5,11.7,22.7],[-6.5,11.1,27],[-2.5,10.2,28.9],[1.6,9.2,27.1],[2.6,8,22.7],[-0.1,7.7,19.2],[-4.5,7.4,19],[-8.5,7.1,21.3],[-12,6.8,24.3],[-14.9,6.9,27.9],[-17,7.6,31.9],[-18.1,8.6,36.4],[-17.6,9.5,41],[-15.3,10.3,44.8],[-11.1,10.7,46.4],[-6.9,10.7,44.7],[-4,9.5,41.2],[-2.6,7.6,36.8],[-2.4,6,32.2],[-3.2,4.6,27.7],[-4.8,3.2,23.4],[-7.1,2.3,19.5],[-10,2.7,15.9],[-13.5,3.7,12.9],[-17.4,3.1,10.4],[-21.6,3.5,8.6],[-26.1,5.4,7.5],[-30.6,8,7.3],[-35.2,10.4,7.9],[-39.4,12.2,9.5],[-43,13.8,12.4],[-45.2,15,16.4],[-44.6,15.9,20.8],[-41.2,16.1,23.8],[-36.7,15.7,24.3],[-32.3,14.6,23.1],[-28.4,13.1,20.6],[-25.1,11.9,17.4],[-22.6,10.7,13.6],[-20.8,9.3,9.3],[-19.6,7.2,4.9],[-19.2,4.7,0.3],[-19.6,2.9,-4.3],[-20.6,2.5,-8.7],[-22.3,3.2,-13],[-24.8,4.5,-16.9],[-27.9,6.2,-20.2],[-31.7,8.2,-22.8],[-36.1,10.2,-24.2],[-40.6,12.2,-23.9],[-44.3,13.8,-21.4],[-45.3,15,-17],[-43.4,15.6,-12.8],[-40,15.4,-9.8],[-35.8,14.8,-8],[-31.3,13.8,-7.3],[-26.7,12.6,-7.4],[-22.2,11.3,-8.4],[-17.9,9.9,-10.1],[-14,8.1,-12.5],[-10.5,6.3,-15.5],[-7.5,5.2,-18.9],[-5,5.3,-22.8],[-3.3,6.1,-27.1],[-2.4,7,-31.6],[-2.5,7.8,-36.2],[-3.8,8.3,-40.6],[-6.4,8.8,-44.3],[-10.5,9.3,-46.3],[-14.8,9.8,-45.2],[-17.5,10.2,-41.5],[-18.1,10.4,-37],[-17.2,10.4,-32.5],[-15.2,10.4,-28.4],[-12.4,10.5,-24.8],[-9,10.5,-21.7],[-5.1,9.8,-19.3],[-0.9,8.4,-17.5],[3.6,7.6,-16.4],[8.2,7.8,-16],[12.7,7.4,-16.4],[17.2,6.4,-17.5],[21.4,5.5,-19.4],[25.1,5,-22.1],[28,5.7,-25.6],[29.7,6.8,-29.8],[29.4,8.1,-34.3],[26.5,9.2,-37.7],[22,10.1,-38.3],[17.8,10.3,-36.4],[14.6,9.8,-33.2],[12.4,8.6,-29.2],[11,6.4,-24.8],[10.6,3.9,-20.2],[10.9,2.3,-15.6],[12,2.2,-11.2],[13.7,2.8,-6.9],[16.1,2.1,-3],[19.1,2.8,0.5],[22.6,5.6,3.5],[26.6,8.4,5.8],[30.9,11.3,7.2],[35.5,13.3,7.7],[40,14.1,6.8],[43.7,13.8,4.2]],loopings:[[59.583,3.1],[5.436,3],[132.867,3.1],[118.732,3]],boosters:[50.437,64.231,68.019,86.683,117.836,136.316,4.729,13.746]},{points:[[45.8,3.1,0],[44.3,4.2,-4.3],[40.8,7.1,-7.1],[36.4,10,-8.4],[31.8,12.9,-8.3],[27.4,15.8,-7.1],[23.2,18.7,-5.1],[19.5,19.8,-2.4],[16.3,16.9,0.9],[13.7,14,4.7],[11.7,11.1,8.8],[10.3,8.2,13.2],[9.6,5.3,17.8],[9.7,2.4,22.4],[10.6,2.1,26.9],[12.3,2.2,31.1],[15,3.1,34.8],[18.6,6,37.7],[23,8.9,38.9],[27.3,11.8,37.8],[30.1,14.6,34.2],[30.3,17.5,29.6],[28.7,19.9,25.3],[25.9,20.1,21.7],[22.3,19,18.9],[18.2,17.5,16.8],[13.8,16.9,15.5],[9.3,14.1,15],[4.7,11.2,15.2],[0.2,8.2,16],[-4.2,5.4,17.6],[-8.2,3.3,19.8],[-11.8,5.2,22.7],[-14.8,6.4,26.1],[-17.2,7.7,30.1],[-18.6,9.8,34.5],[-18.7,12.1,39],[-17.2,13,43.3],[-13.8,13.2,46.3],[-9.3,13.6,46.6],[-5.4,14.3,44.2],[-2.9,15.3,40.4],[-1.6,16.3,36],[-1.5,17.6,31.4],[-2.4,18.8,26.9],[-4,19.4,22.6],[-6.3,19.4,18.6],[-9.8,18.7,15.8],[-14.2,18.1,16.5],[-16.4,17.3,20.4],[-14.8,16.5,24.6],[-10.5,15.6,25.9],[-6.8,15,23.4],[-6.4,14.5,19],[-9.6,14,15.9],[-14,13.2,16.3],[-16.4,12.4,20.1],[-15,11.6,24.3],[-10.8,10.6,25.9],[-7,10.1,23.7],[-6.3,10,19.2],[-8.9,9.3,15.5],[-12.3,8.8,12.4],[-16.1,10.4,9.9],[-20.3,13.3,7.9],[-24.7,13.8,6.7],[-29.3,12.6,6.3],[-33.9,12.3,6.7],[-38.2,12.9,8.1],[-42.1,13,10.5],[-44.9,12.5,14.1],[-45.8,11.5,18.6],[-43.8,10,22.6],[-39.8,8.4,24.7],[-35.2,6.9,24.8],[-30.9,5.7,23.3],[-27.1,5,20.7],[-23.9,4.5,17.4],[-21.4,3.2,13.6],[-19.6,5.8,9.3],[-18.5,8.7,4.9],[-18.1,11.6,0.3],[-18.4,14.5,-4.3],[-19.4,17.4,-8.8],[-21.2,19.9,-13],[-23.6,18.5,-17],[-26.7,16.6,-20.3],[-30.4,14.4,-23],[-34.7,12,-24.7],[-39.2,9.9,-24.8],[-43.4,8.6,-23],[-45.7,8.4,-19.1],[-45.2,9.1,-14.6],[-42.5,10.3,-10.9],[-38.8,11.8,-8.3],[-34.4,13.2,-6.8],[-29.9,13.5,-6.3],[-25.3,12.5,-6.6],[-20.8,10.8,-7.7],[-16.6,10.3,-9.6],[-12.7,11,-12],[-9.3,11.3,-15.1],[-6.3,10.8,-18.6],[-4,9.7,-22.6],[-2.4,8.4,-26.9],[-1.5,7.3,-31.4],[-1.6,7.6,-36],[-2.9,9.3,-40.4],[-5.4,11.6,-44.2],[-9.3,14.2,-46.5],[-13.8,16.5,-46.3],[-17.2,18.1,-43.3],[-18.7,18.8,-39],[-18.6,17.2,-34.5],[-17.2,14.3,-30.1],[-14.8,11.4,-26.1],[-11.8,8.5,-22.7],[-8.2,5.6,-19.8],[-4.2,2.7,-17.6],[0.2,2.4,-16],[4.7,2.3,-15.1],[9.3,4.9,-14.9],[13.8,7.8,-15.5],[18.2,10.7,-16.8],[22.3,13.6,-18.8],[25.9,16.5,-21.7],[28.7,19.2,-25.3],[30.3,18.7,-29.6],[30.1,16.9,-34.1],[27.3,14.5,-37.7],[23,11.8,-38.9],[18.6,9.3,-37.6],[15,7.4,-34.8],[12.3,6.6,-31.1],[10.6,7.4,-26.9],[9.7,9.1,-22.3],[9.6,11.2,-17.7],[10.3,12.5,-13.2],[11.7,12.7,-8.8],[13.7,12.2,-4.7],[16.3,11.7,-0.9],[19.5,11.9,2.4],[23.2,12.7,5.1],[27.4,13,7.1],[31.8,11.2,8.3],[36.4,8.5,8.4],[40.8,6,7.1],[44.3,4,4.3]],loopings:[[133.656,3.6],[14.344,3.2],[76.934,3],[104.317,2.9]],boosters:[38.489,43.267,80.184,82.177,107.914,110.938,124.699,3.13,5.052,19.416]}];
 
-<!-- ───────────── Logique : piste, physique, circuits au hasard. Sans DOM ni Three.js, testée par jeux/tests/circuit-neon.test.js ───────────── -->
-<script id="logique">
-const Circuit = (() => {
-  // Unités : la bille mesure 1 de diamètre. Vitesse affichée = unités/s × 3,6.
-  const R = .5, TIGE = .13, ECART = .42;                       // rayon de la bille, rayon d'une tige, demi-écart entre les deux tiges
-  const ASSISE = Math.sqrt((R + TIGE) ** 2 - ECART ** 2);      // hauteur du centre de la bille, posée entre les deux tiges
-  const G = 14 * 5 / 7;                                        // gravité × 5/7 : une boule pleine qui roule met 2/7 de l'énergie dans sa rotation
-  const ROULEMENT = .2, AIR = .003;                            // frottements : constant, et selon le carré de la vitesse
-  const POUSSEE = 20, ZONE = 1.6;                              // booster : accélération, sur ± ZONE le long du rail
-  const ELAN = 3, ELAN_PIECES = 5, PAS = 1 / 240;
-  const BORNES = { xz: 28, bas: 1, haut: 24 }, MAX_POINTS = 28, MIN_POINTS = 4, MAX_BOOSTERS = 14, MAX_LOOPINGS = 6, ECART_BOOSTERS = 3;
-  const TAU = Math.PI * 2;
-  const mod = (a, n) => ((a % n) + n) % n;
-  const borne = (v, a, b) => Math.min(b, Math.max(a, v));
-  const lisse = x => { x = borne(x, 0, 1); return x * x * (3 - 2 * x); };
-  const DECALE = .85;                                          // demi-décalage de côté d'un looping
-
-  /* Courbe fermée passant par les points : la même que THREE.CatmullRomCurve3(…, true, 'centripetal'), sans Three.js pour tourner aussi dans un ouvrier. */
-  function courbe(points) {
-    const n = points.length, seg = points.map((p1, i) => {
-      const p0 = points[mod(i - 1, n)], p2 = points[(i + 1) % n], p3 = points[(i + 2) % n], e = (a, b) => ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** .25;
-      let d0 = e(p0, p1), d1 = e(p1, p2), d2 = e(p2, p3); if (d1 < 1e-4) d1 = 1; if (d0 < 1e-4) d0 = d1; if (d2 < 1e-4) d2 = d1;
-      return [0, 1, 2].map(c => { const a = p0[c], b = p1[c], f = p2[c], g = p3[c], t1 = ((b - a) / d0 - (f - a) / (d0 + d1) + (f - b) / d1) * d1, t2 = ((f - b) / d1 - (g - b) / (d1 + d2) + (g - f) / d2) * d1; return [b, t1, -3 * b + 3 * f - 2 * t1 - t2, 2 * b - 2 * f + t1 + t2]; });
-    });
-    return { getPoint(t) { const x = t * n, i = Math.min(n - 1, Math.floor(x)), w = x - i, v = q => q[0] + w * (q[1] + w * (q[2] + w * q[3])), q = seg[i]; return { x: v(q[0]), y: v(q[1]), z: v(q[2]) }; } };
+/* Prépare un circuit pour le dessin : tout est projeté à plat depuis la meilleure caméra fixe. Tourne dans un ouvrier (ou dans la page à défaut) : ni DOM, ni canevas.
+   `Circuit` : la logique du jeu, lue dans circuit-neon.html. `rapport` : largeur / hauteur de la zone à remplir. */
+function prepare(Circuit, c, rapport) {
+  const p = Circuit.piste(Circuit.courbe(c.points), c.points.length, c.loopings), R = Circuit.R; p.boosters = c.boosters.map(u => p.sDe(u));
+  const table = Circuit.horaire(p), lis = (t, s) => p.lis(t, s, []);
+  let g = [1e9, 1e9, 1e9], h = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.N; i++) for (let k = 0; k < 3; k++) { const v = p.pos[i * 3 + k]; g[k] = Math.min(g[k], v); h[k] = Math.max(h[k], v); }
+  const m = g.map((v, k) => (v + h[k]) / 2), rayon = Math.hypot(h[0] - g[0], h[1] - g[1], h[2] - g[2]) / 2, recul = rayon * 3;
+  const camera = (az, el) => { const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el); return q => {
+    const x = q[0] - m[0], y = q[1] - m[1], z = q[2] - m[2], a = x * ca - z * sa, b = x * sa + z * ca, pr = b * ce + y * se, k = recul / (recul - pr); return [a * k, -(y * ce - b * se) * k, pr, k]; }; };
+  /* L'angle qui remplit le mieux l'écran */
+  let vue, mieux = 0, cadre;
+  for (const el of [.4, .55, .7]) for (let a = 0; a < 24; a++) {
+    const f = camera(a / 24 * Math.PI * 2, el); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < p.N; i += 6) { const q = f([p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]]); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    x0 -= 1.6; x1 += 1.6; y0 -= 3.4; y1 += 1.6;                  // place des anneaux, et des chiffres au-dessus
+    const e = Math.min(rapport / (x1 - x0), 1 / (y1 - y0)); if (e > mieux) { mieux = e; vue = f; cadre = [x0, y0, x1, y1]; }
   }
-  /* Glisse des loopings dans une courbe échantillonnée : au point choisi, un cercle dressé dans le sens du rail, qui se décale de côté pour ne pas
-     se rentrer dedans. Les tiges s'écartent un peu avant et se remettent après. `rang` : où retrouver chaque point d'origine. Rend [points, normales imposées]. */
-  function tresse(P, liste, rang, boucles) {
-    const m = P.length - 1, base = P.map(p => [...p]), pas = 72, dep = P.map(() => [0, 0, 0]), nor = new Array(m + 1), long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    for (const q of liste) {
-      const a = base[mod(q.k - 1, m)], b = base[(q.k + 1) % m], l = long(a, b), t = [0, 1, 2].map(c => (b[c] - a[c]) / l), h = Math.hypot(t[0], t[2]) || 1;
-      q.t = t; q.n = [-t[1] * t[0] / h, h, -t[1] * t[2] / h]; q.c = [t[2] / h, 0, -t[0] / h]; q.o = base[q.k];
-      for (const sens of [-1, 1]) for (let k = q.k, d = 0, j = 0; d < 5 && j < m / 3; j++) {
-        const e = DECALE * lisse(1 - d / 4) * sens; if (sens < 0 || j) for (let c = 0; c < 3; c++) dep[k][c] += q.c[c] * e;
-        const w = lisse(1 - d / 5); if (!nor[k] || nor[k][3] < w) nor[k] = [...q.n, w];
-        const s = mod(k + sens, m); d += long(base[k], base[s]); k = s;
-      }
-    }
-    for (let k = 0; k <= m; k++) for (let c = 0; c < 3; c++) P[k][c] += dep[k % m][c];
-    nor[m] = nor[0]; const R = [], Q = []; let i = 0;
-    for (let k = 0; k <= m; k++) {
-      rang[k] = R.length; R.push(P[k]); Q.push(nor[k]);
-      for (; i < liste.length && liste[i].k === k && k < m; i++) {
-        const q = liste[i], ka = R.length - 1;
-        for (let j = 1; j <= pas; j++) { const x = j / pas, a = x * TAU, f = q.r * Math.sin(a), g = q.r * (1 - Math.cos(a)), e = DECALE * (2 * lisse(x) - 1); R.push(q.o.map((v, c) => v + q.t[c] * f + q.n[c] * g + q.c[c] * e)); Q.push([...q.n.map((v, c) => v * Math.cos(a) - q.t[c] * Math.sin(a)), 1]); }
-        boucles.push({ i: q.i, r: q.r, ka, kb: R.length - 1, sens: q.t, centre: q.o.map((v, c) => v + q.n[c] * q.r) });
-      }
-    }
-    return [R, Q];
-  }
-
-  /* Échantillonne la courbe fermée à pas constant (position, tangente, normale inclinée, binormale).
-     `courbe.getPoint(t)` : t de 0 à 1, chaque segment entre deux points de contrôle occupe 1/n. */
-  function piste(courbe, n, loopings = []) {
-    const m0 = n * 48, rang = new Uint32Array(m0 + 1), boucles = [], long = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); let P = [], Q = [];
-    for (let k = 0; k <= m0; k++) { const p = courbe.getPoint(k === m0 ? 0 : k / m0); P.push([p.x, p.y, p.z]); rang[k] = k; }
-    if (loopings.length) [P, Q] = tresse(P, loopings.map(([u, r], i) => ({ i, r, k: Math.floor(mod(u, n) * 48) })).sort((a, b) => a.k - b.k), rang, boucles);
-    const M = P.length - 1, D = new Float64Array(M + 1); for (let k = 1; k <= M; k++) D[k] = D[k - 1] + long(P[k - 1], P[k]);
-    boucles.forEach(q => { q.a = D[q.ka]; q.b = D[q.kb]; });
-    const L = D[M], N = Math.max(80, Math.round(L * 3)), ds = L / N;
-    const pos = new Float32Array(N * 3), tan = new Float32Array(N * 3), nor = new Float32Array(N * 3), bin = new Float32Array(N * 3);
-    for (let i = 0, k = 0; i < N; i++) {
-      while (k < M - 1 && D[k + 1] < i * ds) k++;
-      const f = (i * ds - D[k]) / (D[k + 1] - D[k] || 1);
-      for (let c = 0; c < 3; c++) pos[i * 3 + c] = P[k][c] + (P[k + 1][c] - P[k][c]) * f;
-    }
-    const raide = new Float32Array(N * 4);                     // dans un looping : normale imposée (elle vise le centre), et son poids
-    if (boucles.length) for (let i = 0, k = 0; i < N; i++) { while (k < M - 1 && D[k + 1] < i * ds) k++; const q = Q[k] || Q[k + 1]; if (q) raide.set(q, i * 4); }
-    const lit = (a, i, c) => a[mod(i, N) * 3 + c];
-    const unit = (a, i) => { const l = Math.hypot(a[i], a[i + 1], a[i + 2]) || 1; a[i] /= l; a[i + 1] /= l; a[i + 2] /= l; };
-    for (let i = 0; i < N; i++) { for (let c = 0; c < 3; c++) tan[i * 3 + c] = lit(pos, i + 1, c) - lit(pos, i - 1, c); unit(tan, i * 3); }
-    /* Repère : la normale suit la courbe et se laisse rappeler vers le haut, penchée vers l'intérieur des virages. Le rappel s'annule quand le
-       rail est vertical : pas de vrille, là où un repère de Frenet ou un simple produit avec « le haut » se retournerait. Deux tours pour que
-       la fin se raccorde au début. */
-    let v = [0, 1, 0];
-    for (let i = 0; i < N * 2; i++) {
-      const j = (i % N) * 3, t = [tan[j], tan[j + 1], tan[j + 2]];
-      const cx = (lit(tan, i + 5, 0) - lit(tan, i - 5, 0)) / (10 * ds), cz = (lit(tan, i + 5, 2) - lit(tan, i - 5, 2)) / (10 * ds);
-      const h = [borne(cx * 5, -1, 1), 1, borne(cz * 5, -1, 1)];
-      const vt = v[0] * t[0] + v[1] * t[1] + v[2] * t[2], ht = h[0] * t[0] + h[1] * t[1] + h[2] * t[2], k = .45 * ds;
-      for (let c = 0; c < 3; c++) nor[j + c] = v[c] - vt * t[c] + k * (h[c] - ht * t[c]);
-      unit(nor, j);
-      const w = raide[(i % N) * 4 + 3]; if (w) { const q = (i % N) * 4, e = raide[q] * t[0] + raide[q + 1] * t[1] + raide[q + 2] * t[2]; for (let c = 0; c < 3; c++) nor[j + c] += (raide[q + c] - e * t[c] - nor[j + c]) * w; unit(nor, j); } v = [nor[j], nor[j + 1], nor[j + 2]];
-      bin[j] = t[1] * v[2] - t[2] * v[1]; bin[j + 1] = t[2] * v[0] - t[0] * v[2]; bin[j + 2] = t[0] * v[1] - t[1] * v[0];
-    }
-    const dedans = s => boucles.some(q => s > q.a - 6 && s < q.b + 6); let haut = 0; for (let i = 1; i < N; i++) if (pos[i * 3 + 1] > pos[haut * 3 + 1] && !dedans(i * ds)) haut = i;
-    return {
-      L, N, ds, pos, tan, nor, bin, depart: haut * ds, boosters: [], boucles: boucles.sort((a, b) => a.i - b.i),
-      // position le long des points de contrôle (u, de 0 à n) <-> distance le long du rail (s, de 0 à L)
-      sDe(u) { const x = mod(u, n) * 48, k = Math.min(m0 - 1, Math.floor(x)), a = D[rang[k]]; return a + (D[rang[k + 1]] - a) * (x - k); },
-      uDe(s) { s = mod(s, L); let a = 0, b = m0; while (b - a > 1) { const m = (a + b) >> 1; if (D[rang[m]] <= s) a = m; else b = m; } return (a + (s - D[rang[a]]) / (D[rang[b]] - D[rang[a]] || 1)) / 48; },
-      ...lecture(tan, L, N, ds, false),
-    };
-  }
-  /* Lecture d'une piste échantillonnée, en boucle ou `ouverte` (deux bouts, pièces assemblées). */
-  function lecture(tan, L, N, ds, ouverte) {
-    const place = s => { const x = (ouverte ? borne(s, 0, L) : mod(s, L)) / ds, i = ouverte ? Math.min(N - 2, Math.floor(x)) : Math.floor(x) % N; return [i, ouverte ? i + 1 : (i + 1) % N, ouverte ? x - i : x - Math.floor(x)]; };
-    return {
-      ouverte,
-      // valeur interpolée d'un des tableaux à la distance s, rangée dans `r`
-      lis(tab, s, r) { const [i, j, f] = place(s); for (let c = 0; c < 3; c++) r[c] = tab[i * 3 + c] * (1 - f) + tab[j * 3 + c] * f; return r; },
-      pente(s) { const [i, j, f] = place(s); return tan[i * 3 + 1] * (1 - f) + tan[j * 3 + 1] * f; },
-    };
-  }
-
-  /* ── Pièces : le circuit est une suite de pièces mises bout à bout. ──
-     Chaque pièce se décrit dans son repère (entrée en 0, vers +z, la gauche en +x) : position et normale pour u de 0 à 1. Elle entre et sort
-     à plat et droit, sauf entre deux pentes ou deux virages identiques, qui s'enchaînent sans palier. Tout tombe sur une grille : une boucle peut se refermer. */
-  const CASE = 4, ETAGE = 3, BOUCLE = 2.6, PENCHE = .6, MAX_PIECES = 80;
-  const rampe = (u, a, b, k) => Math.min(a ? 1 : lisse(u * k), b ? 1 : lisse((1 - u) * k));                 // 0 → 1 → 0, sans palier du côté où la même pièce continue
-  const pente = h => ({ z: 2 * CASE, y: h, pas: 24, forme(u, a, b) { const m = a ? 1 : 0, n = b ? 1 : 0; return [0, h * ((u ** 3 - 2 * u * u + u) * m + (3 - 2 * u) * u * u + (u ** 3 - u * u) * n), u * 2 * CASE, 0, 1, 0]; } });
-  const droit = n => ({ z: n * CASE, pas: 4 * n, forme: u => [0, 0, u * n * CASE, 0, 1, 0] });
-  const virage = c => ({ x: c * CASE, z: CASE, tour: c, miroir: c > 0 ? 'virage-d' : 'virage-g', pas: 24, forme(u, a, b) { const t = u * Math.PI / 2, p = PENCHE * rampe(u, a, b, 2.5); return [c * CASE * (1 - Math.cos(t)), 0, CASE * Math.sin(t), c * Math.cos(t) * Math.sin(p), Math.cos(p), -Math.sin(t) * Math.sin(p)]; } });
-  const spirale = c => ({ y: -2 * ETAGE, miroir: c > 0 ? 'spirale-d' : 'spirale-g', pas: 150, forme(u) { const t = u * 2 * TAU, p = PENCHE * rampe(u, 0, 0, 8); return [c * CASE * (1 - Math.cos(t)), -2 * ETAGE * (u - Math.sin(u * TAU) / TAU), CASE * Math.sin(t), c * Math.cos(t) * Math.sin(p), Math.cos(p), -Math.sin(t) * Math.sin(p)]; } });
-  /* Looping : élan, cercle vertical, sortie. Le cercle se décale de côté pour ne pas se rentrer dedans ; la normale vise son centre, donc les tiges ne se tordent pas. */
-  const ELANL = .22, looping = { z: 2 * CASE, pas: 160, forme(u) {
-    if (u < ELANL) return [-DECALE * lisse(u / ELANL), 0, u / ELANL * CASE, 0, 1, 0];
-    if (u > 1 - ELANL) return [DECALE * lisse((1 - u) / ELANL), 0, 2 * CASE - (1 - u) / ELANL * CASE, 0, 1, 0];
-    const k = (u - ELANL) / (1 - 2 * ELANL), t = k * TAU; return [DECALE * (2 * lisse(k) - 1), BOUCLE * (1 - Math.cos(t)), CASE + BOUCLE * Math.sin(t), 0, Math.cos(t), -Math.sin(t)];
-  } };
-  const PIECES = {
-    'droite': droit(1), 'virage-g': virage(1), 'virage-d': virage(-1), 'descente': { ...pente(-ETAGE), miroir: 'montee' }, 'montee': { ...pente(ETAGE), miroir: 'descente' }, 'looping': looping,
-    'spirale-g': spirale(1), 'spirale-d': spirale(-1), 'tube': droit(2), 'booster': droit(1), 'bosse': { z: 2 * CASE, pas: 24, forme: u => [0, 1.7 * Math.sin(Math.PI * u) ** 2, u * 2 * CASE, 0, 1, 0] },
-  };
-  const CONTINUE = ['virage-g', 'virage-d', 'descente', 'montee'];
-  function assemble(liste) {
-    const P = [], Q = [], debuts = [], entrees = [];
-    let x = 0, y = 0, z = 0, cap = 0;                          // cap : quarts de tour vers la gauche
-    const tourne = (c, a, b) => c === 0 ? [a, b] : c === 1 ? [b, -a] : c === 2 ? [-a, -b] : [-b, a];
-    /* sens : à gauche (+x), un quart de tour envoie +z vers +x et +x vers -z */
-    liste.forEach((nom, i) => {
-      const p = PIECES[nom], suite = CONTINUE.includes(nom), a = suite && liste[i - 1] === nom, b = suite && liste[i + 1] === nom;
-      debuts.push(P.length ? P.length - 1 : 0); entrees.push({ x, y, z, cap });
-      for (let k = P.length ? 1 : 0; k <= p.pas; k++) { const f = p.forme(k / p.pas, a, b), [dx, dz] = tourne(cap, f[0], f[2]), [nx, nz] = tourne(cap, f[3], f[5]); P.push([x + dx, y + f[1], z + dz]); Q.push([nx, f[4], nz]); }
-      const [dx, dz] = tourne(cap, p.x || 0, p.z || 0); x += dx; z += dz; y += p.y || 0; cap = mod(cap + (p.tour || 0), 4);
-    });
-    const ferme = liste.length > 3 && cap === 0 && Math.hypot(x, y, z) < 1e-6, M = P.length - 1, D = new Float64Array(M + 1);
-    for (let k = 1; k <= M; k++) D[k] = D[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1], P[k][2] - P[k - 1][2]);
-    const L = D[M], n = Math.max(12, Math.round(L * 4)), N = ferme ? n : n + 1, ds = L / n;
-    const pos = new Float32Array(N * 3), tan = new Float32Array(N * 3), nor = new Float32Array(N * 3), bin = new Float32Array(N * 3);
-    for (let i = 0, k = 0; i < N; i++) {
-      while (k < M - 1 && D[k + 1] < i * ds) k++;
-      const f = borne((i * ds - D[k]) / (D[k + 1] - D[k] || 1), 0, 1);
-      for (let c = 0; c < 3; c++) { pos[i * 3 + c] = P[k][c] + (P[k + 1][c] - P[k][c]) * f; nor[i * 3 + c] = Q[k][c] + (Q[k + 1][c] - Q[k][c]) * f; }
-    }
-    for (let i = 0; i < N; i++) {
-      const j = i * 3, a = (ferme ? mod(i - 1, N) : Math.max(0, i - 1)) * 3, b = (ferme ? (i + 1) % N : Math.min(N - 1, i + 1)) * 3, t = [0, 1, 2].map(c => pos[b + c] - pos[a + c]), l = Math.hypot(...t);
-      for (let c = 0; c < 3; c++) tan[j + c] = t[c] / l;
-      const e = nor[j] * tan[j] + nor[j + 1] * tan[j + 1] + nor[j + 2] * tan[j + 2]; for (let c = 0; c < 3; c++) nor[j + c] -= e * tan[j + c];
-      const m = Math.hypot(nor[j], nor[j + 1], nor[j + 2]); for (let c = 0; c < 3; c++) nor[j + c] /= m;
-      bin[j] = tan[j + 1] * nor[j + 2] - tan[j + 2] * nor[j + 1]; bin[j + 1] = tan[j + 2] * nor[j] - tan[j] * nor[j + 2]; bin[j + 2] = tan[j] * nor[j + 1] - tan[j + 1] * nor[j];
-    }
-    const s = debuts.map(k => D[k]); s.push(L);
-    return { L, N, ds, pos, tan, nor, bin, depart: 0, s, entrees, liste, boosters: liste.flatMap((q, i) => q === 'booster' ? [(s[i] + s[i + 1]) / 2] : []),
-      pieceEn(d) { d = ferme ? mod(d, L) : borne(d, 0, L); let i = 0; while (i < liste.length - 1 && s[i + 1] <= d) i++; return i; }, ...lecture(tan, L, N, ds, !ferme) };
-  }
-  /* Pièces qui se rentrent dedans : numéros, ou liste vide. */
-  function chocs(p) {
-    const pas = 3, r = new Set(), { pos, N, ds, L } = p, num = []; for (let i = 0; i < N; i += pas) num.push(p.pieceEn(i * ds));
-    for (let i = 0; i < N; i += pas) for (let q = i + pas; q < N; q += pas) {
-      const a = num[i / pas], b = num[q / pas]; if (a === b) continue;
-      const d = (q - i) * ds; if ((p.ouverte ? d : Math.min(d, L - d)) < 3.5) continue;
-      if (Math.abs(pos[i * 3 + 1] - pos[q * 3 + 1]) < 1.6 && Math.hypot(pos[i * 3] - pos[q * 3], pos[i * 3 + 1] - pos[q * 3 + 1], pos[i * 3 + 2] - pos[q * 3 + 2]) < 1.6) { r.add(a); r.add(b); }
-    }
-    return [...r];
-  }
-  /* Où mettre un booster quand la bille cale à la distance `loin` : après la dernière pièce qui ne monte pas. Rend le numéro de cette pièce (-1 : tout au début). */
-  function avantCale(p, loin) { let i = p.pieceEn(loin); while (i >= 0 && ['montee', 'looping', 'bosse'].includes(p.liste[i])) i--; return i; }
-  function hasardPieces(alea) {
-    const POIDS = { 'droite': 2, 'virage-g': 4, 'virage-d': 4, 'descente': 5, 'montee': 1.5, 'looping': 2.5, 'spirale-g': 1, 'spirale-d': 1, 'tube': 2, 'bosse': 1.5 };
-    const libre = l => { const p = assemble(l); return p.pos.every((v, k) => k % 3 === 1 || Math.abs(v - (k % 3 ? 14 : 0)) < 34) && !chocs(p).length; };
-    for (let essai = 0; essai < 200; essai++) {
-      let l = ['droite', 'descente', 'descente', 'looping']; const but = 17 + Math.floor(alea() * 8); let rates = 0;
-      while (l.length < but && rates < 12) {
-        const der = l[l.length - 1], noms = Object.keys(POIDS).filter(n => !(n === der && !CONTINUE.includes(n)) && !(PIECES[n].miroir === der) && l.filter(q => q === n).length < 5);
-        let t = alea() * noms.reduce((a, n) => a + POIDS[n], 0), nom = noms[0]; for (const n of noms) if ((t -= POIDS[n]) <= 0) { nom = n; break; }
-        if (libre([...l, nom])) l.push(nom); else rates++;
-      }
-      if (l.length < but || !l.includes('tube') || !l.some(q => q.startsWith('spirale')) || l.filter(q => q === 'looping').length < 2) continue;
-      for (let k = 0; k < 8; k++) {
-        const p = assemble(l), cale = essaie(p, 1, 3.5);
-        if (cale < 0) { if (libre(l)) return { pieces: l }; break; }
-        l = [...l]; l.splice(avantCale(p, cale) + 1, 0, 'booster');
-      }
-    }
-    return null;
-  }
-  function nettoiePieces(c) {
-    if (!c || !Array.isArray(c.pieces)) return null;
-    const pieces = c.pieces.filter(q => typeof q === 'string' && Object.hasOwn(PIECES, q)).slice(0, MAX_PIECES); return pieces.length ? { pieces } : null;
-  }
-
-  const ecart = (a, b, L) => { const d = mod(a - b, L); return d > L / 2 ? d - L : d; };
-
-  // d : distance parcourue depuis le départ (peut reculer), v : vitesse, loin : distance maximale atteinte
-  const bille = p => ({ d: 0, v: p && p.entrees ? ELAN_PIECES : ELAN, loin: 0, pousse: -1 });
-  /* Un pas de physique : pente (accélère en descente, ralentit en montée), boosters (toujours vers l'avant), frottements. */
-  function avance(b, p, dt) {
-    const s = p.ouverte ? borne(b.d, 0, p.L) : mod(p.depart + b.d, p.L);
-    let a = -G * p.pente(s); b.pousse = -1;
-    for (let i = 0; i < p.boosters.length; i++) if (Math.abs(ecart(s, p.boosters[i], p.L)) < ZONE) { a += POUSSEE; b.pousse = i; break; }
-    const v = b.v + a * dt, f = (ROULEMENT + AIR * b.v * b.v) * dt;
-    b.v = Math.abs(v) <= f ? 0 : v - Math.sign(v) * f;         // le frottement arrête la bille, il ne la fait jamais repartir
-    b.d += b.v * dt; if (b.d > b.loin) b.loin = b.d;
-    if (p.ouverte && b.d < 0) { b.d = 0; b.v = Math.max(0, b.v); }   // butée au départ
-  }
-  /* Vitesse à garder dans un looping pour y coller sans aide : au sommet, v² = gravité × rayon. */
-  function tient(p, d) { if (!p.boucles) return 0; const s = mod(p.depart + d, p.L), q = p.boucles.find(q => s > q.a && s < q.b); return q ? Math.sqrt(G * q.r) * 1.03 : 0; }
-  /* Fait rouler la bille `tours` tours. Rend -1 si elle y arrive, sinon la distance où elle a calé (ou est passée sous `vmin`). */
-  function essaie(p, tours, vmin = 0) {
-    const b = bille(p);
-    for (let i = 0; i < 240 * 240; i++) { avance(b, p, PAS); if (b.d >= p.L * tours) return -1; if (b.v <= (b.d > Math.max(8, p.L * .05) && b.d < p.L * tours - 2 ? Math.max(vmin, vmin && tient(p, b.d)) : 0)) return b.loin; }
-    return b.loin;
-  }
-
-  /* Mode horloge : la même course, étirée ou resserrée pour durer pile une minute. On simule un tour (en boucle : après assez de tours pour que
-     la vitesse au départ se répète), puis on range position et vitesse à intervalles réguliers. La position se lit donc à partir de l'heure, sans
-     dérive. Une bille qui calerait est poussée à VMIN : l'horloge ne s'arrête jamais. */
-  function horaire(p) {
-    const VMIN = 1.5, N = 2400, b = bille(p); let t, d;
-    for (let tour = 0; tour < 20; tour++) {
-      const v0 = b.v; b.d = b.loin = 0; t = [0]; d = [0]; const v = [b.v];
-      while (b.d < p.L && t.length < 240 * 600) { avance(b, p, PAS); if (b.v < VMIN) { b.v = VMIN; b.d = d[d.length - 1] + VMIN * PAS; } t.push(t.length * PAS); d.push(b.d); v.push(b.v); }
-      if (!p.ouverte && Math.abs(b.v - v0) > .01 && tour < 19) continue;
-      const k = d.length - 1, T = t[k - 1] + PAS * (p.L - d[k - 1]) / (d[k] - d[k - 1]), D = new Float64Array(N + 1), W = new Float64Array(N + 1);
-      for (let i = 0; i <= N; i++) { const x = Math.min(k - 1e-9, i / N * T / PAS), q = Math.floor(x); D[i] = Math.min(p.L, d[q] + (d[q + 1] - d[q]) * (x - q)); W[i] = v[q] + (v[q + 1] - v[q]) * (x - q); }
-      D[N] = p.L; return { T, lis(f) { const x = borne(f, 0, 1) * N, q = Math.min(N - 1, Math.floor(x)); return { d: D[q] + (D[q + 1] - D[q]) * (x - q), v: W[q] + (W[q + 1] - W[q]) * (x - q) }; } };
-    }
-  }
-
-  /* ── Circuits au hasard (points de contrôle + loopings) ──
-     1. un tracé à plat fermé, d'une famille au choix (il peut se croiser) ; 2. des loopings dans les bouts droits, au creux d'une descente, et des
-     spirales ajoutées sur le côté ; 3. des hauteurs en montagnes russes, puis on écarte les rails qui se croisent ; 4. un booster là où la bille cale. */
-  const GENRES = {
-    petit: { L: [175, 225], pas: 8.2, max: 27, haut: [11, 17], loopings: [1, 2], rayon: [2.5, 2.9], spirales: [0, 0], xz: 27.5, plafond: 24, onde: [20, 34], tours: 3, vmin: 5, boosters: 9 },
-    grand: { L: [590, 710], pas: 4.6, max: 250, haut: [17, 26], loopings: [3, 5], rayon: [2.8, 4], spirales: [1, 2], xz: 140, plafond: 78, onde: [26, 46], tours: 2, vmin: 6, boosters: 26 },
-  };
-  const FAMILLES = {
-    enroule(al, g) { const w = g ? 3 + Math.floor(al() * 2) : 2, m = [1, w > 3 || !g ? 3 : 2][Math.floor(al() * 2)], c = .3 + al() * .2; return t => { const a = t * w * TAU, r = 1 + c * Math.cos(m * a / w); return [r * Math.cos(a), r * Math.sin(a)]; }; },
-    noeud(al, g) { const [a, b] = (g ? [[2, 3], [3, 4], [2, 5], [3, 2], [4, 3]] : [[1, 2], [2, 3], [1, 3]])[Math.floor(al() * (g ? 5 : 3))], f = TAU / 4 * (1 + (1 - a + (al() - .5) * .5) / b), e = .7 + al() * .5; return t => [Math.sin(a * t * TAU + f), e * Math.sin(b * t * TAU)]; },
-    petales(al, g) { const k = (g ? [-4, -5, -6, 5, 6] : [-2, -3, 4])[Math.floor(al() * (g ? 5 : 3))], q = g ? .3 + al() * .3 : .35 + al() * .2; return t => { const a = t * TAU; return [Math.cos(a) + q * Math.cos(k * a), Math.sin(a) + q * Math.sin(k * a)]; }; },
-    balade(al, g) { const n = g ? 11 + Math.floor(al() * 5) : 6 + Math.floor(al() * 3), l = []; for (let k = 0; l.length < n && k < 400; k++) { const p = [al() * 2 - 1, al() * 2 - 1]; if (l.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > (g ? .42 : .55))) l.push(p); }
-      return t => { const x = t * l.length, i = Math.floor(x), f = x - i, [a, b, c, d] = [-1, 0, 1, 2].map(k => l[mod(i + k, l.length)]); return [0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f ** 3)); }; },
-  };
-  const CLOCHE = Array.from({ length: 33 }, (_, o) => Math.cos((o - 16) / 16 * Math.PI / 2) ** 2);
-  const entre = (al, [a, b]) => a + al() * (b - a), entier = (al, [a, b]) => a + Math.floor(al() * (b - a + 1));
-  function dessine(al, g, famille) {
-    const grand = g === GENRES.grand, f = FAMILLES[famille](al, grand), PAS2 = 1, RAYON = 5.2, tours = Array.from({ length: entier(al, g.spirales) }, () => 2 + Math.floor(al() * 2));
-    // 1. tracé à plat, mis à l'échelle puis redécoupé tous les PAS2
-    const redecoupe = l => { const D = [0]; for (let i = 1; i <= l.length; i++) D.push(D[i - 1] + Math.hypot(l[i % l.length][0] - l[i - 1][0], l[i % l.length][1] - l[i - 1][1])); const n = Math.round(D[l.length] / PAS2), r = []; for (let i = 0, k = 0; i < n; i++) { const s = i * D[l.length] / n; while (D[k + 1] < s) k++; const x = (s - D[k]) / (D[k + 1] - D[k] || 1), a = l[k], b = l[(k + 1) % l.length]; r.push([a[0] + (b[0] - a[0]) * x, a[1] + (b[1] - a[1]) * x]); } return r; };
-    let brut = Array.from({ length: 700 }, (_, i) => f(i / 700)), long = 0; brut.forEach((p, i) => { const q = brut[(i + 1) % 700]; long += Math.hypot(q[0] - p[0], q[1] - p[1]); });
-    let k = (entre(al, g.L) - tours.reduce((a, t) => a + t * TAU * RAYON, 0)) / long;
-    const box = [0, 1].map(c => { const v = brut.map(p => p[c]); return [Math.min(...v), Math.max(...v)]; }); k = Math.min(k, 2 * g.xz / Math.max(...box.map(([a, b]) => b - a)));
-    let l = redecoupe(brut.map(p => p.map((v, c) => (v - (box[c][0] + box[c][1]) / 2) * k))), n = l.length;
-    const cap = i => { const a = l[mod(i - 1, l.length)], b = l[mod(i + 1, l.length)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }, tourne = (i, e) => { let s = 0; for (let j = -e; j < e; j++) s += coudes[mod(i + j, coudes.length)]; return s; };
-    let coudes; const mesure = () => { const a = l.map((_, i) => cap(i)); coudes = a.map((v, i) => { const d = Math.abs(a[(i + 1) % a.length] - v); return Math.min(d, TAU - d); }); }; mesure();
-    // les virages trop serrés s'arrondissent en glissant vers leurs voisins
-    for (let passe = 0, raides = 1; raides; passe++) {
-      if (passe > 60) return null; raides = 0; mesure(); const w = l.map((_, i) => tourne(i, 2) > 4 / 5 ? (raides++, 1) : 0);
-      for (let f = 0; f < 6 && raides; f++) l = l.map((p, i) => { let m = 0; for (let j = -5; j <= 5; j++) m = Math.max(m, w[mod(i + j, l.length)] * (1 - Math.abs(j) / 6)); if (!m) return p; const a = l[mod(i - 2, l.length)], b = l[mod(i + 2, l.length)]; return p.map((v, c) => v + ((a[c] + b[c]) / 2 - v) * m * .6); });
-      if (raides) l = redecoupe(l);
-    }
-    n = l.length; if (n < g.L[0] * .6) return null;
-    // 2. spirales : la piste fait des tours sur un cercle posé à côté, puis reprend sa route
-    const pris = [], loin = (i, e) => pris.every(q => Math.abs(ecart(i, q, l.length)) > e), spirales = [];
-    for (const t of tours) for (let essai = 0; essai < 30; essai++) {
-      const i = 20 + Math.floor(al() * (l.length - 40)); if (!loin(i, 40) || tourne(i, 4) > .5 || spirales.some(q => i > q.i - 30 && i < q.i + q.n + 30)) continue;
-      const a = cap(i), c = al() < .5 ? 1 : -1, cx = l[i][0] - Math.sin(a) * c * RAYON, cz = l[i][1] + Math.cos(a) * c * RAYON, m = Math.round(t * TAU * RAYON / PAS2), ajout = [];
-      for (let j = 1; j <= m; j++) { const b = a - c * Math.PI / 2 + c * j / m * t * TAU; ajout.push([cx + Math.cos(b) * RAYON, cz + Math.sin(b) * RAYON]); }
-      l.splice(i + 1, 0, ...ajout); spirales.forEach(q => { if (q.i > i) q.i += m; }); spirales.push({ i, n: m, t }); break;
-    }
-    n = l.length; mesure(); if (spirales.length < g.spirales[0]) return null;
-    // loopings : bouts les plus droits, loin les uns des autres ; parfois deux d'affilée
-    const degage = i => { for (let j = 0; j < n; j++) if (Math.hypot(l[i][0] - l[j][0], l[i][1] - l[j][1]) < (grand ? 7.5 : 6) && Math.abs(ecart(i, j, n)) > 14) return false; return true; };
-    const boucles = [], voulu = entier(al, g.loopings), candidats = Array.from({ length: n }, (_, i) => i).filter(i => tourne(i, 6) < (grand ? .55 : .9) && !spirales.some(q => ecart(i, q.i, n) > -14 && ecart(i, q.i + q.n, n) < 14));
-    for (let essai = 0; essai < 60 && boucles.length < voulu && candidats.length; essai++) { const i = candidats[Math.floor(al() * candidats.length)]; if (boucles.every(q => Math.abs(ecart(i, q.i, n)) > (grand ? 60 : 45)) && degage(i)) boucles.push({ i, r: Math.round(entre(al, g.rayon) * 10) / 10, deux: grand && al() < .35 && tourne(i + 5, 11) < .6 && degage(mod(i + 10, n)) }); }
-    if (boucles.length < g.loopings[0]) return null;
-    // 3. hauteurs : loopings au creux, spirales en descente, collines entre
-    const H = entre(al, g.haut), noeuds = []; boucles.forEach(q => { const y = 2 + al() * H * .25; noeuds.push([q.i - 3, y], [q.i + (q.deux ? 13 : 3), y]); });
-    spirales.forEach(q => { const y = 3 + al() * H * .3; noeuds.push([q.i - 4, y + 4.6 * q.t + 1.5], [q.i + q.n + 4, y, 1]); });
-    noeuds.forEach(q => { q[0] = mod(q[0], n); }); noeuds.sort((a, b) => a[0] - b[0]); if (!noeuds.length) noeuds.push([0, H]);
-    const tous = []; noeuds.forEach((a, k) => {
-      tous.push(a); const b = noeuds[(k + 1) % noeuds.length], d = mod(b[0] - a[0], n) || n; if (b[2] || d < g.onde[0] * 1.4) return;
-      const m = Math.max(1, Math.round(d / entre(al, g.onde)) - 1) | 1; for (let j = 1; j <= m; j++) tous.push([mod(a[0] + d * j / (m + 1), n), j % 2 ? H * (.62 + al() * .38) : H * (.1 + al() * .35)]);
-    });
-    tous.sort((a, b) => a[0] - b[0]); const y = new Float64Array(n);
-    tous.forEach((a, k) => { const b = tous[(k + 1) % tous.length], d = mod(b[0] - a[0], n) || n; for (let j = 0; j < d; j++) { const x = j / d, e = b[2] ? borne((x - .04) / .92, 0, 1) : lisse(x); y[mod(Math.ceil(a[0]) + j, n)] = a[1] + (b[1] - a[1]) * e; } });
-    // on écarte en hauteur les rails qui se croisent
-    const paires = []; for (let i = 0; i < n; i += 2) for (let j = i + 10; j < n && j <= i + n - 10; j += 2) if (Math.abs(l[i][0] - l[j][0]) < 3.8 && Math.hypot(l[i][0] - l[j][0], l[i][1] - l[j][1]) < 3.8) paires.push([i, j]);
-    if (paires.length > 900) return null;
-    for (let tour = 0, pire = 1; pire; tour++) {
-      if ((tour === 12 && pire > 2) || tour === 50) { if (pire > .7) return null; break; } pire = 0; const pousse = new Float64Array(n), poids = new Float64Array(n);
-      for (const [i, j] of paires) { const d = y[i] - y[j], m = 4.4 - Math.abs(d); if (m <= .05) continue; pire = Math.max(pire, m); const e = m * .55 * (d >= 0 ? 1 : -1); for (const [q, v] of [[i, e], [j, -e]]) for (let o = 0, z = mod(q - 16, n); o < 33; o++) { const w = CLOCHE[o]; pousse[z] += v * w * w; poids[z] += w; if (++z === n) z = 0; } }
-      for (let i = 0; i < n; i++) if (poids[i]) y[i] += pousse[i] / Math.max(1, poids[i]);
-      for (let f = 0; f < 12; f++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, e = Math.abs(y[j] - y[i]) - .62; if (e > .01) { pire = Math.max(pire, e); const v = e / 2 * Math.sign(y[j] - y[i]); y[i] += v; y[j] -= v; } }
-    }
-    const bas = Math.min(...y) - 2; for (let i = 0; i < n; i++) y[i] -= bas; if (Math.max(...y) > g.plafond) return null;
-    // points de contrôle
-    const N = Math.min(g.max, Math.round(n / g.pas)), points = Array.from({ length: N }, (_, i) => { const x = i / N * n, a = Math.floor(x), b = (a + 1) % n, e = x - a; return [l[a][0] + (l[b][0] - l[a][0]) * e, y[a] + (y[b] - y[a]) * e, l[a][1] + (l[b][1] - l[a][1]) * e].map(v => Math.round(v * 100) / 100); });
-    const loopings = []; boucles.forEach(q => { const u = i => Math.round(mod(i, n) / n * N * 1000) / 1000 % N; loopings.push([u(q.i), q.r]); if (q.deux) loopings.push([u(q.i + 10), q.r]); });
-    return { points, loopings };
-  }
-  function tirage(alea, faisCourbe, g) {
-    const noms = Object.keys(FAMILLES); let nom;
-    for (let essai = 0; essai < 1500; essai++) {
-      if (essai % 40 === 0) nom = noms[Math.floor(alea() * noms.length)];   // on insiste un peu sur la même famille : sinon les plus faciles sortiraient toujours
-      const c = dessine(alea, g, nom); if (!c) continue;
-      const p = piste(faisCourbe(c.points), c.points.length, c.loopings); if (!valable(p)) continue;
-      for (let k = 0; k <= g.boosters; k++) {
-        const cale = essaie(p, g.tours, g.vmin);
-        if (cale < 0) { if (g === GENRES.grand) { const { T } = horaire(p); if (T < 50 || T > 68) break; } return { ...c, boosters: p.boosters.map(s => Math.round(p.uDe(s) * 1000) / 1000) }; }
-        let s = mod(p.depart + cale - 4, p.L), t = 0; const gene = () => p.boosters.some(b => Math.abs(ecart(s, b, p.L)) < 6) || Math.abs(ecart(s, p.depart, p.L)) < 5 || p.boucles.some(q => s > q.a - 3 && s < q.b + 3);
-        while (t++ < 60 && gene()) s = mod(s - 2, p.L);
-        p.boosters.push(s);
-      }
-    }
-    return null;
-  }
-  const hasard = (alea, faisCourbe) => tirage(alea, faisCourbe, GENRES.petit), hasardLong = (alea, faisCourbe) => tirage(alea, faisCourbe, GENRES.grand);
-  function valable(p) {
-    const pas = 3, { pos, tan, N, ds, L, boucles } = p, ou = s => boucles.findIndex(q => s > q.a - 7 && s < q.b + 7);
-    for (let i = 0; i < N; i += pas) {
-      const zone = ou(i * ds), k = i * 3; if (zone < 0) {
-      if (Math.abs(tan[i * 3 + 1]) > .78) return false;
-      const j = ((i + 6) % N) * 3, coude = tan[k] * tan[j] + tan[k + 1] * tan[j + 1] + tan[k + 2] * tan[j + 2];
-      if (coude < .72) return false; }
-      for (let q = i + pas; q < N; q += pas) {
-        const d = (q - i) * ds; if (Math.min(d, L - d) < 9 || (zone >= 0 && ou(q * ds) === zone)) continue;
-        if (Math.hypot(pos[k] - pos[q * 3], pos[k + 1] - pos[q * 3 + 1], pos[k + 2] - pos[q * 3 + 2]) < 3.4) return false;
-      }
-    }
-    return true;
-  }
-
-  /* Ajouter ou retirer un point : boosters et loopings, repérés par rapport aux points, restent à leur place. */
-  const deplace = (c, points, f) => { const r = { points, boosters: c.boosters.map(f) }; if (c.loopings) r.loopings = c.loopings.map(([u, q]) => [f(u), q]); return r; };
-  function insere(c, u, pos) {
-    const i = Math.floor(u), f = borne(u - i, .001, .999);
-    return deplace(c, [...c.points.slice(0, i + 1), pos, ...c.points.slice(i + 1)], b => { const j = Math.floor(b), g = b - j; return j < i ? b : j > i ? b + 1 : g < f ? i + g / f * .999 : i + 1 + (g - f) / (1 - f) * .999; });
-  }
-  function retire(c, i) {
-    const n = c.points.length, avant = mod(i - 1, n), fusion = i === 0 ? n - 2 : i - 1;
-    return deplace(c, c.points.filter((_, j) => j !== i), b => { const j = Math.floor(b), g = b - j; return j === avant ? fusion + g / 2 : j === i ? fusion + .5 + g / 2 : j > i ? b - 1 : b; });
-  }
-  /* Relit un circuit enregistré : rend null s'il est inutilisable. */
-  function nettoie(c, long) {                                  // long : circuit d'horloge, plus grand que ce qu'on peut dessiner
-    const BORNES = long ? { xz: 150, bas: 0, haut: 80 } : { xz: 28, bas: 1, haut: 24 };
-    if (!c || !Array.isArray(c.points) || c.points.length < MIN_POINTS || c.points.length > (long ? 260 : MAX_POINTS)) return null;
-    if (!c.points.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return null;
-    const points = c.points.map(p => [borne(p[0], -BORNES.xz, BORNES.xz), borne(p[1], BORNES.bas, BORNES.haut), borne(p[2], -BORNES.xz, BORNES.xz)]);
-    const u = b => Number.isFinite(b) && b >= 0 && b < points.length, r = { points, boosters: (Array.isArray(c.boosters) ? c.boosters : []).filter(u).slice(0, long ? 40 : MAX_BOOSTERS) };
-    if (Array.isArray(c.loopings)) r.loopings = c.loopings.filter(q => Array.isArray(q) && u(q[0]) && q[1] >= 2 && q[1] <= 6).slice(0, long ? 12 : MAX_LOOPINGS).map(q => [q[0], q[1]]);
-    return r;
-  }
-  return { R, TIGE, ECART, ASSISE, PAS, BORNES, MAX_POINTS, MIN_POINTS, MAX_BOOSTERS, MAX_LOOPINGS, ECART_BOOSTERS, mod, borne, ecart, courbe, piste, bille, avance, essaie, horaire, valable, hasard, hasardLong, dessine, GENRES, FAMILLES, insere, retire, nettoie,
-    CASE, BOUCLE, PIECES, MAX_PIECES, assemble, chocs, avantCale, hasardPieces, nettoiePieces };
-})();
+  const dans = (s, dn, db) => { const o = lis(p.pos, s), n = lis(p.nor, s), b = lis(p.bin, s); return vue(o.map((v, k) => v + n[k] * dn + b[k] * db)); };
+  const n = Math.round(p.L * 2), rails = new Float32Array((n + 1) * 6);
+  for (let i = 0; i <= n; i++) { const s = i / n * p.L, a = dans(s, 0, -Circuit.ECART), b = dans(s, 0, Circuit.ECART), t = lis(p.tan, s), y = lis(p.pos, s)[1]; rails.set([a[0], a[1], b[0], b[1], (a[2] + b[2]) / 2 / rayon, .5 + .5 * Math.sin(Math.atan2(t[0], t[2]) * 2 + y * .22)], i * 6); }
+  const nt = Math.round(p.L / 2.6), traverses = new Float32Array(nt * 7);
+  for (let i = 0; i < nt; i++) { const s = i / nt * p.L, a = dans(s, -.12, -.42), c = dans(s, -.75, 0), b = dans(s, -.12, .42); traverses.set([a[0], a[1], c[0], c[1], b[0], b[1], a[2] / rayon], i * 7); }
+  const TEMPS = 2400, chemin = new Float32Array((TEMPS + 1) * 3); for (let i = 0; i <= TEMPS; i++) { const q = dans(p.depart + table.lis(i / TEMPS).d, Circuit.ASSISE, 0); chemin.set([q[0], q[1], q[3]], i * 3); }
+  const cercle = (s, r) => Array.from({ length: 41 }, (_, i) => { const a = i / 40 * Math.PI * 2; return dans(s, Circuit.ASSISE + Math.cos(a) * r, Math.sin(a) * r); });
+  return { c, cadre, rails, traverses, chemin, R, boosters: p.boosters.map(s => cercle(s, .95)), portail: cercle(p.depart, 1.75), anneaux: [10, 20, 30, 40, 50].map(s => cercle(p.depart + table.lis(s / 60).d, 1.55)) };
+}
 </script>
 <script>
-/* Écran d'échec : ce qui s'est passé, quoi faire, et le détail technique du navigateur (à recopier dans un message). */
-let enEchec = false;
-function echec(titre, etapes, detail) {
-  if (enEchec) return; enEchec = true;
-  let a = document.getElementById('attente');
-  if (!a) { a = document.createElement('div'); a.id = 'attente'; document.getElementById('ecran').append(a); }
-  a.textContent = ''; const met = (balise, texte, ou) => { const e = document.createElement(balise); e.textContent = texte; (ou || a).append(e); return e; };
-  met('b', titre); const l = met('ol', ''); etapes.forEach(t => met('li', t, l));
-  met('button', 'Réessayer').onclick = () => location.reload();
-  if (detail) met('small', 'Détail : ' + String(detail).slice(0, 400));
-}
-function echec3D() { echec('La 3D n\'a pas pu se télécharger.', ['Il faut une connexion à la première ouverture : vérifie-la.', 'Un bloqueur de scripts peut aussi couper cdn.jsdelivr.net : autorise-le pour cette page.']); }
-/* La carte graphique n'a pas donné d'image. `raison` : le message du navigateur. */
-function echecWebGL(raison, webgl1) {
-  const u = navigator.userAgent, nom = navigator.brave ? 'brave' : /Edg\//.test(u) ? 'edge' : /Firefox\//.test(u) ? '' : 'chrome';
-  /* Après plusieurs plantages de la carte graphique, Chrome coupe la 3D partout jusqu'à son redémarrage, même avec l'accélération cochée.
-     Fermer la fenêtre ne suffit pas toujours (il reste en arrière-plan) : chrome://restart, si. */
-  const relance = nom ? 'Ferme les autres pages 3D, puis tape ' + nom + '://restart dans la barre d\'adresse : ça redémarre vraiment le navigateur.' : 'Ferme toutes les fenêtres du navigateur, puis rouvre-le.';
-  const reglage = nom ? 'Vérifie que « accélération graphique » est activée dans ' + nom + '://settings/system. L\'état de la 3D se lit dans ' + nom + '://gpu, ligne WebGL.' : 'Vérifie l\'accélération graphique dans Paramètres > Général > Performances.';
-  if (/context loss|blocked/i.test(raison)) return echec('Le navigateur a coupé la 3D pour ce site, après un plantage de l\'image 3D.', [relance, 'Ouvre ce jeu en premier, sans autre page 3D à côté.'], raison);
-  if (webgl1) return echec('Ce navigateur n\'a que l\'ancienne 3D (WebGL 1), le jeu a besoin de WebGL 2.', ['Mets le navigateur à jour.', 'Mets à jour le pilote de la carte graphique.'], raison);
-  echec('Le navigateur refuse d\'afficher la 3D (WebGL 2).', [relance, 'Essaie en navigation privée. Si le jeu y marche, une extension bloque sans doute la 3D : coupe-les une par une.', reglage, 'Sinon, mets à jour le pilote de la carte graphique ou essaie un autre navigateur.'], raison);
-}
-addEventListener('error', e => { if (e.error && document.getElementById('attente')) echec('Le jeu a planté au démarrage.', ['Recharge la page.', 'Si ça recommence, envoie-moi une capture de cet écran.'], e.message); });
-</script>
+const $ = id => document.getElementById(id), TAU = Math.PI * 2, borne = (v, a, b) => Math.min(b, Math.max(a, v));
+let L, H, Q, zone, Circuit, texteLogique;                      // taille de l'écran, pixels par unité CSS, zone du circuit
+let scene = null, suivante = null, enCours = null, ouvrier = null, rang = Math.floor(Math.random() * PRETS.length);
 
-<!-- ───────────── Scène, édition, suivi ───────────── -->
-<script type="module" onerror="echec3D()">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+/* ── Mise en page : marge de 5 % (beaucoup de télés rognent les bords), l'heure en haut, le circuit centré dans tout le reste. ── */
+function mesure() {
+  L = innerWidth; H = innerHeight; Q = Math.min(window.devicePixelRatio || 1, 1920 / Math.max(L, H));   // jamais plus de pixels qu'un écran Full HD, même sur une télé 4K
+  const corps = Math.min(H * .15, L * .2), mx = L * .05, my = H * .05; $('horloge').style.top = my * .8 + 'px'; $('horloge').style.fontSize = corps + 'px';
+  const haut = my * .8 + corps * 1.32; zone = { x: mx, y: haut, l: L - mx * 2, h: H - haut - my };
+}
+const toileDe = (l, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(l * Q)); c.height = Math.max(1, Math.ceil(h * Q)); c.style.width = l + 'px'; c.style.height = h + 'px'; const x = c.getContext('2d'); x.setTransform(Q, 0, 0, Q, 0, 0); return [c, x]; };
+const mele = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
-const $ = id => document.getElementById(id), { R, TIGE, ECART, ASSISE, mod, borne, ecart } = Circuit;
-const V = (x, y, z) => new THREE.Vector3(x, y, z), HAUT = V(0, 1, 0);
-const couleur = (hex, force = 1) => new THREE.Color(hex).multiplyScalar(force);   // force > 1 : la couleur dépasse le blanc, donc elle « bloom »
-const CYAN = 0x35d8ff, VIOLET = 0x9a5cff, ROSE = 0xff4fb4;
-const TACTILE = matchMedia('(pointer:coarse)').matches, CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
-
-/* ── Rendu ── */
-/* Trois essais, du plus rapide au moins exigeant, chacun sur un canevas neuf : un canevas refusé peut le rester. */
-let toile = $('vue'), rendu = null, raison = '', essaisRates = 0;
-for (const powerPreference of ['high-performance', 'default', 'low-power']) {
-  const c = toile.cloneNode(false); toile.replaceWith(c); toile = c;
-  c.addEventListener('webglcontextcreationerror', e => { raison = e.statusMessage || raison; });
-  try { rendu = new THREE.WebGLRenderer({ canvas: c, antialias: false, powerPreference }); break; } catch (e) { raison = raison || e.message; essaisRates++; }
-}
-if (!rendu) { echecWebGL(raison, !!document.createElement('canvas').getContext('webgl')); throw new Error('WebGL 2 refusé : ' + raison); }
-toile.addEventListener('webglcontextlost', e => echec('La carte graphique a lâché l\'image 3D.', ['Ton circuit est enregistré : réessaie.', 'Si ça recommence, ferme les autres pages 3D et rouvre le navigateur.'], e.statusMessage || 'webglcontextlost'));
-rendu.toneMapping = THREE.ACESFilmicToneMapping; rendu.toneMappingExposure = 1.15;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 400);
-
-/* ── Décor : nébuleuse (dessinée une seule fois dans un cube), étoiles, poussières ── */
-const BRUIT = `
-float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
- return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
-            mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+7.1;a*=.5;}return s;}`;
-{
-  const nuit = new THREE.Scene();
-  nuit.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
-    vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 d;${BRUIT}
-      void main(){vec3 v=normalize(d);float a=fbm(v*2.2+3.),b=fbm(v*3.1-a*1.6+11.);
-        vec3 c=mix(vec3(.0025,.003,.012),vec3(.007,.006,.028),v.y*.5+.5);
-        c+=vec3(.05,.014,.11)*smoothstep(.42,.85,b)+vec3(.004,.035,.06)*smoothstep(.48,.85,a);
-        gl_FragColor=vec4(c,1.);}`,
-  })));
-  const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
-  new THREE.CubeCamera(.1, 100, cube).update(rendu, nuit);
-  scene.background = cube.texture;
-  /* Carte d'environnement : du métal à 0.9 sans rien à refléter sort noir. On photographie la nébuleuse et des panneaux de néon invisibles en jeu. */
-  const panneau = (hex, force, l, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshBasicMaterial({ color: couleur(hex, force), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); nuit.add(m); };
-  panneau(0xf2f6ff, 3.2, 40, 2.6, 0, 30, 5); panneau(0xf2f6ff, 5, 2, 30, 20, 12, 22); panneau(CYAN, 7, 3.5, 24, 30, 6, -8); panneau(VIOLET, 8, 4, 24, -28, 6, 12);
-  panneau(ROSE, 6, 24, 2.6, 4, 2, 32); panneau(CYAN, 5, 26, 2.2, -6, 8, -32); panneau(ROSE, 4, 2.5, 20, -20, -6, -24); panneau(0x7f8cc0, .9, 26, 4, 0, -30, 0);
-  const pm = new THREE.PMREMGenerator(rendu); scene.environment = pm.fromScene(nuit, .015).texture; scene.environmentIntensity = 1; pm.dispose();
-}
-const alea = Jeu.alea(7);
-const tempsCommun = { value: 0 };
-function semis(nombre, place, taille, force) {
-  const pos = [], teinte = [], g = new THREE.BufferGeometry(), c = [0xffffff, 0xbfd8ff, 0xd9c2ff, 0xffc2e6];
-  for (let i = 0; i < nombre; i++) { pos.push(...place()); const k = couleur(c[Math.floor(alea() * 4)], force * (.25 + alea() ** 3 * 1.6)); teinte.push(k.r, k.g, k.b); }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(teinte, 3));
-  const p = new THREE.Points(g, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: tempsCommun, px: { value: 1 }, taille: { value: taille[0] }, loin: { value: taille[1] } },
-    vertexShader: `attribute vec3 color;varying vec3 c;uniform float t,px,taille,loin;
-      void main(){vec4 p=modelViewMatrix*vec4(position,1.);float ph=position.x*7.3+position.z*3.1;c=color*(.72+.28*sin(t*1.3+ph));
-      gl_PointSize=px*mix(taille,min(taille*22./max(-p.z,.5),taille*4.),loin)*(.6+.6*fract(ph*.37));gl_Position=projectionMatrix*p;}`,
-    fragmentShader: 'varying vec3 c;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.05,d);gl_FragColor=vec4(c*a,1.);}',
-  }));
-  p.frustumCulled = false; scene.add(p); return p;
-}
-const etoiles = semis(420, () => { const z = alea() * 2 - 1, a = alea() * 6.283, r = Math.sqrt(1 - z * z); return [r * Math.cos(a) * 180, z * 180, r * Math.sin(a) * 180]; }, [2.6, 0], 1);
-const poussieres = semis(90, () => [(alea() - .5) * 70, alea() * 30 - 3, (alea() - .5) * 70], [2.2, 1], .5);
-
-scene.add(new THREE.AmbientLight(0x6a5cff, .25));
-const contre = new THREE.DirectionalLight(0x9fdcff, 1.1); contre.position.set(12, 30, -14); scene.add(contre);
-
-/* ── Matériaux ── */
-const chrome = new THREE.MeshStandardMaterial({ color: 0xd6dcf0, metalness: .9, roughness: .15 });
-/* Reflets plafonnés : de près, une tige polie peut renvoyer dix fois le blanc et le bloom remplit l'écran. */
-chrome.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(1.35));\n#include <opaque_fragment>'); };
-const lueur = (hex, force) => new THREE.MeshBasicMaterial({ color: couleur(hex, force) });
-
-/* ── Circuit ── */
-let genre = 'pieces';                                          // 'libre' : montagnes russes (points de contrôle) · 'pieces' : créateur · 'horloge' : grand circuit du mode horloge, non modifiable
-let circuit, piste, tiges = [], attaches = null;
-const groupeBoosters = new THREE.Group(), groupeEdition = new THREE.Group(); scene.add(groupeBoosters, groupeEdition);
-const courbeDe = Circuit.courbe;
-const tmp = [0, 0, 0], enV = (tab, s, v) => { piste.lis(tab, s, tmp); return v.set(tmp[0], tmp[1], tmp[2]); };
-/* Une des deux tiges : la courbe du circuit, décalée de ±ECART le long de la binormale. */
-class Tige extends THREE.Curve {
-  constructor(cote, de = 0, a = piste.L) { super(); this.cote = cote; this.de = de; this.a = a; }
-  getPoint(t, r = V(0, 0, 0)) { const s = this.de + t * (this.a - this.de); enV(piste.bin, s, r).normalize().multiplyScalar(this.cote * ECART); piste.lis(piste.pos, s, tmp); r.x += tmp[0]; r.y += tmp[1]; r.z += tmp[2]; return r; }
-  getPointAt(t, r) { return this.getPoint(t, r); }              // déjà à pas constant : inutile de remesurer la longueur
-  getTangentAt(t, r) { return this.getTangent(t, r); }
-}
-const geoAttache = new THREE.TorusGeometry(ECART, .055, 6, 14, Math.PI), base = new THREE.Matrix4(), T = V(0, 0, 0), N = V(0, 0, 0), B = V(0, 0, 0), P = V(0, 0, 0);
-/* Repère du rail à la distance s : T vers l'avant, N vers le haut de la bille, B sur le côté, P le centre du rail. */
-function repere(s) { enV(piste.tan, s, T).normalize(); enV(piste.nor, s, N).normalize(); B.crossVectors(T, N).normalize(); enV(piste.pos, s, P); }
-/* Une tige entière. Comme TubeGeometry, mais le repère est déjà dans la piste : bien plus rapide, donc pas d'à-coup quand l'horloge change de circuit. */
-function geoTige(cote) {
-  const n = Math.min(2600, Math.round(piste.L * 3)), m = 10, pos = new Float32Array((n + 1) * (m + 1) * 3), nor = new Float32Array(pos.length), idx = new Uint32Array(n * m * 6), p = [], a = [], b = [];
-  const cos = Array.from({ length: m + 1 }, (_, k) => Math.cos(k / m * Math.PI * 2)), sin = Array.from({ length: m + 1 }, (_, k) => Math.sin(k / m * Math.PI * 2));
-  for (let i = 0, v = 0, t = 0; i <= n; i++) {
-    const s = i === n && !piste.ouverte ? 0 : i / n * piste.L; piste.lis(piste.pos, s, p); piste.lis(piste.nor, s, a); piste.lis(piste.bin, s, b); const la = Math.hypot(...a), lb = Math.hypot(...b);
-    for (let k = 0; k <= m; k++) for (let c = 0; c < 3; c++, v++) { nor[v] = a[c] / la * cos[k] + b[c] / lb * sin[k]; pos[v] = p[c] + b[c] / lb * cote * ECART + nor[v] * TIGE; }
-    if (i < n) for (let k = 0; k < m; k++) { const q = i * (m + 1) + k, z = q + m + 1; idx[t++] = q; idx[t++] = q + 1; idx[t++] = z; idx[t++] = q + 1; idx[t++] = z + 1; idx[t++] = z; }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
-}
-function construit() {
-  if (genre === 'pieces') piste = Circuit.assemble(circuit.pieces);
-  else { piste = Circuit.piste(courbeDe(circuit.points), circuit.points.length, circuit.loopings); piste.boosters = circuit.boosters.map(u => piste.sDe(u)); }
-  tiges.forEach(t => { scene.remove(t); t.geometry.dispose(); });
-  tiges = [-1, 1].map(c => { const m = new THREE.Mesh(geoTige(c), chrome); m.frustumCulled = false; scene.add(m); return m; });
-  const n = Math.round(piste.L / 2.6);
-  if (attaches) { scene.remove(attaches); attaches.dispose(); }
-  attaches = new THREE.InstancedMesh(geoAttache, chrome, n); attaches.frustumCulled = false; scene.add(attaches);
-  for (let i = 0; i < n; i++) { repere(i / n * piste.L); base.makeBasis(B, N.negate(), T.negate()).setPosition(P); attaches.setMatrixAt(i, base); }
-  placeBoosters(); placePortail(); placeTubes(); if (genre === 'libre') placePoints(); poussieres.scale.setScalar(genre === 'horloge' ? 1.5 : 1);
-  let bas = 1e9; for (let i = 1; i < piste.pos.length; i += 3) bas = Math.min(bas, piste.pos[i]);
-  grille.position.y = genre === 'libre' ? 0 : bas - 3; grille.position.x = genre === 'libre' ? 0 : Math.round(piste.pos[Math.floor(piste.N / 2) * 3] / 4) * 4; grille.position.z = genre === 'libre' ? 0 : Math.round(piste.pos[Math.floor(piste.N / 2) * 3 + 2] / 4) * 4;
-  montreChocs();
-}
-
-/* ── Boosters et portail de départ ── */
-const geoAnneau = new THREE.TorusGeometry(1.25, .075, 12, 56), geoCoque = new THREE.TorusGeometry(1.42, .06, 10, 56), geoFin = new THREE.TorusGeometry(1.02, .022, 8, 48);
-const geoVoile = new THREE.CircleGeometry(1.2, 40);             // partagé : un par booster fuyait à chaque nouveau circuit
-function anneau(hex, force) {
-  const g = new THREE.Group(), neon = new THREE.Mesh(geoAnneau, lueur(hex, force)), fin = new THREE.Mesh(geoFin, lueur(0xffffff, .9));
-  const coque = new THREE.Mesh(geoCoque, chrome);
-  const voile = new THREE.Mesh(geoVoile, new THREE.MeshBasicMaterial({ color: couleur(hex, .35), transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  g.add(neon, coque, fin, voile); g.userData = { neon, fin, voile, hex, force, eclat: 0 }; return g;
-}
-function pose(g, s) { repere(s); g.position.copy(P).addScaledVector(N, ASSISE); base.makeBasis(B, N, T.negate()); g.quaternion.setFromRotationMatrix(base); }
-function videGroupe(g) { g.traverse(o => { if (o.material && o.material !== chrome) o.material.dispose(); }); g.clear(); }
-function placeBoosters() {
-  if (groupeBoosters.children.length !== piste.boosters.length) { videGroupe(groupeBoosters); piste.boosters.forEach((_, i) => groupeBoosters.add(anneau(i % 2 ? ROSE : CYAN, i % 2 ? 4 : 2.4))); }
-  piste.boosters.forEach((s, i) => pose(groupeBoosters.children[i], s));
-}
-const portail = anneau(VIOLET, 3); portail.scale.setScalar(1.35); scene.add(portail);
-const arrivee = anneau(ROSE, 3.4); arrivee.scale.setScalar(1.35); scene.add(arrivee);
-function placePortail() { pose(portail, piste.depart); arrivee.visible = piste.ouverte; if (piste.ouverte) pose(arrivee, piste.L); }
-
-/* ── Tubes de verre et surlignages (pièce choisie, aperçu, pièces qui se touchent) ── */
-const verre = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, metalness: .1, roughness: .08, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
-const groupeTubes = new THREE.Group(), geoVerre = new THREE.CylinderGeometry(1.02, 1.02, 1, 36, 1, true), geoBague = new THREE.TorusGeometry(1.04, .07, 10, 44); geoVerre.rotateX(Math.PI / 2); scene.add(groupeTubes);
-function placeTubes() {
-  groupeTubes.clear(); if (genre !== 'pieces') return;
-  circuit.pieces.forEach((q, i) => {
-    if (q !== 'tube') return; const a = piste.s[i], b = piste.s[i + 1], v = new THREE.Mesh(geoVerre, verre); pose(v, (a + b) / 2); v.scale.z = b - a - .8; groupeTubes.add(v);
-    for (const k of [a + .4, (a + b) / 2, b - .4]) { const m = new THREE.Mesh(geoBague, chrome); pose(m, k); groupeTubes.add(m); }
-  });
-}
-const surligne = (hex, op) => { const m = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }), g = new THREE.Group(); g.userData.m = m; scene.add(g); return g; };
-const surChoix = surligne(couleur(0xffffff, 1.1), .8), surApercu = surligne(couleur(CYAN, 1.6), .7), surChoc = surligne(couleur(0xff2a4d, 1.6), .75);
-/* Gaine lumineuse autour des deux tiges entre les distances a et b de la piste `p`. */
-function gaine(g, a, b, p = piste) {
-  const avant = piste; piste = p;                              // Tige lit la piste courante
-  for (const c of [-1, 1]) { const m = new THREE.Mesh(new THREE.TubeGeometry(new Tige(c, a, b), Math.max(6, Math.round((b - a) * 3)), TIGE * 1.55, 8, false), g.userData.m); m.frustumCulled = false; g.add(m); }
-  piste = avant;
-}
-const videGaine = g => { g.children.forEach(m => m.geometry.dispose()); g.clear(); };
-let nbChocs = 0;
-function montreChocs() { videGaine(surChoc); const l = genre === 'pieces' ? Circuit.chocs(piste) : []; nbChocs = l.length; l.forEach(i => gaine(surChoc, piste.s[i], piste.s[i + 1])); }
-
-/* ── Bille plasma ── */
-const bille = new THREE.Group(), coeur = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), new THREE.ShaderMaterial({
-  uniforms: { t: tempsCommun, force: { value: 1 } },
-  vertexShader: 'varying vec3 o,n,v;void main(){o=position*2.;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',
-  fragmentShader: `varying vec3 o,n,v;uniform float t,force;${BRUIT}
-    void main(){float f=1.-max(dot(normalize(n),normalize(v)),0.);
-      vec3 q=o*1.1+vec3(fbm(o*1.6+t*.35),fbm(o*1.6-t*.3+5.),fbm(o*1.6+t*.25+9.))*2.6;
-      float a=smoothstep(.32,.68,n3(q+2.)),b=smoothstep(.45,.75,n3(q*1.1-4.)),v1=1.-abs(2.*n3(q*1.7)-1.),v2=1.-abs(2.*n3(q*2.9+8.)-1.);
-      vec3 c=mix(vec3(0.,.2,.85),vec3(.26,.02,.85),a);c=mix(c,vec3(.95,.02,.36),b);
-      c=c*(.25+v1*v1*1.5)+(c*2.+vec3(.35,.4,.6))*pow(v1,14.)*1.3+c*pow(v2,10.)*2.5;
-      c+=mix(vec3(.1,.7,1.3),vec3(1.1,.25,1.2),b)*pow(f,2.4)*1.7;
-      gl_FragColor=vec4(c*force,1.);}`,
-}));
-const feu = new THREE.PointLight(0x9a86ff, 2, 16, 1);
-/* Dégradé rond réutilisé : halo de la bille, étincelles ; son profil adoucit aussi les bords des rubans. */
-const doux = (() => {
-  const c = document.createElement('canvas'), n = c.width = c.height = 64, x = c.getContext('2d'), g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-  g.addColorStop(0, '#fff'); g.addColorStop(.25, '#8c8c8c'); g.addColorStop(.6, '#222'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, n, n); return new THREE.CanvasTexture(c);
-})();
-const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: doux, color: couleur(0x7a5cff, .7), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true })); halo.scale.setScalar(4);
-// Le halo passe par-dessus les tiges (sinon elles le coupent net), puis la bille par-dessus lui, puis la traînée.
-coeur.material.transparent = true; halo.renderOrder = 1; coeur.renderOrder = 2;
-bille.add(coeur, feu, halo); scene.add(bille);
-
-/* ── Traînée : des rubans tournés vers la caméra, tressés derrière la bille ── */
-// [rayon de la tresse, décalage, sens et vitesse de rotation, demi-largeur, couleur]
-let DUREE = .75;                                               // plus longue en mode horloge, où la bille va moins vite
-const TRACE_MAX = 90, FINESSE = .2, BRINS = [[0, 0, 1, .5, couleur(0x7a4dff, .55)], [.3, 0, 1, .13, couleur(CYAN, 2.2)], [.3, 3.14, 1, .13, couleur(ROSE, 2.6)], [.4, 1.2, -.6, .05, couleur(0x9fc8ff, 1.6)], [.22, 4, -.8, .05, couleur(0xff9ade, 1.6)]];
-const trace = [], geoTrace = new THREE.BufferGeometry();
-{
-  const n = TRACE_MAX * BRINS.length * 2, idx = [];
-  for (const nom of ['position', 'color']) geoTrace.setAttribute(nom, new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
-  BRINS.forEach((_, b) => { for (let i = 0; i < TRACE_MAX - 1; i++) { const k = (b * TRACE_MAX + i) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
-  geoTrace.setIndex(idx); geoTrace.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(Array.from({ length: n * 2 }, (_, i) => i % 2 ? .5 : i % 4 ? 1 : 0)), 2));
-}
-const ruban = new THREE.Mesh(geoTrace, new THREE.MeshBasicMaterial({ map: doux, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-ruban.frustumCulled = false; ruban.renderOrder = 3; scene.add(ruban);
-const a1 = V(0, 0, 0), a2 = V(0, 0, 0), a3 = V(0, 0, 0), a4 = V(0, 0, 0);
-function brin(p, b, sortie) { const [r, ph, w] = BRINS[b], a = p.a * w + ph; return sortie.copy(p.p).addScaledVector(p.n, Math.cos(a) * r).addScaledVector(p.b, Math.sin(a) * r); }
-function dessineTrace(t) {
-  while (trace.length && t - trace[trace.length - 1].t > DUREE) trace.pop();
-  const pos = geoTrace.attributes.position, col = geoTrace.attributes.color;
-  BRINS.forEach(([, , , large, teinte], b) => {
-    for (let i = 0; i < TRACE_MAX; i++) {
-      const k = (b * TRACE_MAX + i) * 2, p = trace[Math.min(i, trace.length - 1)];
-      if (!p || i >= trace.length) { const q = p ? brin(p, b, a1) : bille.position; pos.setXYZ(k, q.x, q.y, q.z); pos.setXYZ(k + 1, q.x, q.y, q.z); col.setXYZ(k, 0, 0, 0); col.setXYZ(k + 1, 0, 0, 0); continue; }
-      brin(p, b, a1); brin(trace[Math.max(0, i - 1)], b, a2).sub(brin(trace[Math.min(trace.length - 1, i + 1)], b, a3));
-      a4.copy(camera.position).sub(a1); a2.cross(a4);
-      if (a2.lengthSq() < 1e-8) a2.copy(p.b);
-      const age = 1 - (t - p.t) / DUREE, l = large * bille.scale.x * (.25 + .75 * age); a2.setLength(l);
-      const f = Math.max(0, age) ** 1.8 * p.f * Math.min(1, i / 4) * borne((a4.length() - 2.6) / 4, 0, 1);   // s'efface tout près de la caméra, sinon elle voit un mur blanc
-      pos.setXYZ(k, a1.x + a2.x, a1.y + a2.y, a1.z + a2.z); pos.setXYZ(k + 1, a1.x - a2.x, a1.y - a2.y, a1.z - a2.z);
-      col.setXYZ(k, teinte.r * f, teinte.g * f, teinte.b * f); col.setXYZ(k + 1, teinte.r * f, teinte.g * f, teinte.b * f);
+/* ── Dessin d'un circuit, une fois pour toutes, par petites tranches pour ne pas gêner la bille en cours ── */
+function dessine(d, fini) {
+  const [c, x] = toileDe(L, H), el = document.createElement('div'), [x0, y0, x1, y1] = d.cadre, e = Math.min(zone.l / (x1 - x0), zone.h / (y1 - y0));
+  const ox = zone.x + zone.l / 2 - (x0 + x1) / 2 * e, oy = zone.y + zone.h / 2 - (y0 + y1) / 2 * e, X = v => v * e + ox, Y = v => v * e + oy;
+  const s = { el, d, e, X, Y, anneaux: [], annule: false }; el.className = 'scene'; el.appendChild(c);
+  // nuit : dégradés doux et étoiles
+  x.fillStyle = '#070614'; x.fillRect(0, 0, L, H);
+  [[.16, .2, '#2a1560', .55], [.85, .3, '#12315e', .5], [.7, .9, '#3a1258', .5], [.2, .85, '#10264f', .4]].forEach(([a, b, t, r]) => { const g = x.createRadialGradient(a * L, b * H, 0, a * L, b * H, r * L); g.addColorStop(0, t); g.addColorStop(1, 'rgba(7,6,20,0)'); x.globalAlpha = .5; x.fillStyle = g; x.fillRect(0, 0, L, H); });
+  x.fillStyle = '#dfe6ff'; for (let i = 0; i < 260; i++) { x.globalAlpha = .15 + Math.random() * .6; const r = Math.random() < .1 ? 1.8 : 1; x.fillRect(Math.random() * L, Math.random() * H, r * H / 900, r * H / 900); } x.globalAlpha = 1;
+  // rails, du plus loin au plus proche, sur leur propre toile (elle sert aussi au halo)
+  const [cr, r] = toileDe(L, H), n = d.rails.length / 6 - 1, PAS = 5, liste = [], gros = Math.max(1.6, e * .27); r.lineCap = 'butt'; r.lineJoin = 'round';
+  for (let i = 0; i < n; i += PAS) liste.push([d.rails[i * 6 + 4], i, 0]); for (let i = 0; i < d.traverses.length / 7; i++) liste.push([d.traverses[i * 7 + 6] - .012, i, 1]); liste.sort((a, b) => a[0] - b[0]);
+  const trait = (k, i, a, b, ep, coul) => { r.beginPath(); for (let j = a; j <= b; j++) { const q = ((i + j + n) % n) * 6 + k; if (j === a) r.moveTo(X(d.rails[q]), Y(d.rails[q + 1])); else r.lineTo(X(d.rails[q]), Y(d.rails[q + 1])); } r.lineWidth = ep; r.strokeStyle = coul; r.stroke(); };
+  let k = 0;
+  const tranche = () => {
+    if (s.annule) return; const t0 = Date.now();
+    for (; k < liste.length && Date.now() - t0 < 7; k++) {
+      const [z, i, genre] = liste[k], pres = borne(.5 + z * .5, 0, 1);
+      if (genre) { const q = i * 7, t = d.traverses; r.beginPath(); r.moveTo(X(t[q]), Y(t[q + 1])); r.quadraticCurveTo(X(t[q + 2]), Y(t[q + 3]), X(t[q + 4]), Y(t[q + 5])); r.lineWidth = gros * .6; r.strokeStyle = 'rgb(' + mele([52, 44, 120], [104, 92, 200], pres) + ')'; r.stroke(); continue; }
+      const v = d.rails[i * 6 + 5], corps = mele(mele([74, 58, 176], [66, 128, 205], v), mele([150, 118, 246], [120, 200, 250], v), pres), clair = mele(corps, [240, 244, 255], .35 + .4 * pres);
+      for (const c of [0, 2]) trait(c, i, 0, PAS, gros * 2, '#070614');
+      for (const c of [0, 2]) { trait(c, i, -1, PAS + 1, gros, 'rgb(' + corps + ')'); trait(c, i, -1, PAS + 1, gros * .34, 'rgb(' + clair + ')'); }
     }
-  });
-  pos.needsUpdate = col.needsUpdate = true;
-}
-/* Étincelles : une réserve fixe, on réutilise la plus vieille. */
-const ETIN = 140, etin = { i: 0, v: Array.from({ length: ETIN }, () => V(0, 0, 0)), vie: new Float32Array(ETIN), geo: new THREE.BufferGeometry() };
-etin.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ETIN * 3), 3)); etin.geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ETIN * 3), 3));
-const pointsEtin = new THREE.Points(etin.geo, new THREE.PointsMaterial({ size: .28, map: doux, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-pointsEtin.frustumCulled = false; scene.add(pointsEtin);
-function etincelle(force) {
-  const i = etin.i = (etin.i + 1) % ETIN, r = () => Math.random() - .5;
-  etin.geo.attributes.position.setXYZ(i, bille.position.x - N.x * .4 + r() * .4, bille.position.y - N.y * .4 + r() * .3, bille.position.z - N.z * .4 + r() * .4);
-  etin.v[i].copy(T).multiplyScalar(jeu.b.v * .55).add(a1.set(r() * force, r() * force + force * .25, r() * force)); etin.vie[i] = 1;
-}
-function bougeEtincelles(dt) {
-  const p = etin.geo.attributes.position, c = etin.geo.attributes.color;
-  for (let i = 0; i < ETIN; i++) {
-    if (etin.vie[i] <= 0) { c.setXYZ(i, 0, 0, 0); continue; }
-    etin.vie[i] -= dt * 1.7; const f = Math.max(0, etin.vie[i]) * 3, v = etin.v[i]; v.y -= 9 * dt;
-    p.setXYZ(i, p.getX(i) + v.x * dt, p.getY(i) + v.y * dt, p.getZ(i) + v.z * dt);
-    i % 3 ? c.setXYZ(i, f, f * .45, f * .85) : c.setXYZ(i, f * .4, f * .9, f);
-  }
-  p.needsUpdate = c.needsUpdate = true;
-}
-
-/* ── Édition : points de contrôle, sélection, poignée de hauteur ── */
-const grille = new THREE.GridHelper(56, 28, 0x5a3fa8, 0x2a2160); grille.material.transparent = true; grille.material.opacity = .5; grille.material.depthWrite = false; groupeEdition.add(grille);
-const points = new THREE.Group(), geoPoint = new THREE.SphereGeometry(1, 20, 14); groupeEdition.add(points);
-const surTout = hex => new THREE.MeshBasicMaterial({ color: hex, depthTest: false, transparent: true, toneMapped: false });
-const matPoint = surTout(couleur(0xb48cff, .95)), matPris = surTout(couleur(0xffffff, 1.3));
-const tigesSol = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x7a5cd6, transparent: true, opacity: .45 })); tigesSol.frustumCulled = false; groupeEdition.add(tigesSol);
-const poignee = new THREE.Group(); groupeEdition.add(poignee);
-{
-  const m = surTout(couleur(CYAN, 1.2)), cone = new THREE.ConeGeometry(.75, 1.3, 18);
-  const h = new THREE.Mesh(cone, m), b = new THREE.Mesh(cone, m), t = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 4.6, 8), m);
-  h.position.y = 1.15; b.position.y = -1.15; b.rotation.x = Math.PI; t.position.y = -2.6; poignee.add(h, b, t); poignee.children.forEach(o => { o.renderOrder = 6; });
-}
-const marque = new THREE.Mesh(new THREE.TorusGeometry(.85, .06, 8, 40), surTout(couleur(0xffffff, 1.2))); marque.renderOrder = 5; groupeEdition.add(marque);
-/* Petites lueurs qui parcourent le rail : elles montrent le sens de la bille. */
-const NB_FLUX = 8, flux = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 10, 8), lueur(0xa8e8ff, 2), NB_FLUX); flux.frustumCulled = false; groupeEdition.add(flux);
-
-let sensPoignee = 1, sel = null;                                                // { quoi: 'point', i } | { quoi: 'booster', i } | { quoi: 'rail', s } | { quoi: 'looping', i } | { quoi: 'piece', i }
-function placePoints() {
-  while (points.children.length > circuit.points.length) points.remove(points.children[points.children.length - 1]);
-  while (points.children.length < circuit.points.length) { const m = new THREE.Mesh(geoPoint, matPoint); m.renderOrder = 4; points.add(m); }
-  const l = [];
-  circuit.points.forEach((p, i) => { points.children[i].position.set(...p); l.push(p[0], 0, p[2], ...p); });
-  tigesSol.geometry.dispose(); tigesSol.geometry = new THREE.BufferGeometry(); tigesSol.geometry.setAttribute('position', new THREE.Float32BufferAttribute(l, 3));
-}
-/* Taille constante à l'écran : combien d'unités 3D font 1 px à cet endroit. */
-const parPx = v => 2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(.1, a4.copy(v).sub(camera.position).dot(camera.getWorldDirection(a3))) / ecran.h;
-function majEdition(t) {
-  const libre = genre === 'libre'; points.visible = tigesSol.visible = libre;
-  surChoix.visible = surChoc.visible = true; surChoix.userData.m.opacity = .55 + .25 * Math.sin(t * 5);
-  if (!libre) {                                                // anneau blanc : l'endroit où la prochaine pièce s'ajoutera
-    poignee.visible = false; const s = sel ? piste.s[sel.i + 1] : piste.L; marque.visible = piste.ouverte || !!sel; pose(marque, s); marque.scale.setScalar(1.1 + .12 * Math.sin(t * 5)); coule(t); return;
-  }
-  points.children.forEach((m, i) => { const pris = sel && sel.quoi === 'point' && sel.i === i; m.material = pris ? matPris : matPoint; m.scale.setScalar(parPx(m.position) * (pris ? 9 : 6.5)); });
-  const pt = sel && sel.quoi === 'point' && points.children[sel.i];
-  poignee.visible = !!pt; if (pt) {
-    const u = parPx(pt.position) * 11, ou = projette(pt.position);
-    if (!prise && ou) sensPoignee = ou[1] < 170 ? -1 : 1;       // point tout en haut de l'écran : la flèche passe dessous, sinon elle sort
-    poignee.scale.set(u, u * sensPoignee, u); poignee.position.copy(pt.position); poignee.position.y += u * 5 * sensPoignee;
-  }
-  const s = sel && (sel.quoi === 'rail' ? sel.s : sel.quoi === 'booster' ? piste.boosters[sel.i] : null);
-  marque.visible = s !== null && s !== undefined && s !== false;
-  if (marque.visible) { pose(marque, s); marque.scale.setScalar((sel.quoi === 'booster' ? 1.95 : 1) * (1 + .06 * Math.sin(t * 5))); }
-  coule(t);
-}
-function coule(t) {
-  for (let i = 0; i < NB_FLUX; i++) { repere(mod(piste.depart + (i / NB_FLUX + t * 7 / piste.L) * piste.L, piste.L)); base.makeTranslation(P.addScaledVector(N, .12)); flux.setMatrixAt(i, base); }
-  flux.instanceMatrix.needsUpdate = true;
-}
-
-/* ── État du jeu, sauvegarde, annulation ── */
-const jeu = { mode: 'edition', b: Circuit.bille(), reste: 0, t: 0, recul: false, arret: 0, horloge: false, table: null, minute: null, rythme: 1, touche: 0 };
-const CLES = { libre: 'circuitNeon', pieces: 'circuitNeonPieces', horloge: 'circuitNeonHorloge', genre: 'circuitNeonGenre', avant: 'circuitNeonAvant' }; let histoire = [];
-const copie = c => JSON.parse(JSON.stringify(c));
-function garde() { try { localStorage.setItem(CLES[genre], JSON.stringify(circuit)); localStorage.setItem(CLES.genre, genre); } catch (e) {} }
-function memo() { histoire.push(copie(circuit)); if (histoire.length > 60) histoire.shift(); }
-function change(c) { if (c) circuit = c; construit(); videGaine(surApercu); choisit(); if (jeu.mode === 'edition') remetBille(); garde(); majBoutons(); }
-const PREMIER = ['droite', 'descente', 'descente', 'looping', 'virage-g', 'tube', 'virage-g', 'booster', 'looping', 'bosse', 'spirale-d', 'droite', 'virage-d', 'descente', 'virage-d', 'droite'];
-/* Les premières montagnes russes, celles que l'utilisatrice a aimées : à garder telles quelles. */
-const PREMIERES = {points:[[-14.46,14.25,-12.84],[4.05,15.12,-16.65],[17.24,12.49,-9.93],[15.84,12.99,6.27],[3.7,10.1,10.59],[-5.92,10.44,8.02],[-8.65,7.49,0.51],[-4.71,7.86,-4.43],[0.15,5.05,-7.28],[10.43,5.66,-4.18],[12.95,3.18,3.65],[4.51,4.79,11.87],[-10.88,8.15,12.25],[-23.43,11.65,2.24]],boosters:[1.092,12.588]};
-const depart = () => genre === 'pieces' ? { pieces: [...PREMIER] } : genre === 'horloge' ? Circuit.hasardLong(Jeu.alea(GRAINE), courbeDe) : copie(PREMIERES);
-const auHasard = () => genre === 'pieces' ? Circuit.hasardPieces(Math.random) : Circuit.hasard(Math.random, courbeDe);
-/* Trouver un grand circuit prend parfois plusieurs secondes : un ouvrier (Worker) en prépare toujours un d'avance, sans figer la bille. */
-const GRAINE = 77; let ouvrier = null, reserve = null, attendu = false;
-function prepare() {
-  if (reserve || ouvrier) return;
-  try {
-    const url = URL.createObjectURL(new Blob([$('logique').textContent, '\npostMessage(Circuit.hasardLong(Math.random, Circuit.courbe));'], { type: 'text/javascript' })), fini = () => { ouvrier.terminate(); URL.revokeObjectURL(url); ouvrier = null; };
-    ouvrier = new Worker(url); ouvrier.onmessage = e => { reserve = e.data; fini(); if (attendu) grandCircuit(); }; ouvrier.onerror = () => { fini(); if (attendu) { reserve = Circuit.hasardLong(Math.random, courbeDe); grandCircuit(); } };
-  } catch (e) { ouvrier = null; reserve = Circuit.hasardLong(Math.random, courbeDe); }
-}
-function grandCircuit() {
-  if (!reserve) { attendu = true; dit('Je dessine un nouveau circuit…', 20); prepare(); if (!reserve) return; }
-  const c = reserve; reserve = null; attendu = false; tait(); if (genre === 'horloge') nouveau(c); setTimeout(prepare, 1500);
-}
-function lisCircuit() { let c = null; try { c = JSON.parse(localStorage.getItem(CLES[genre])); } catch (e) {}
-  if (genre === 'horloge' && c && !c.loopings) c = null;        // grand circuit d'avant les loopings : on repart sur un plus varié
-  return (genre === 'pieces' ? Circuit.nettoiePieces(c) : Circuit.nettoie(c, genre === 'horloge')) || depart(); }
-function choisit() { videGaine(surChoix); if (sel && sel.quoi === 'piece') gaine(surChoix, piste.s[sel.i], piste.s[sel.i + 1]); else if (sel && sel.quoi === 'looping') gaine(surChoix, piste.boucles[sel.i].a, piste.boucles[sel.i].b); }
-/* Passe du créateur aux montagnes russes et retour. Chaque genre garde son propre circuit enregistré. */
-function changeGenre(g) { garde(); genre = g; histoire = []; sel = null; if (jeu.mode === 'suivi') edite(); change(lisCircuit()); cadre(true); }
-/* L'horloge a son propre circuit ; en sortant, on retrouve celui qu'on modifiait. */
-function entreHorloge() {
-  if (genre !== 'horloge') { garde(); try { localStorage.setItem(CLES.avant, genre); } catch (e) {} genre = 'horloge'; }
-  histoire = []; sel = null; circuit = lisCircuit(); construit(); garde(); lance(true); setTimeout(prepare, 1500);
-}
-function sortHorloge() { garde(); genre = 'libre'; try { if (localStorage.getItem(CLES.avant) === 'pieces') genre = 'pieces'; } catch (e) {} circuit = lisCircuit(); construit(); garde(); edite(); cadre(false); retour = null; orbite.enabled = true; }
-function nouveau(c) {
-  if (!c) return dit('Pas trouvé de circuit qui roule, réessaie.');
-  if (genre !== 'horloge') memo(); sel = null; change(c);
-  if (jeu.mode === 'suivi') lance(true); else cadre(true);
-}
-window.save = garde;                                           // pwa.js l'appelle avant de recharger la page
-
-/* ── Interface ── */
-let finMessage = 0;
-/* Caméra fixe pendant que la bille roule : tout le circuit à l'écran, plus rien ne bouge tout seul, OrbitControls garde la main comme en édition. */
-let fixe = false; try { fixe = localStorage.getItem('circuitNeonFixe') === '1'; } catch (e) {}
-function dit(texte, duree = 3.5) { $('message').textContent = texte; $('message').classList.add('la'); finMessage = duree; }
-function tait() { $('message').classList.remove('la'); finMessage = 0; }
-function majBoutons() {
-  const ed = jeu.mode === 'edition';
-  $('b-mode').innerHTML = ed ? MT.icon('play') + 'Lancer la bille' : MT.icon('pencil-simple') + 'Mode édition';
-  const pc = genre === 'pieces'; $('outils').hidden = !ed || pc; $('palette').hidden = $('actions').hidden = !ed || !pc; $('aide').hidden = !ed; $('ligne').hidden = ed; $('vitesse').hidden = jeu.horloge;
-  $('b-camera').innerHTML = MT.icon('video-camera') + (fixe ? 'Suivre la bille' : 'Caméra fixe'); $('b-camera').setAttribute('aria-pressed', fixe);
-  $('genres').hidden = !ed; $('g-libre').setAttribute('aria-pressed', !pc); $('g-pieces').setAttribute('aria-pressed', pc); $('b-vide').hidden = !pc;
-  $('b-horloge').hidden = genre === 'horloge'; $('horloge').hidden = !jeu.horloge;
-  $('b-annule').disabled = $('b-annulep').disabled = !histoire.length;
-  if (pc) {
-    const q = sel && circuit.pieces[sel.i]; $('b-supprp').disabled = circuit.pieces.length < 2; $('b-retourne').disabled = !q || !Circuit.PIECES[q].miroir;
-    [...$('palette').children].forEach(b => { b.disabled = circuit.pieces.length >= Circuit.MAX_PIECES; });
-    $('aide').textContent = nbChocs ? 'En rouge : ces pièces se rentrent dedans' : sel ? 'La prochaine pièce ira juste après celle-ci' : piste.ouverte ? 'Touche une pièce pour l\'ajouter au bout' : 'Boucle fermée ! Touche le rail pour changer une pièce';
-    return;
-  }
-  $('b-point').disabled = circuit.points.length >= Circuit.MAX_POINTS; $('b-booster').disabled = circuit.boosters.length >= Circuit.MAX_BOOSTERS; $('b-looping').disabled = (circuit.loopings || []).length >= Circuit.MAX_LOOPINGS;
-  $('b-suppr').disabled = !sel || sel.quoi === 'rail' || (sel.quoi === 'point' && circuit.points.length <= Circuit.MIN_POINTS);
-  $('aide').textContent = !sel ? 'Touche un point, un booster ou le rail' : sel.quoi === 'point' ? 'Glisse le point à plat, la flèche règle sa hauteur' : sel.quoi === 'booster' ? 'Glisse le booster le long du rail' : sel.quoi === 'looping' ? 'Ce looping demande de l\'élan : une descente ou un booster avant' : 'Ajoute ici un point, un booster ou un looping';
-}
-/* Au doigt levé plutôt qu'au clic : Chromium avale parfois le clic d'un toucher qui suit de près un glisser (vécu : La Bille de Minuit). */
-function appui(id, f) {
-  const b = typeof id === 'string' ? $(id) : id; let bas = false;
-  b.addEventListener('pointerdown', e => { bas = e.button === 0; });
-  b.addEventListener('pointerup', e => { const r = b.getBoundingClientRect(); if (bas && !b.disabled && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) f(); bas = false; });
-  b.addEventListener('click', e => { if (e.detail === 0 && !b.disabled) f(); });   // clavier
-}
-/* Palette. Pictos : le rail vu comme deux tiges (un trait épais, vidé au milieu) ; propres au jeu, donc dessinés ici. */
-const rail = d => `<path class="a" d="${d}"/><path class="b" d="${d}"/>`;
-const PALETTE = [['droite', 'Droite', rail('M7 31L43 9')], ['virage-g', 'Gauche', rail('M34 36V24Q34 11 21 11H8')], ['virage-d', 'Droite', rail('M16 36V24Q16 11 29 11H42')], ['descente', 'Descente', rail('M6 10C24 10 24 30 44 30')], ['montee', 'Montée', rail('M6 30C24 30 24 10 44 10')], ['bosse', 'Bosse', rail('M5 29C16 29 17 11 25 11S34 29 45 29')],
-  ['looping', 'Looping', rail('M5 34H25A13 13 0 1 0 12 21C12 30 20 34 28 34H45')], ['spirale-g', 'Spirale G', rail('M42 6C8 2 4 14 24 16S46 26 24 27S6 34 14 36')], ['spirale-d', 'Spirale D', rail('M8 6C42 2 46 14 26 16S4 26 26 27S44 34 36 36')],
-  ['tube', 'Tube', rail('M8 29L42 11') + '<path class="d" d="M10 19L36 5M16 37L42 23"/><ellipse class="d" cx="13" cy="28" rx="5" ry="10" transform="rotate(-28 13 28)"/><ellipse class="d" cx="39" cy="14" rx="5" ry="10" transform="rotate(-28 39 14)"/>'], ['booster', 'Booster', rail('M7 31L43 9') + '<ellipse class="c" cx="25" cy="20" rx="8" ry="15" transform="rotate(-28 25 20)"/>']];
-PALETTE[0][1] = 'Tout droit';
-const avecPiece = nom => { const i = sel ? sel.i + 1 : circuit.pieces.length, l = [...circuit.pieces]; l.splice(i, 0, nom); return { l, i }; };
-PALETTE.forEach(([nom, titre, dessin]) => {
-  const b = document.createElement('button'); b.innerHTML = `<svg viewBox="0 0 50 40" aria-hidden="true">${dessin}</svg>${titre}`; b.dataset.piece = nom; $('palette').append(b);
-  appui(b, () => {
-    if (jeu.mode !== 'edition') return; const { l, i } = avecPiece(nom), auBout = !sel; memo(); sel = auBout ? null : { quoi: 'piece', i }; change({ pieces: l }); recadre();
-    if (nbChocs) dit('Cette pièce en touche une autre (en rouge). La bille passe quand même.', 4); else if (!piste.ouverte) dit('Boucle fermée : la bille tournera sans fin si elle a assez d\'élan.', 4);
-  });
-  b.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse' || b.disabled) return; videGaine(surApercu); const { l, i } = avecPiece(nom), p = Circuit.assemble(l); gaine(surApercu, p.s[i], p.s[i + 1], p); });
-  b.addEventListener('pointerleave', () => videGaine(surApercu));
-});
-appui('b-supprp', () => { memo(); const i = sel ? sel.i : circuit.pieces.length - 1; sel = sel && i > 0 ? { quoi: 'piece', i: i - 1 } : null; change({ pieces: circuit.pieces.filter((_, k) => k !== i) }); });
-appui('b-retourne', () => { if (!sel) return; memo(); change({ pieces: circuit.pieces.map((q, k) => k === sel.i ? Circuit.PIECES[q].miroir : q) }); recadre(); });
-appui('b-annulep', () => annule());
-for (const g of ['libre', 'pieces']) appui('g-' + g, () => { if (genre !== g) changeGenre(g); });
-appui('b-vide', () => { $('reglages').hidden = true; if (jeu.mode === 'suivi') edite(); nouveau({ pieces: ['droite'] }); });
-appui('b-mode', () => jeu.mode === 'edition' ? lance() : genre === 'horloge' ? sortHorloge() : edite());
-appui('b-horloge', entreHorloge);
-appui('b-camera', () => { fixe = !fixe; try { localStorage.setItem('circuitNeonFixe', fixe ? '1' : '0'); } catch (e) {} if (fixe) cadre(true); else suitBille(); majBoutons(); });
-appui('b-hasard', () => { if (genre === 'horloge') grandCircuit(); else nouveau(auHasard()); });
-const ici = () => {                                            // où ajouter : la sélection, sinon le rail le plus proche du centre de l'écran
-  if (sel) return sel.quoi === 'rail' ? sel.s : sel.quoi === 'booster' ? piste.boosters[sel.i] + 5 : sel.quoi === 'looping' ? piste.boucles[sel.i].a - 5 : piste.sDe(sel.i + .5);
-  return railProche(ecran.w / 2, ecran.h * .45).s;
-};
-appui('b-point', () => {
-  const s = ici(), u = piste.uDe(s), i = Math.floor(u); memo(); enV(piste.pos, s, P);
-  const c = Circuit.insere(circuit, u, P.toArray().map(v => Math.round(v * 100) / 100)); sel = { quoi: 'point', i: i + 1 }; change(c);
-});
-appui('b-booster', () => {
-  const s = mod(ici(), piste.L);
-  if (piste.boosters.some(b => Math.abs(ecart(b, s, piste.L)) < Circuit.ECART_BOOSTERS)) return dit('Il y a déjà un booster juste là.');
-  memo(); circuit.boosters.push(piste.uDe(s)); sel = { quoi: 'booster', i: circuit.boosters.length - 1 }; change();
-});
-appui('b-looping', () => {
-  const s = mod(ici(), piste.L), l = circuit.loopings || [];
-  if (piste.boucles.some(q => s > q.a - 9 && s < q.b + 9)) return dit('Il y a déjà un looping juste là.');
-  memo(); circuit.loopings = [...l, [Math.round(piste.uDe(s) * 1000) / 1000 % circuit.points.length, 2.6]]; sel = { quoi: 'looping', i: l.length }; change(); recadre();
-});
-appui('b-suppr', () => {
-  if (!sel || sel.quoi === 'rail') return;
-  memo(); const c = sel.quoi === 'point' ? Circuit.retire(circuit, sel.i) : { ...circuit, [sel.quoi + 's']: circuit[sel.quoi + 's'].filter((_, i) => i !== sel.i) };
-  sel = null; change(c);
-});
-function annule() { if (!histoire.length) return; sel = null; change(histoire.pop()); recadre(); }
-appui('b-annule', annule);
-appui('b-reglages', () => { $('reglages').hidden = false; });
-appui('b-ferme', () => { $('reglages').hidden = true; });
-// pointerdown et pas click : au doigt, le clic qui suit l'ouverture tombe sur le voile et refermait aussitôt la fenêtre.
-$('reglages').addEventListener('pointerdown', e => { if (e.target === $('reglages')) $('reglages').hidden = true; });
-appui('b-depart', () => { $('reglages').hidden = true; if (genre === 'horloge') sortHorloge(); nouveau(depart()); });
-if (MT.hub) { appui('b-hub', MT.hub); appui('b-maj', MT.refresh); } else { $('b-hub').style.visibility = 'hidden'; $('b-maj').hidden = true; }   // fichier seul, hors du site
-$('version').textContent = 'Version ' + VERSION;
-addEventListener('keydown', e => {
-  if (e.key === 'Escape') $('reglages').hidden = true;
-  else if (jeu.mode !== 'edition') return;
-  else if (e.key === 'Delete' || e.key === 'Backspace') { const b = $(genre === 'pieces' ? 'b-supprp' : 'b-suppr'); if (!b.disabled) b.click(); }
-  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); annule(); }
-});
-
-/* ── Doigt et souris en édition. Écouteurs posés AVANT OrbitControls, qui voit donc `enabled = false` quand on attrape quelque chose. ── */
-const ecran = { w: 1, h: 1 }, rayon = new THREE.Raycaster(), plan = new THREE.Plane(), touche = V(0, 0, 0);
-let prise = null, geste = null, aRefaire = false;
-const lieu = e => { const r = toile.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * ecran.w, (e.clientY - r.top) / r.height * ecran.h]; };
-const projette = v => { a1.copy(v).project(camera); return a1.z > 1 ? null : [(a1.x + 1) / 2 * ecran.w, (1 - a1.y) / 2 * ecran.h]; };
-const loin = (v, x, y) => { const p = projette(v); return p ? Math.hypot(p[0] - x, p[1] - y) : 1e9; };
-function surPlan(x, y) { rayon.setFromCamera({ x: x / ecran.w * 2 - 1, y: 1 - y / ecran.h * 2 }, camera); return rayon.ray.intersectPlane(plan, touche); }
-function railProche(x, y, autour) {
-  let mieux = { s: 0, d: 1e9 };
-  for (let i = 0; i < piste.N; i++) {
-    const s = i * piste.ds; if (autour !== undefined && Math.abs(ecart(s, autour, piste.L)) > 10) continue;
-    const d = loin(a2.fromArray(piste.pos, i * 3), x, y); if (d < mieux.d) mieux = { s, d };
-  }
-  return mieux;
-}
-function vise(x, y, large) {
-  if (poignee.visible && loin(a2.copy(poignee.position), x, y) < large + 6) return { quoi: 'hauteur', i: sel.i };
-  /* Le plus proche gagne ; ce qui est déjà sélectionné a l'avantage (un booster est souvent collé à un point). */
-  let m = null, dm = large;
-  const essaie = (quoi, i, v) => { const d = loin(v, x, y) - (sel && sel.quoi === quoi && sel.i === i ? 12 : 0); if (d < dm) { dm = d; m = { quoi, i }; } };
-  circuit.points.forEach((p, i) => essaie('point', i, a2.set(...p)));
-  groupeBoosters.children.forEach((g, i) => essaie('booster', i, a2.copy(g.position)));
-  return m;
-}
-toile.addEventListener('pointerdown', e => {
-  if (jeu.mode !== 'edition' || retour || prise) return;
-  if (!e.isPrimary || e.button !== 0) { geste = null; return; }
-  const [x, y] = lieu(e), c = genre === 'pieces' ? null : vise(x, y, e.pointerType === 'mouse' ? 15 : 26);
-  geste = { id: e.pointerId, x, y, bouge: false };
-  if (!c) return;
-  orbite.enabled = false; toile.setPointerCapture(e.pointerId);
-  prise = { ...c, id: e.pointerId, avant: copie(circuit), bouge: false };
-  if (c.quoi !== 'hauteur') { sel = { quoi: c.quoi, i: c.i }; choisit(); majBoutons(); }
-  if (c.quoi !== 'booster') {
-    const p = a2.set(...circuit.points[c.i]);
-    if (c.quoi === 'point') plan.setFromNormalAndCoplanarPoint(HAUT, p);
-    else plan.setFromNormalAndCoplanarPoint(camera.getWorldDirection(a3).setY(0).normalize(), p);
-    prise.dec = surPlan(x, y) ? p.clone().sub(touche) : V(0, 0, 0);
-  }
-});
-toile.addEventListener('pointermove', e => {
-  if (!geste || e.pointerId !== geste.id) return;
-  const [x, y] = lieu(e); if (Math.hypot(x - geste.x, y - geste.y) > (e.pointerType === 'mouse' ? 3 : 8)) geste.bouge = true;
-  if (!prise || !geste.bouge) return;
-  prise.bouge = true;
-  if (prise.quoi === 'booster') {
-    const s = railProche(x, y, piste.boosters[prise.i]).s;
-    if (!piste.boosters.some((b, i) => i !== prise.i && Math.abs(ecart(b, s, piste.L)) < Circuit.ECART_BOOSTERS)) { circuit.boosters[prise.i] = piste.uDe(s); piste.boosters[prise.i] = s; placeBoosters(); }
-    return;
-  }
-  if (!surPlan(x, y)) return;
-  const p = circuit.points[prise.i], { xz, bas, haut } = Circuit.BORNES, r = v => Math.round(v * 100) / 100; touche.add(prise.dec);
-  if (prise.quoi === 'hauteur') p[1] = r(borne(touche.y, bas, haut)); else { p[0] = r(borne(touche.x, -xz, xz)); p[2] = r(borne(touche.z, -xz, xz)); }
-  aRefaire = true;                                             // reconstruit une fois par image, pas une fois par mouvement
-});
-/* Toucher un looping le choisit, toucher le rail ailleurs marque l'endroit. */
-function surRail(s) { const i = piste.boucles.findIndex(q => s > q.a - 1 && s < q.b + 1); return i < 0 ? { quoi: 'rail', s } : { quoi: 'looping', i }; }
-function lache(e) {
-  if (prise && e.pointerId === prise.id) {
-    if (prise.bouge) { histoire.push(prise.avant); aRefaire = false; change(); }
-    prise = null; geste = null; orbite.enabled = jeu.mode === 'edition'; return;
-  }
-  if (geste && e.pointerId === geste.id) {
-    if (!geste.bouge && e.type === 'pointerup' && jeu.mode === 'edition') { const [x, y] = lieu(e), r = railProche(x, y); sel = r.d > 26 ? null : genre === 'libre' ? surRail(r.s) : { quoi: 'piece', i: piste.pieceEn(r.s) }; choisit(); majBoutons(); }
-    geste = null;
-  }
-}
-toile.addEventListener('pointerup', lache); toile.addEventListener('pointercancel', lache);
-const orbite = new OrbitControls(camera, toile);
-orbite.enableDamping = true; orbite.dampingFactor = .09; orbite.minDistance = 8; orbite.maxDistance = 170; orbite.rotateSpeed = .8;
-/* Les trois boutons tournent la vue (gauche dans le vide, molette ou droit n'importe où) ; Maj + glisser la déplace. Au doigt : un doigt tourne, deux zooment et déplacent. */
-orbite.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE };
-toile.addEventListener('contextmenu', e => e.preventDefault());
-function lisZoom() { try { return localStorage.getItem('circuitNeonZoom'); } catch (e) {} }
-/* Dézoomer jusqu'à voir tout le circuit, quelle que soit sa longueur (la vue de suivi est à 8 de la bille). */
-const zoomMax = () => { let m = 0; for (let i = 0; i < piste.N; i += 8) m = Math.max(m, Math.hypot(piste.pos[i * 3] - piste.pos[0], piste.pos[i * 3 + 2] - piste.pos[2])); return Math.max(5, m * 2 / 8 / Math.min(1, camera.aspect)); };
-function zoome(k) { autour.zoom = borne(autour.zoom * k, .4, zoomMax()); try { localStorage.setItem('circuitNeonZoom', autour.zoom.toFixed(3)); } catch (e) {} }
-const colle = () => jeu.mode === 'suivi' && !fixe;               // la caméra est accrochée à la bille
-/* Pendant que la bille roule : glisser tourne autour d'elle, molette ou deux doigts rapprochent. La vue se remet derrière la bille après un moment. */
-const autour = { lacet: 0, tangage: 0, zoom: borne(parseFloat(lisZoom()) || 1, .4, 60), repos: 9, doigts: new Map(), ecart: 0 };
-toile.addEventListener('pointerdown', e => { if (!colle()) return; toile.setPointerCapture(e.pointerId); autour.doigts.set(e.pointerId, lieu(e)); autour.ecart = 0; e.preventDefault(); });
-toile.addEventListener('pointermove', e => {
-  const a = autour.doigts.get(e.pointerId); if (!a || !colle()) return; const b = lieu(e); autour.doigts.set(e.pointerId, b);
-  if (autour.doigts.size === 2) { const [p, q] = [...autour.doigts.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (autour.ecart) zoome(autour.ecart / d); autour.ecart = d; return; }
-  autour.lacet -= (b[0] - a[0]) * .008; autour.tangage = borne(autour.tangage + (b[1] - a[1]) * .006, -1, 1.1); autour.repos = 0;
-});
-for (const n of ['pointerup', 'pointercancel']) toile.addEventListener(n, e => { autour.doigts.delete(e.pointerId); autour.ecart = 0; });
-toile.addEventListener('wheel', e => { if (colle()) { e.preventDefault(); zoome(Math.exp(borne(e.deltaY, -200, 200) * .0012)); } }, { passive: false });
-
-/* ── Caméras ── */
-let retour = null;                                             // trajet de la caméra vers la vue d'édition
-const vueEdition = { p: V(0, 0, 0), c: V(0, 0, 0) }, regard = V(0, 0, 0);
-const reperes = () => { const l = []; for (let i = 0; i < piste.N; i += 5) l.push([piste.pos[i * 3], piste.pos[i * 3 + 1], piste.pos[i * 3 + 2]]); return l; };
-/* Bord gauche utile : la palette occupe la gauche sur grand écran. */
-const murEcran = () => { const b = $('palette'); return !b.hidden && b.offsetWidth < 220 ? 2 * (b.offsetLeft + b.offsetWidth) / ecran.w - 1 : -1; };
-/* Haut utile : sous l'heure en mode horloge, sous le choix du genre en édition. */
-const plafond = () => { const h = jeu.horloge ? $('horloge') : $('genres'); return Math.min(.8, 1 - 2 * Math.max(54, h.offsetTop + h.offsetHeight) / ecran.h - .04); };
-const solEcran = () => 1 - 2 * $('bas').offsetTop / ecran.h;    // haut des boutons, de -1 (bas de l'écran) à 1
-/* Après une pièce ajoutée : on ne bouge la vue que si le circuit en sort, et on garde l'angle choisi. */
-function recadre() { camera.updateMatrixWorld(); const sol = solEcran(); if (retour || !reperes().every(p => { a1.set(...p).project(camera); return a1.z < 1 && a1.x < .93 && a1.x > murEcran() + .05 && a1.y < plafond() + .03 && a1.y > sol; })) cadre(true, true); }
-function cadre(doux, memeAngle) {
-  const l3 = reperes(), boite = new THREE.Box3(); l3.forEach(p => boite.expandByPoint(a1.set(...p)));
-  const c = boite.getCenter(V(0, 0, 0)), vue = new THREE.PerspectiveCamera(55, camera.aspect, .1, 2000);
-  const sens = memeAngle ? (retour ? vueEdition.p.clone().sub(vueEdition.c) : camera.position.clone().sub(orbite.target)).normalize() : V(.55, .62, .85).normalize(), plat = Math.max(.35, Math.hypot(sens.x, sens.z));
-  /* On recule jusqu'à ce que tout le circuit tienne entre la barre du haut et les boutons. */
-  const toit = plafond(), sol = solEcran() + .06, mur = murEcran() + .14, droite = V(sens.z, 0, -sens.x).normalize(); let d = 16;
-  const milieu = c.clone(), etendue = () => {
-    vue.position.copy(c).addScaledVector(sens, d); vue.lookAt(c); vue.updateMatrixWorld();
-    const l = l3.map(p => a1.set(...p).project(vue).toArray()), y = l.map(p => p[1]), x = l.map(p => p[0]);
-    return { g: Math.min(...x), dr: Math.max(...x), haut: Math.max(...y), bas: Math.min(...y), devant: l.every(p => p[2] < 1) };
+    if (k < liste.length) return setTimeout(tranche, 16);
+    // anneaux fixes : boosters roses, portail violet, secondes éteintes
+    const boucle = (g, pts, coul, ep, f) => { g.beginPath(); pts.forEach((p, i) => { if (i) g.lineTo(X(p[0]), Y(p[1])); else g.moveTo(X(p[0]), Y(p[1])); }); g.closePath(); if (f) { g.fillStyle = f; g.fill(); } g.lineWidth = ep; g.strokeStyle = coul; g.stroke(); };
+    d.boosters.forEach(b => { boucle(r, b, '#ff4fb4', gros * 1.3, 'rgba(255,79,180,.16)'); boucle(r, b, '#ffd3ec', gros * .4); });
+    boucle(r, d.portail, '#a970ff', gros * 1.9, 'rgba(154,92,255,.2)'); boucle(r, d.portail, '#efe2ff', gros * .6);
+    d.anneaux.forEach(a => boucle(r, a, '#1d6f86', gros));
+    // halo : les rails réduits de moitié en moitié, puis ragrandis pareil (flou doux, sans filtre)
+    const petit = (src, l, h) => { const q = document.createElement('canvas'); q.width = Math.max(1, l | 0); q.height = Math.max(1, h | 0); q.getContext('2d').drawImage(src, 0, 0, q.width, q.height); return q; }, etages = [cr];
+    for (let i = 0; i < 5; i++) { const q = etages[i]; etages.push(petit(q, q.width / 2, q.height / 2)); }
+    x.globalCompositeOperation = 'lighter';
+    [[3, .5], [5, .8]].forEach(([i, fort]) => { let q = etages[i]; for (let j = i - 1; j > 0; j--) q = petit(q, etages[j].width, etages[j].height); x.globalAlpha = fort; x.drawImage(q, 0, 0, L, H); });
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(cr, 0, 0, L, H);
+    // secondes allumées : une petite image par anneau, qu'on montre au passage de la bille
+    const police = Math.max(H * .034, 15);
+    d.anneaux.forEach((a, i) => {
+      const xs = a.map(p => X(p[0])), ys = a.map(p => Y(p[1])), m = H * .05, bx = Math.min(...xs) - m, by = Math.min(...ys) - m - police, [ca, g] = toileDe(Math.max(...xs) - bx + m, Math.max(...ys) - by + m);
+      g.translate(-bx, -by); g.shadowColor = '#35d8ff'; g.shadowBlur = H * .03 * Q; boucle(g, a, '#35d8ff', gros * 2.1, 'rgba(53,216,255,.25)'); boucle(g, a, '#35d8ff', gros * 2.1); g.shadowBlur = 0; boucle(g, a, '#eafcff', gros * .8);
+      const tx = (Math.min(...xs) + Math.max(...xs)) / 2, ty = Math.min(...ys) - police * .62; g.font = '700 ' + police + 'px Quicksand, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = police * .22; g.strokeStyle = 'rgba(7,6,20,.8)'; g.strokeText((i + 1) * 10, tx, ty); g.shadowColor = '#12b8ff'; g.shadowBlur = police * .4 * Q; g.fillStyle = '#d8f8ff'; g.fillText((i + 1) * 10, tx, ty);
+      ca.className = 'anneau'; ca.style.left = bx + 'px'; ca.style.top = by + 'px'; el.appendChild(ca); s.anneaux.push(ca);
+    });
+    fini(s);
   };
-  for (; d < 600; d *= 1.06) {
-    c.copy(milieu);                                              // centrer en hauteur change la perspective : on ajuste puis on revérifie
-    for (let k = 0; k < 3; k++) { const e = etendue(), u = d * Math.tan(55 * Math.PI / 360); c.y += borne(((e.haut + e.bas) / 2 - (toit - .04 + sol) / 2) * u / plat, -d, d); c.addScaledVector(droite, borne(((e.g + e.dr) / 2 - (.86 + mur) / 2) * u * camera.aspect, -d, d)); }
-    const e = etendue(); if (e.devant && e.g > mur - .03 && e.dr < .89 && e.haut < toit && e.bas > sol - .04) break;
-  }
-  orbite.maxDistance = Math.max(170, d * 2);
-  vueEdition.c.copy(c); vueEdition.p.copy(c).addScaledVector(sens, d);
-  if (doux) { retour = { t: 0, p: camera.position.clone(), c: (jeu.mode === 'edition' ? orbite.target : regard).clone() }; orbite.enabled = false; }
-  else { camera.position.copy(vueEdition.p); orbite.target.copy(c); }
-}
-/* Vue de suivi : en arrière, un peu de côté et au-dessus, le regard devant la bille. Dans un looping, la caméra reste dehors et le regarde de
-   côté : collée derrière la bille, elle ferait la culbute avec elle. */
-const cote = V(0, 0, 0), recul = V(0, 0, 0);
-function cible(p, c) {
-  const etroit = Math.min(1, camera.aspect), s = piste.ouverte ? jeu.b.d : mod(piste.depart + jeu.b.d, piste.L), i = genre === 'pieces' ? piste.pieceEn(s) : -1;
-  const boucle = piste.boucles && piste.boucles.find(q => s > q.a - 2 && s < q.b + 2);
-  if (boucle || (i >= 0 && circuit.pieces[i] === 'looping')) {
-    let dx, dz, k = 1.35 - .35 * etroit;                       // (dx, dz) : sens d'entrée
-    if (boucle) { const [x, , z] = boucle.sens, h = Math.hypot(x, z) || 1; dx = x / h; dz = z / h; k *= boucle.r / Circuit.BOUCLE; c.set(...boucle.centre); }
-    else { const e = piste.entrees[i], a = e.cap * Math.PI / 2; dx = Math.sin(a); dz = Math.cos(a); c.set(e.x + dx * 4, e.y + Circuit.BOUCLE, e.z + dz * 4); }
-    p.copy(c); p.x += (-dx * 5 + dz * 6.5) * k; p.z += (-dz * 5 - dx * 6.5) * k; p.y += 1.2; c.lerp(bille.position, .55);
-  } else {
-    cote.crossVectors(T, HAUT).normalize().negate();
-    p.copy(bille.position).addScaledVector(T, -7.4).addScaledVector(cote, -(1.4 + 1.9 * etroit)).addScaledVector(HAUT, 3.5);
-    c.copy(bille.position).addScaledVector(T, 3.6).addScaledVector(HAUT, .1);
-  }
-  const tourne = Math.abs(autour.lacet) + Math.abs(autour.tangage) > .001;
-  if (tourne || autour.zoom !== 1) {
-    recul.copy(p).sub(bille.position).multiplyScalar(autour.zoom).applyAxisAngle(HAUT, autour.lacet);
-    cote.crossVectors(recul, HAUT).normalize(); const pente = Math.asin(borne(recul.y / recul.length(), -1, 1)); recul.applyAxisAngle(cote, borne(autour.tangage + pente, -1.2, 1.4) - pente);
-    p.copy(bille.position).add(recul); c.lerp(bille.position, borne(Math.abs(autour.lacet) + Math.abs(autour.tangage), 0, 1));
-  }
+  setTimeout(tranche, 0); return s;                             // jamais tout de suite : l'appelant range d'abord la valeur rendue
 }
 
-function remetBille() { jeu.b = Circuit.bille(piste); jeu.minute = null; jeu.reste = 0; jeu.recul = false; jeu.arret = 0; trace.length = 0; placeBille(); }
-function placeBille() { repere(piste.depart + jeu.b.d); bille.position.copy(P).addScaledVector(N, ASSISE); }
-function suitBille() { retour = null; orbite.enabled = false; Object.assign(autour, { lacet: 0, tangage: 0, repos: 9, ecart: 0 }); autour.doigts.clear(); }
-function lance(neuf) {
-  if (jeu.mode === 'edition') { if (!retour) { vueEdition.p.copy(camera.position); vueEdition.c.copy(orbite.target); } regard.copy(orbite.target); }
-  jeu.horloge = genre === 'horloge'; if (jeu.horloge) jeu.touche = jeu.t;
-  jeu.table = jeu.horloge ? Circuit.horaire(piste) : null; jeu.rythme = jeu.horloge ? jeu.table.T / 60 : 1; DUREE = .75 / Math.min(1, jeu.rythme);
-  if (jeu.horloge) { ecritHeure(maintenant()); jeu.dizaine = dizaine(maintenant()); }                    // avant le cadrage, qui se cale sous l'heure
-  jeu.mode = 'suivi'; suitBille(); prise = null; geste = null; sel = null; choisit(); videGaine(surApercu); surChoc.visible = false; groupeEdition.visible = false; tait(); remetBille(); majBoutons();
-  placeSecondes10();
-  if (fixe) { orbite.enabled = true; if (neuf) cadre(true, true); else recadre(); }   // depuis l'édition, la vue ne bouge que si le circuit en sort
+/* ── La bille et sa traînée : une petite toile qui se déplace, redessinée à chaque image ── */
+let toileB, xb, cote, spriteB, haloB, rb;
+function prepareBille() {
+  const vieille = $('bille'); rb = Math.max(H * .0125, scene.d.R * scene.e * 1.15); cote = Math.ceil(rb * 26); [toileB, xb] = toileDe(cote, cote); toileB.id = 'bille'; vieille.replaceWith(toileB);
+  const t = rb * 2, [c, x] = toileDe(t, t); x.beginPath(); x.arc(rb, rb, rb, 0, TAU); x.clip(); x.fillStyle = '#4aa6ec'; x.fillRect(0, 0, t, t);
+  ['#c9f2ff', '#ff8fd2', '#e8fbff', '#7f7bff', '#ffd0ee', '#9be4ff'].forEach((q, i) => { const a = i * 2.4, u = rb + Math.cos(a) * rb * .55, v = rb + Math.sin(a) * rb * .55, g = x.createRadialGradient(u, v, 0, u, v, rb * .75); g.addColorStop(0, q); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, t, t); });
+  x.lineWidth = rb * .1; x.strokeStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(rb + Math.cos(i * 1.7) * rb * .8, rb + Math.sin(i * 1.7) * rb * .8, rb * .8, i, i + 1.9); x.stroke(); } spriteB = c;
+  const h = rb * 5, [k, y] = toileDe(h * 2, h * 2), g = y.createRadialGradient(h, h, 0, h, h, h); g.addColorStop(0, 'rgba(150,130,255,.95)'); g.addColorStop(.25, 'rgba(110,80,255,.5)'); g.addColorStop(.6, 'rgba(90,60,230,.13)'); g.addColorStop(1, 'rgba(80,50,220,0)'); y.fillStyle = g; y.fillRect(0, 0, h * 2, h * 2); haloB = k;
 }
-function edite() {
-  const cale = jeu.recul || jeu.arret ? piste.depart + jeu.b.loin - (genre === 'libre' ? 4 : 0) : null;   // la bille a calé : on montre où mettre le booster
-  jeu.mode = 'edition'; jeu.horloge = false; placeSecondes10(); jeu.rythme = 1; DUREE = .75; groupeEdition.visible = true; tait(); remetBille();
-  if (cale === null) sel = null;
-  else if (genre === 'libre') { const s = mod(cale, piste.L), q = piste.boucles.find(q => s > q.a - 5 && s < q.b + 2); sel = { quoi: 'rail', s: mod(q ? q.a - 6 : s, piste.L) }; }
-  else { const i = Circuit.avantCale(piste, piste.ouverte ? cale : mod(cale, piste.L)); sel = i < 0 ? null : { quoi: 'piece', i }; }
-  choisit();
-  if (fixe && !retour) { vueEdition.p.copy(camera.position); vueEdition.c.copy(orbite.target); }
-  retour = { t: 0, p: camera.position.clone(), c: regard.clone() }; orbite.enabled = false; majBoutons(); if (fixe) cadre(true, true);
-  if (cale !== null && sel) $('aide').textContent = 'Un booster ici aiderait la bille à monter';
+const ici = [0, 0], BRINS = [['#7a4dff', 1.5, 0, 0, .5], ['#35d8ff', .5, .62, 0, .95], ['#ff4fb4', .5, .62, Math.PI, .95]], POINTS = 22, DUREE = 1.1, tx = new Float32Array(POINTS), ty = new Float32Array(POINTS);
+function lieu(f, r) { const c = scene.d.chemin, n = c.length / 3 - 1, x = (f - Math.floor(f)) * n, i = Math.min(n - 1, Math.floor(x)), w = x - i; r[0] = scene.X(c[i * 3] + (c[i * 3 + 3] - c[i * 3]) * w); r[1] = scene.Y(c[i * 3 + 1] + (c[i * 3 + 4] - c[i * 3 + 1]) * w); return r; }
+function poseBille(t) {
+  const f = t / 60000, m = cote / 2; for (let i = 0; i < POINTS; i++) { lieu(f - i / (POINTS - 1) * DUREE / 60, ici); tx[i] = ici[0]; ty[i] = ici[1]; }
+  const x0 = tx[0], y0 = ty[0]; toileB.style.transform = 'translate3d(' + (x0 - m).toFixed(1) + 'px,' + (y0 - m).toFixed(1) + 'px,0)';
+  xb.clearRect(0, 0, cote, cote); xb.globalAlpha = 1; xb.drawImage(haloB, m - rb * 5, m - rb * 5, rb * 10, rb * 10); xb.globalCompositeOperation = 'lighter'; xb.lineCap = 'round';
+  for (const [coul, ep, ecart, phase, fort] of BRINS) {
+    xb.strokeStyle = coul; let px = m, py = m;
+    for (let i = 1; i < POINTS; i++) { const dx = tx[i - 1] - tx[i], dy = ty[i - 1] - ty[i], l = Math.hypot(dx, dy) || 1, a = i / (POINTS - 1), o = Math.sin(phase + (f * 60 - a * DUREE) * 7) * ecart * rb * Math.min(1, i / 4), nx = tx[i] - x0 + m - dy / l * o, ny = ty[i] - y0 + m + dx / l * o; xb.globalAlpha = fort * Math.pow(1 - a, 1.5); xb.lineWidth = Math.max(.8, rb * ep * (1 - a * .7)); xb.beginPath(); xb.moveTo(px, py); xb.lineTo(nx, ny); xb.stroke(); px = nx; py = ny; }
+  }
+  xb.globalCompositeOperation = 'source-over'; xb.globalAlpha = 1; xb.save(); xb.translate(m, m); xb.rotate(f * 60 * 2.2 % TAU); xb.drawImage(spriteB, -rb, -rb, rb * 2, rb * 2); xb.restore();
 }
 
-/* ── Mode horloge : un tour par minute, calé sur l'heure de l'appareil ── */
-let decalage = Date.now() - performance.now();
-/* performance.now() avance sans saccade ; on le recale sur l'heure dès qu'il s'en écarte (veille, changement d'heure). */
-function maintenant() { const t = performance.now() + decalage, vrai = Date.now(); if (Math.abs(t - vrai) > 40) { decalage += vrai - t; return vrai; } return t; }
-const toileHeure = document.createElement('canvas'); toileHeure.width = 512; toileHeure.height = 192;
-const enseigne = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(toileHeure), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: couleur(0xffffff, .8) })); enseigne.scale.set(6.4, 2.4, 1); scene.add(enseigne);
-function ecritHeure(t) {
-  const d = new Date(t), h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); $('heure').textContent = h; $('heure').dateTime = h;
-  const x = toileHeure.getContext('2d'); x.clearRect(0, 0, 512, 192); x.font = '700 150px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#9a5cff'; x.shadowBlur = 14; x.fillStyle = '#a8ecff'; x.fillText(h, 256, 100); x.fillText(h, 256, 100); enseigne.material.map.needsUpdate = true;
+/* ── Circuit suivant, préparé d'avance ── */
+function montre(s) { const vieux = scene; scene = s; $('scenes').appendChild(s.el); prepareBille(); allume = -1; void s.el.offsetWidth; s.el.classList.add('la'); if (vieux) { setTimeout(() => { vieux.el.remove(); }, 1500); } }
+const rapport = () => zone.l / zone.h, pret = () => prepare(Circuit, PRETS[rang = (rang + 1 + Math.floor(Math.random() * (PRETS.length - 1))) % PRETS.length], rapport());
+function prepareSuivant() {
+  if (suivante || enCours || ouvrier) return; const recu = d => { enCours = dessine(d, s => { enCours = null; suivante = s; }); };
+  try {
+    const url = URL.createObjectURL(new Blob([texteLogique, '\n', prepare.toString(), '\npostMessage(prepare(Circuit, Circuit.hasardLong(Math.random, Circuit.courbe), ' + rapport() + '));'], { type: 'text/javascript' })), w = ouvrier = new Worker(url), garde = setTimeout(() => { if (ouvrier === w) { fin(); recu(pret()); } }, 90000), fin = () => { clearTimeout(garde); w.terminate(); URL.revokeObjectURL(url); if (ouvrier === w) ouvrier = null; };
+    w.onmessage = e => { fin(); recu(e.data); }; w.onerror = () => { fin(); recu(pret()); };
+  } catch (e) { ouvrier = null; recu(pret()); }
 }
-/* Un anneau cyan, avec son chiffre, là où la bille passe à :10, :20… :50. Éteint et sans chiffre, il s'allume au passage de la bille et le reste jusqu'à la minute
-   suivante. Le portail de départ fait le :00. Les boosters rapetissent et sont tous roses, pour ne pas s'y mêler. */
-const secondes10 = [10, 20, 30, 40, 50].map(s => {
-  const g = anneau(CYAN, 2.6), c = document.createElement('canvas'); c.width = 128; c.height = 96; g.scale.setScalar(1.3); g.visible = false; g.userData.allume = 0;
-  const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, color: couleur(0xffffff, .9) })); n.visible = false; scene.add(g, n); return { s, g, c, n };
-});
-function placeSecondes10() {
-  groupeBoosters.children.forEach((g, i) => { const u = g.userData, rose = jeu.horloge || i % 2; g.scale.setScalar(jeu.horloge ? .8 : 1); u.hex = rose ? ROSE : CYAN; u.force = rose ? 4 : 2.4; u.voile.material.color.copy(couleur(u.hex, .35)); });
-  for (const { s, g, c, n } of secondes10) {
-    g.visible = n.visible = jeu.horloge; if (!jeu.horloge) continue;
-    pose(g, piste.depart + jeu.table.lis(s / 60).d); const x = c.getContext('2d'); x.clearRect(0, 0, 128, 96); x.font = '700 72px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#12b8ff'; x.shadowBlur = 10; x.fillStyle = '#b8f2ff'; x.fillText(s, 64, 50); n.material.map.needsUpdate = true;
-  }
-}
-/* Les chiffres grossissent vus de loin et s'effacent de tout près. */
-function chiffres() { for (const { g, n } of secondes10) { const d = camera.position.distanceTo(g.position), k = borne(d / 32, 1, 5); n.scale.set(1.9 * k, 1.42 * k, 1); n.position.copy(g.position); n.position.y += 1.9 + .75 * k; n.material.opacity = borne((d - 5) / 4, 0, 1) * g.userData.allume; } }
-function gagneMinute() {
-  portail.userData.eclat = arrivee.userData.eclat = 1; for (let i = 0; i < 40; i++) etincelle(12);
-  $('plus').animate(CALME ? [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 0 }] : [{ opacity: 0, transform: 'translateY(26px) scale(.4)' }, { opacity: 1, transform: 'translateY(0) scale(1.35)', offset: .16 }, { opacity: 1, transform: 'translateY(-6px) scale(1)', offset: .6 }, { opacity: 0, transform: 'translateY(-34px) scale(1)' }], { duration: 2200, easing: 'ease-out' });
-  if (!CALME) $('heure').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.28)', filter: 'brightness(1.8)', offset: .2 }, { transform: 'scale(1)' }], { duration: 800, easing: 'ease-out' });
-}
-/* Place la bille d'après l'heure. Rend faux si la bille vient de sauter (arrivée au portail, retour de veille). */
-function suitHeure() {
-  const b = jeu.b, t = maintenant(), minute = Math.floor(t / 60000), f = t / 60000 - minute, ici = jeu.table.lis(f), avant = jeu.minute;
-  jeu.minute = minute; $('minute').style.transform = `scaleX(${f.toFixed(4)})`;
-  const tours = piste.ouverte ? 0 : (avant === null ? 0 : Math.floor(b.d / piste.L + 1e-9) + minute - avant), d = tours * piste.L + ici.d, saut = avant === null || Math.abs(d - b.d) > 6;
-  b.d = b.loin = d; b.v = ici.v; b.pousse = piste.boosters.findIndex(q => Math.abs(ecart(mod(piste.depart + d, piste.L), q, piste.L)) < 1.6);
-  const dix = Math.floor(f * 6); if (!saut && dix !== jeu.dix && dix) { secondes10[dix - 1].g.userData.eclat = 1; for (let i = 0; i < 14; i++) etincelle(8); } jeu.dix = dix; secondes10.forEach(({ g }, i) => { g.userData.allume = dix > i ? 1 : 0; });
-  if (minute !== avant) { ecritHeure(t); if (avant !== null && minute === avant + 1) jeu.gagne = true; }
-  return !saut;
-}
-/* Sans toucher à rien, les boutons s'effacent : il ne reste que l'heure et la bille. */
-const reveille = () => { jeu.touche = jeu.t; }; for (const n of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(n, reveille, { capture: true, passive: true });
+function change() { if (!suivante) return prepareSuivant(); const s = suivante; suivante = null; montre(s); setTimeout(prepareSuivant, 4000); }
 
-/* ── Une image de jeu ── */
-const axe = V(0, 0, 0), q = new THREE.Quaternion(), pc = V(0, 0, 0), rc = V(0, 0, 0);
-let kmhVu = -1;
-/* La caméra saute avec la bille d'un portail à l'autre, sous un éclair. */
-function traverse() { if (fixe) return; Object.assign(autour, { lacet: 0, tangage: 0 }); cible(camera.position, regard); if (!CALME) $('eclair').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); }
-/* L'horloge change de circuit toutes les 10 minutes rondes (:00, :10…), quand la bille passe au départ. Si le suivant n'est pas prêt, ce sera au passage d'après. */
-const dizaine = t => { const d = new Date(t); return Math.floor((t / 60000 - d.getTimezoneOffset()) / 10); };
-function tourneCircuit() {
-  const t = maintenant(), m = Math.floor(t / 60000), n = dizaine(t);
-  if (jeu.minute === null || m === jeu.minute || n === jeu.dizaine) return;
-  if (!reserve) return prepare();
-  const c = reserve, touche = jeu.touche; reserve = null; nouveau(c); jeu.touche = touche; suitHeure(); placeBille(); jeu.gagne = true; traverse(); setTimeout(prepare, 1500);   // les boutons restent effacés
-}
-function roule(dt) {
-  if (jeu.horloge) tourneCircuit();
-  const b = jeu.b, avantV = b.v; let dAvant = b.d;
-  if (jeu.horloge) {
-    const passage = piste.ouverte && jeu.minute !== null && Math.floor(maintenant() / 60000) !== jeu.minute;
-    if (!suitHeure()) { dAvant = b.d; trace.length = 0; placeBille(); if (passage) { traverse(); } }
-    if (b.pousse >= 0) groupeBoosters.children[b.pousse].userData.eclat = Math.max(.75, groupeBoosters.children[b.pousse].userData.eclat);
-  } else {
-    jeu.reste = Math.min(jeu.reste + dt, .25);
-    while (jeu.reste >= Circuit.PAS) { jeu.reste -= Circuit.PAS; Circuit.avance(b, piste, Circuit.PAS); if (b.pousse >= 0) { const g = groupeBoosters.children[b.pousse].userData; if (g.eclat < .8) for (let i = 0; i < 16; i++) etincelle(9); g.eclat = 1; } }
-    if (piste.ouverte && b.d >= piste.L) { remetBille(); portail.userData.eclat = arrivee.userData.eclat = 1; traverse(); return; }   // portail d'arrivée : la bille ressort au départ
+/* ── Horloge ── */
+let minute = null, dizaine = null, allume = -1, barre = 0, avant = 0, comptees = 0, lentes = 0, moitie = false, tour = 0;
+const deux = v => (v < 10 ? '0' : '') + v;
+function image(ts) {
+  requestAnimationFrame(image); tour++;
+  if (avant && ts - avant < 500) { comptees++; if (ts - avant > 26) lentes++; if (comptees >= 120) { if (lentes > 40) moitie = true; comptees = lentes = 0; } } avant = ts;
+  if (moitie && tour % 2) return;                              // télé qui peine : une image sur deux, régulière, plutôt que des à-coups
+  const t = Date.now(), m = Math.floor(t / 60000);
+  if (m !== minute) {
+    const d = new Date(t), dix = Math.floor((t / 60000 - d.getTimezoneOffset()) / 10); $('heure').textContent = deux(d.getHours()) + ':' + deux(d.getMinutes());
+    if (minute !== null && m === minute + 1 && $('plus').animate) $('plus').animate([{ opacity: 0, transform: 'translateY(.5em) scale(.4)' }, { opacity: 1, transform: 'translateY(0) scale(1.3)', offset: .16 }, { opacity: 1, transform: 'translateY(-.1em) scale(1)', offset: .6 }, { opacity: 0, transform: 'translateY(-.7em) scale(1)' }], { duration: 2200, easing: 'ease-out' });
+    minute = m; if (dizaine === null) dizaine = dix; else if (dix !== dizaine && suivante) { dizaine = dix; change(); } else if (dix !== dizaine) prepareSuivant();
   }
-  placeBille(); if (jeu.gagne) { jeu.gagne = false; gagneMinute(); }
-  /* raccourci : la bille tourne à 35 % de sa vraie vitesse de roulement, sinon le plasma clignote au lieu de tourner. */
-  axe.copy(B).negate(); coeur.quaternion.premultiply(q.setFromAxisAngle(axe, b.v * jeu.rythme * dt / R * .35));
-  /* La traînée se pose tous les FINESSE le long du rail, pas une fois par image : à 30 images/s elle ferait des angles. */
-  const n = Math.min(12, Math.ceil(Math.abs(b.d - dAvant) / FINESSE));
-  for (let i = 1; i <= n; i++) {
-    const d = dAvant + (b.d - dAvant) * i / n; repere(piste.depart + d);
-    trace.unshift({ p: P.clone().addScaledVector(N, ASSISE), n: N.clone(), b: B.clone(), a: d * .8, t: jeu.t - dt * (1 - i / n), f: borne(Math.abs(b.v) / 12, 0, 1.2) });
-  }
-  if (trace.length > TRACE_MAX) trace.length = TRACE_MAX;
-  if (Math.abs(b.v) > 9 && Math.random() < dt * Math.abs(b.v) * 1.6) etincelle(4);
-  if (jeu.horloge) return;
-  if (b.v < -.4 && avantV < 0 && !jeu.recul) { jeu.recul = true; dit('Pas assez d\'élan pour cette montée. Ajoute un booster en mode édition.', 7); }
-  if (jeu.recul && b.v > 0 && b.d >= b.loin - .01) { jeu.recul = false; tait(); }
-  if (b.v === 0) { if ((jeu.arret += dt) > .5 && jeu.arret - dt <= .5 && !jeu.recul) dit('La bille s\'est arrêtée. Ajoute un booster en mode édition.', 7); } else jeu.arret = 0;
+  const s = t % 60000 / 1000, n = Math.floor(s / 10); if (n !== allume) { allume = n; scene.anneaux.forEach((a, i) => a.classList.toggle('la', i < n)); }
+  if (ts - barre > 200) { barre = ts; $('barre').style.transform = 'scaleX(' + (s / 60).toFixed(4) + ')'; }
+  poseBille(t % 60000);
 }
-function suit(dt) {
-  if (!autour.doigts.size && (autour.repos += dt) > 2.5) { const k = Math.exp(-dt * 1.6); autour.lacet = Math.atan2(Math.sin(autour.lacet), Math.cos(autour.lacet)) * k; autour.tangage *= k; }
-  cible(pc, rc); const kp = 1 - Math.exp(-dt * 5.5), kr = 1 - Math.exp(-dt * 9);
-  camera.position.lerp(pc, kp); regard.lerp(rc, kr); camera.lookAt(regard);
-  const voulu = (camera.aspect < 1 ? 66 : 56) + (CALME ? 0 : (jeu.horloge ? 0 : borne(Math.abs(jeu.b.v) - 6, 0, 18) * .6));
-  camera.fov += (voulu - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix();
-}
-function image(dt) {
-  jeu.t += dt; tempsCommun.value = jeu.t;
-  $('ecran').classList.toggle('repos', jeu.horloge && jeu.t - jeu.touche > 5 && $('reglages').hidden);
-  enseigne.visible = jeu.horloge; if (enseigne.visible) { enseigne.position.copy(portail.position); enseigne.position.y += 3.4; enseigne.material.opacity = Math.min(1, Math.max(0, (camera.position.distanceTo(enseigne.position) - 13) / 7)); }
-  if (aRefaire) { aRefaire = false; construit(); remetBille(); }
-  bille.scale.setScalar(jeu.mode === 'suivi' ? borne(camera.position.distanceTo(bille.position) / 40, 1, 3.5) : 1);   // vue de loin, la bille grossit pour rester visible
-  if (jeu.mode === 'suivi') roule(dt);
-  if (colle()) suit(dt);
-  else {
-    if (Math.abs(camera.fov - 55) > .01) { camera.fov += (55 - camera.fov) * (1 - Math.exp(-dt * 6)); camera.updateProjectionMatrix(); }
-    if (retour) {
-      retour.t = Math.min(1, retour.t + dt / (CALME ? .01 : .9)); const k = retour.t * retour.t * (3 - 2 * retour.t);
-      camera.position.lerpVectors(retour.p, vueEdition.p, k); orbite.target.lerpVectors(retour.c, vueEdition.c, k); camera.lookAt(orbite.target);
-      if (retour.t === 1) { retour = null; orbite.enabled = true; orbite.update(); }
-    } else if (orbite.enabled) orbite.update();
-    camera.updateMatrixWorld(); regard.copy(orbite.target); if (jeu.mode === 'edition') majEdition(jeu.t);
-  }
-  dessineTrace(jeu.t); bougeEtincelles(dt);
-  if (jeu.horloge) chiffres();
-  [...groupeBoosters.children, portail, arrivee, ...secondes10.map(q => q.g)].forEach((g, i) => {
-    const u = g.userData, vie = u.allume === undefined ? 1 : .07 + .93 * u.allume, pres = vie * borne((camera.position.distanceTo(g.position) - 1.5) / 6, .2, 1);   // moins fort quand la caméra passe dedans
-    u.eclat = Math.max(0, u.eclat - dt * 1.8);
-    u.neon.material.color.copy(couleur(u.hex, u.force * pres * (1 + .12 * Math.sin(jeu.t * 2.4 + i) + u.eclat * 1.6))); u.voile.material.opacity = (.22 + u.eclat * .7) * pres; u.fin.visible = vie === 1; u.fin.scale.setScalar(.92 + .06 * Math.sin(jeu.t * 3 + i * 2) + u.eclat * .1);
-  });
-  const vif = borne(Math.abs(jeu.b.v) / 20, 0, 1); feu.intensity = 1.6 + 1.2 * vif + (jeu.b.pousse >= 0 ? 2.5 : 0); coeur.material.uniforms.force.value = 1 + vif * .15;
-  const kmh = Math.round(Math.abs(jeu.b.v) * 3.6);
-  if (jeu.mode === 'suivi' && kmh !== kmhVu) { kmhVu = kmh; $('kmh').textContent = kmh; $('arc').setAttribute('stroke-dasharray', Math.min(100, kmh) + ' 200'); }
-  if (finMessage > 0 && (finMessage -= dt) <= 0) tait();
-}
+function refait() { const c = scene.d.c; mesure(); if (enCours) { enCours.annule = true; enCours = null; } suivante = null; if (ouvrier) { ouvrier.terminate(); ouvrier = null; } dessine(prepare(Circuit, c, rapport()), s => { montre(s); setTimeout(prepareSuivant, 4000); }); }
+let attente = 0; addEventListener('resize', () => { if (!scene || (innerWidth === L && innerHeight === H)) return; clearTimeout(attente); attente = setTimeout(refait, 300); });
+/* Bouton OK de la télécommande, Entrée ou clic : un autre circuit tout de suite. */
+addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.keyCode === 13) change(); }); addEventListener('click', change);
 
-/* ── Rendu TV : rendu direct, sans composer HDR ni bloom multi-passes. */
-const composer = { setPixelRatio() {}, setSize() {}, render() { rendu.render(scene, camera); } };
-const bloom = { setSize() {} };
-/* Résolution volontairement modérée : les TV n'ont pas besoin d'un rendu 4K pour cette vue. */
-const CRANS = [.78, .68, .58]; let cran = 0, lentes = 0, comptees = 0;
-function taille() {
-  document.documentElement.style.setProperty('--h', Jeu.hauteurUtile() + 'px');
-  const w = ecran.w = Math.max(1, Math.round(Jeu.largeurUtile())), h = ecran.h = Math.max(1, Math.round(Jeu.hauteurUtile())), px = Math.min(Jeu.nettete(CRANS[cran], 1.15), CRANS[cran]);
-  rendu.setPixelRatio(px); rendu.setSize(w, h, false); composer.setPixelRatio(px); composer.setSize(w, h);
-  const demi = TACTILE || Jeu.eco() ? .5 : 1; bloom.setSize(w * px * demi, h * px * demi);
-  [etoiles, poussieres].forEach(p => { p.material.uniforms.px.value = px; });
-  const avant = camera.aspect; camera.aspect = w / h; camera.updateProjectionMatrix(); return (avant < 1) !== (camera.aspect < 1);
-}
-addEventListener('resize', () => requestAnimationFrame(() => { if (taille() && !colle() && !prise) cadre(true); }));
-Jeu.boutonEco($('b-eco'), taille);
-const cadence = Jeu.cadence();
-let dernierRendu = 0;
-function boucle(t) {
-  requestAnimationFrame(boucle);
-  if (t - dernierRendu < 33) return; // 30 images/s suffisent pour une horloge et ménagent le GPU.
-  dernierRendu = t;
-  const dt = cadence(t); if (!dt) return;
-  image(Math.min(dt, .1)); composer.render();
-  if (cran < CRANS.length - 1 && dt > .045) { comptees++; if (comptees >= 45) { cran++; taille(); comptees = 0; } }
-}
-
-/* ── Démarrage ── */
-{
-  genre = 'horloge'; // Variante TV : démarrage systématique en mode horloge.
-  circuit = lisCircuit(); MT.fillIcons();
-  taille(); construit(); placeBille(); cadre(false); majBoutons(); $('attente').remove(); if (genre === 'horloge') { lance(); setTimeout(prepare, 1500); }   // l'appli rouverte (ou rechargée à minuit par pwa.js) reste une horloge
-  requestAnimationFrame(boucle);
-  addEventListener('DOMContentLoaded', () => { taille(); cadre(false); });   // pwa.js pose le zoom du mode ordinateur à ce moment-là, après ce module
-  if (new URLSearchParams(location.search).has('test')) window.essai = { orbite, get boosters() { return groupeBoosters.children; }, secondes10, rendu, get reserve() { return reserve; }, get fixe() { return fixe; }, jeu, camera, get circuit() { return circuit; }, get piste() { return piste; }, get sel() { return sel; }, get genre() { return genre; }, autour, get retour() { return retour; }, get cran() { return cran; }, projette: (x, y, z) => projette(V(x, y, z)), poignee: () => projette(poignee.position), image, dessine: () => composer.render() };
-}
-/* Première visite : le service worker arrive après Three.js. On lui fait repasser les fichiers du CDN pour qu'il les garde (jeu hors connexion). */
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.ready.then(() => new Promise(r => { if (navigator.serviceWorker.controller) r(); else navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); }))
-  .then(() => performance.getEntriesByType('resource').filter(r => r.name.startsWith('https://cdn.jsdelivr.net/npm/three@')).forEach(r => fetch(r.name).catch(() => {})));
+/* La logique (piste, horaire, circuits au hasard) reste dans circuit-neon.html : une seule source pour les deux pages. */
+fetch('circuit-neon.html').then(r => r.text()).then(page => {
+  texteLogique = page.split('<script id="logique">')[1].split('<' + '/script>')[0]; Circuit = new Function(texteLogique + '\nreturn Circuit;')(); mesure();
+  const debut = () => dessine(pret(), s => { montre(s); requestAnimationFrame(image); setTimeout(prepareSuivant, 4000); });
+  if (document.fonts && document.fonts.load) document.fonts.load('700 40px Quicksand').then(debut, debut); else debut();
+}).catch(e => { $('souci').hidden = false; $('souci').textContent = 'L\'horloge n\'a pas pu démarrer : ' + e.message; });
+if (new URLSearchParams(location.search).has('test')) window.essai = { get scene() { return scene; }, get suivante() { return suivante; }, get zone() { return zone; }, get moitie() { return moitie; }, lieu: f => lieu(f, [0, 0]) };
 </script>
 </body>
 </html>
