@@ -73,7 +73,7 @@ on both sides, T shape, tilted 45 degrees ».
   pajamas and a long floppy blue nightcap with a pompom, half-closed drowsy eyes, small yawn, holding a tiny pillow »
   + style portrait des ouvriers, fond violet nuit avec étoiles.
 
-## Sable chill : tableaux détaillés (`jeux/img/sable/*.webp`, 47 images, 23/12/2026)
+## Sable chill : tableaux détaillés (`jeux/img/sable/*.webp`, 65 images, 23 et 28/12/2026)
 
 Style commun, ajouté à la fin (6 étapes, 1024 × 1024) :
 
@@ -126,6 +126,27 @@ les fichiers du jeu ; la planche montre en haut l'image, en bas les familles.
 - `cygne` (Cygne) : white swan on a violet lake, pink water lilies, turquoise reflections, golden light
 - `koala` (Koala) : cute grey koala hugging a branch, emerald leaves, pink sky, golden sun
 - `chouettebb` (Petite chouette) : cute baby owl with turquoise and pink feathers, big golden eyes, violet night, blossoming branch
+
+Ajoutées le 28/12/2026 (20 générées sans refus de quota ; écartées : une cascade trop sombre et un scarabée noyé dans son fond) :
+
+- `village` (Village côtier) : colorful mediterranean village on a cliff, pink and yellow houses, turquoise sea, violet bougainvillea
+- `fennec` (Fennec des dunes) : cute fennec fox with huge ears sitting on golden dunes, violet dusk sky, pink moon
+- `theiere` (Goûter de thé) : big porcelain teapot with pink roses and a stack of macarons, mint background, golden trim
+- `jardinzen` (Jardin japonais) : red japanese bridge over a turquoise pond, pink maple trees, emerald moss, soft lilac sky
+- `raton` (Raton gourmand) : cute raccoon holding a big strawberry, violet forest, golden lanterns
+- `aurores` (Cabane aux aurores) : snowy wooden cabin with golden windows, green and pink northern lights, deep violet sky, pine trees
+- `toucan` (Toucan) : big toucan with huge orange beak, black and white body, emerald leaves, magenta hibiscus flowers
+- `bibliotheque` (Chat bibliothécaire) : orange cat sleeping on a pile of colorful books, violet velvet curtain, golden lamp
+- `ilevolante` (Île volante) : floating island with a pink tree and a waterfall, turquoise sky, fluffy golden clouds
+- `gateau` (Gâteau d’étages) : three tier birthday cake with pink frosting, strawberries, turquoise ribbons, golden candles, lilac background
+- `raie` (Raie des profondeurs) : giant manta ray gliding, deep blue sea, pink corals, golden light rays, turquoise fish
+- `herisson` (Hérisson d’automne) : cute hedgehog with a red apple, orange autumn leaves, emerald moss, soft violet background
+- `moulin` (Moulin aux tulipes) : windmill behind rows of pink, yellow and red tulips, bright turquoise sky, white clouds
+- `robot` (Petit robot) : cute turquoise robot holding a pink flower, golden buttons, violet background with stars
+- `cactusfleur` (Désert fleuri) : big green cactus with giant pink flowers, orange desert canyon, violet mountains, golden sun
+- `carrousel` (Carrousel) : fairground carousel with white horse, pink and gold striped roof, turquoise evening sky
+- `loutre` (Loutre) : cute brown otter floating on its back in turquoise water holding a pink shell, golden reflections
+- `volcan` (Volcan rose) : volcano erupting glowing pink and orange lava, violet night sky, turquoise lagoon, palm trees
 
 ## Timbres cachés (`jeux/img/timbres/`, 21 images, 25/12/2026)
 
