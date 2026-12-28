@@ -85,11 +85,11 @@ body.app .nav{margin-top:4px;gap:6px}body.app .nav .lab{display:none}body.app .n
 <link rel="icon" type="image/png" href="../icons/sable-chill-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="jeu-mobile.js"></script>
-<script src="sable-tableaux.js?v=1.5.1"></script>
-<script src="sable-motifs.js?v=1.5.1"></script>
+<script src="sable-tableaux.js?v=2.0.0"></script>
+<script src="sable-motifs.js?v=2.0.0"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '1.5.1';
+const VERSION = '2.0.0';
 Jeu.antiZoom('button,input,select,textarea,a,label,#inv,#toast');   // double tap : Brave peut zoomer malgré le viewport (jeu-mobile.js)
 </script>
 <script src="../pwa.js"></script>
@@ -107,6 +107,7 @@ Jeu.antiZoom('button,input,select,textarea,a,label,#inv,#toast');   // double ta
 <h3>Tous les niveaux</h3><div class="pager" id="pager"></div><div class="mgrid" id="mgrid"></div><h3>Comment jouer</h3><div class="how">
 <h4>Le principe</h4>
 <p>Fais glisser les blocs dans les cases libres. Un bloc ne commence à aspirer qu'une fois touché : contre le tableau, il aspire le sable de sa couleur, même en diagonale et par les coins.</p>
+<p>Le sable ne tombe pas toujours vers le bas : dans certains tableaux il monte ou coule sur le côté. Un mot sous le plateau et des chevrons au fond du tableau le disent.</p>
 <h4>Les blocs spéciaux</h4>
 <p>Ils arrivent peu à peu, dans cet ordre. À partir du niveau indiqué, ils peuvent apparaître (pas à chaque niveau).</p>
 <ul class="sp">
@@ -196,48 +197,8 @@ const LEVELS=[
 
 function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const clampI=(v,n)=>Math.max(0,Math.min(n-1,Math.floor(v))),md=(v,n)=>((Math.floor(v)%n)+n)%n;
-const PATS={
- 'Rayures':(R,n)=>{const a=R()<.5?0:.05,f=1+R()*2;return(x,y,W,H)=>clampI((y+Math.sin(x/W*6.28*f)*H*a)/H*n,n)},
- 'Bandes':(R,n)=>{const k=n*(1+(R()*2|0));return(x,y,W,H)=>md(x/W*k,n)},
- 'Diagonales':(R,n)=>{const p=.22+R()*.25,s=R()<.5?1:-1;return(x,y,W,H)=>md((x*s+y)/(W*p),n)},
- 'Damier':(R,n)=>{const k=3+(R()*3|0);return(x,y,W,H)=>md(Math.floor(x/(W/k))+Math.floor(y/(W/k))*2,n)},
- 'Cibles':(R,n)=>{const cx=.3+R()*.4,cy=.3+R()*.4,p=.1+R()*.1;return(x,y,W,H)=>md(Math.hypot(x-W*cx,y-H*cy)/(W*p),n)},
- 'Rosace':(R,n)=>{const s=4+2*(R()*4|0);return(x,y,W,H)=>{const X=x-W/2,Y=y-H/2;return md(Math.floor((Math.atan2(Y,X)+Math.PI)/(6.2832/s))+Math.floor(Math.hypot(X,Y)/(W*.17)),n)}},
- 'Spirale':(R,n)=>{const k=.25+R()*.2;return(x,y,W,H)=>{const X=x-W/2,Y=y-H/2;return md(((Math.atan2(Y,X)+Math.PI)/6.2832+Math.hypot(X,Y)/(W*k))*n,n)}},
- 'Losanges':(R,n)=>{const p=.3+R()*.2;return(x,y,W,H)=>{const P=W*p,a=Math.abs(md(x,P)-P/2)+Math.abs(md(y,P)-P/2);return clampI(a/(P/2)*n,n)}},
- 'Mandala':(R,n)=>{const s=6+2*(R()*3|0),p=.1+R()*.04,q=.5+R()*.8,t=R()<.5;return(x,y,W,H)=>{const m=Math.min(W,H),X=(x-W/2)/m,Y=(y-H/2)/m,r=Math.hypot(X,Y),a=Math.atan2(Y,X);const w=Math.abs(Math.cos(s*a/2)),v=t?w:Math.abs(Math.sin(s*a));return md(Math.floor((r+q*.06*v)/p)+(r<p*.9?0:(Math.floor(r/p)%2&&v>.7?1:0)),n)}},
- 'Vitrail':(R,n)=>{const k=7+(R()*8|0),P=[...Array(k)].map(()=>[R(),R(),R()*n|0]);return(x,y,W,H)=>{const u=x/W,v=y/H*H/W;let d1=9,d2=9,c=0;for(const[a,b,cc]of P){const d=Math.hypot(u-a,v-b*H/W);if(d<d1){d2=d1;d1=d;c=cc}else if(d<d2)d2=d}return d2-d1<.018?0:Math.max(1,c%n)}},
- 'Mosaïque':(R,n)=>{const t=.11+R()*.07,h=R()*1e3|0;return(x,y,W,H)=>{const T=W*t,i=Math.floor(x/T),j=Math.floor(y/T),fx=md(x,T),fy=md(y,T);if(fx<T*.12||fy<T*.12)return 0;return 1+md((i*73+j*151+h)*(i+3)%97,n-1)}},
- 'Étoile':(R,n)=>{const s=5+(R()*3|0),p=.1+R()*.04,k=.35+R()*.3;return(x,y,W,H)=>{const m=Math.min(W,H),X=(x-W/2)/m,Y=(y-H/2)/m,r=Math.hypot(X,Y),a=Math.atan2(Y,X);return md(Math.floor(r*(1+k*Math.cos(s*a))/p),n)}},
- 'Écailles':(R,n)=>{const z=.14+R()*.08;return(x,y,W,H)=>{const S_=W*z,j=Math.floor(y/(S_*.5)),o=j%2?S_/2:0,i=Math.floor((x+o)/S_),cx=i*S_-o+S_/2,cy=j*S_*.5;const d=Math.hypot(x-cx,y-cy)/S_;return d>.47?0:md(j+(d<.25?1:0)+i*0,n)}},
- 'Vagues':(R,n)=>{const f=1+R()*2,ph=R()*6;return(x,y,W,H)=>md((y+Math.sin(x/W*6.28*f+ph)*H*.06)/(H/(n*2)),n)},
- 'Prisme':(R,n)=>{const L=[...Array(4+(R()*4|0))].map(()=>{const a=R()*Math.PI;return[Math.cos(a),Math.sin(a),R()-.5]}),h=R()*1e3|0;return(x,y,W,H)=>{const m=Math.max(W,H),X=(x+.5-W/2)/m,Y=(y+.5-H/2)/m;let id=h,e=9;L.forEach(([a,b,c],i)=>{const d=a*X+b*Y-c*.7;if(d>0)id+=1<<i;e=Math.min(e,Math.abs(d))});return md(id*2654435761>>>7,n)}},
- 'Facettes':(R,n)=>{const g=.16+R()*.08,j=R()*.4,h=R()*1e3|0,dir=R()*6.28,gr=R()<.6;const P=(i,k)=>{const q=Math.sin(i*127.1+k*311.7+h)*43758.5;return(q-Math.floor(q)-.5)*j};return(x,y,W,H)=>{const m=Math.max(W,H),u=(x+.5)/m/g,v=(y+.5)/m/g,i=Math.floor(u),k=Math.floor(v),fu=u-i+P(i,k),fv=v-k+P(k,i),t=fu>fv?1:0;const cx=(i+.5)*g,cy=(k+.5)*g,base=gr?(cx*Math.cos(dir)+cy*Math.sin(dir))*n*1.6:0,q=Math.sin((i*2+t)*91.3+k*47.7+h)*9e3;return md(Math.floor(base+(q-Math.floor(q))*(gr?1.6:n)),n)}},
- 'Paysage':(R,n)=>{const b=[...Array(n)].map(()=>[R()*3+1,R()*6,.03+R()*.06]),sx=.2+R()*.6,sy=.15+R()*.12,sr=.08+R()*.06;return(x,y,W,H)=>{const X=(x+.5)/W,Y=(y+.5)/H;if(Math.hypot((X-sx)*W/H,Y-sy)<sr)return n-1;for(let i=n-1;i>=1;i--){const[f,ph,a]=b[i],lv=.25+.7*(i-1)/(n-1)+Math.sin(X*6.28*f/2+ph)*a;if(Y>lv)return(i===n-1&&n>2)?n-2:i}return 0}},
- 'Éventail':(R,n)=>{const cx=R()<.5?0:1,cy=R()<.5?0:1,k=n*(1+(R()*2|0)),w=R()<.5;return(x,y,W,H)=>{const X=(x+.5)/W-cx,Y=(y+.5)/H-cy,a=Math.atan2(Math.abs(Y),Math.abs(X))/1.5708;return md(Math.floor(a*k)+(w?Math.floor(Math.hypot(X,Y)*3):0),n)}},
- 'Tissage':(R,n)=>{const t=3+(R()*3|0);return(x,y,W,H)=>{const i=Math.floor(x/(W/t/2)),j=Math.floor(y/(W/t/2)),o=(Math.floor(i/2)+Math.floor(j/2))%2;return md(o?i%2*2:j%2*2+1,n)}}};
 const lab=h=>{let[r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v>.04045?((v+.055)/1.055)**2.4:v/12.92);const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;const X=f((r*.4124+g*.3576+b*.1805)/.9505),Y=f(r*.2126+g*.7152+b*.0722),Z=f((r*.0193+g*.1192+b*.9505)/1.089);return[116*Y-16,500*(X-Y),200*(Y-Z)]},
  dE=(a,b)=>{const p=lab(a),q=lab(b);return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])};
-const SCH=[[0,30,60,-30,90,-60],[0,180,30,210,-30,150],[0,120,240,60,180,300],[0,150,210,30,330,180],[0,90,180,270,45,225],[0,72,144,216,288,36],[0,20,-20,180,40,200],[0,40,80,120,160,200]];
-// Palettes des niveaux abstraits (motifs, ornements, mandalas) : pastel kawaii, licorne, galaxie, fleurs.
-// Chaque famille a ses couleurs, un fond très clair (bg) et une encre (ink, jamais noire) pour les contours des ornements.
-const KAW=[
- {c:['#ffb3d9','#c9b3ff','#a6e3ff','#b8f2d8','#ffe9a8','#ff9ccb','#8fd3ff','#d8c2ff'],bg:'#ffeaf6',ink:'#8a63d2'},   // licorne
- {c:['#7b61e0','#b57cf0','#ff80c8','#52d6e6','#8ab8ff','#ffa6e0','#e2c4ff','#6ee0d0'],bg:'#e9dcff',ink:'#4f3fb0'},   // galaxie
- {c:['#6fe0dc','#9be9f2','#52c6e8','#b8f5ef','#ffc6e2','#c8b8ff','#7ad8c0','#ffe4a0'],bg:'#d9faf6',ink:'#1f8aa6'},   // turquoise et cyan
- {c:['#ff8fcf','#e58bd8','#b86be0','#ff9eb5','#f7c1ec','#9b7be8','#ffc4a8','#ffdb8a'],bg:'#ffe0f1',ink:'#a43d9a'},   // rose et pourpre
- {c:['#ffb7d5','#ffd6e8','#c9a7ff','#fff0a8','#a8e6a1','#ff9fb6','#ffe1c4','#b0e0ff'],bg:'#fff0e0',ink:'#c24a7e'},   // fleurs
- {c:['#ff9a8b','#ffc27a','#ff6f91','#ffe29a','#c58bf2','#ffb3c7','#8f7bea','#ffd0b0'],bg:'#ffe9d6',ink:'#7a3f9d'},   // coucher de soleil
- {c:['#7fe0b0','#c6f08a','#5cc9a7','#a9e8e0','#f7e58c','#ffb0cf','#8ec5ff','#d9f7c4'],bg:'#e4faea',ink:'#1f7f72'},   // forêt de fées
- {c:['#5aa9ff','#8fe0ff','#3fc7c0','#b9c6ff','#ffd98a','#ff9fae','#7d8cf0','#d6f4ff'],bg:'#dff0ff',ink:'#2d4fa8'},   // lagon
- {c:['#ff5f9e','#ffd23f','#4fd6c8','#a06bff','#ff9a56','#ffc1dc','#7fd1ff','#c8f169'],bg:'#fff3d9',ink:'#6a3bd1'},   // fête foraine
- {c:['#66f0c2','#5cd0ff','#a48bff','#ff8ee0','#f5f59a','#4aa8e8','#d0a8ff','#b6ffe4'],bg:'#dcd8ff',ink:'#3a3a9c'}];  // aurore
-function genPal(R,n,o={}){const av=o.avoid||[],shuf=a=>{for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-  for(let t=0;t<200;t++){const F=KAW[o.hue!=null&&t<100?Math.floor((o.hue%360)/360*KAW.length):R()*KAW.length|0],thr=Math.max(9,24-t/8),out=o.bg?[F.bg,F.ink]:[];
-    const pool=shuf(F.c.concat(R()<.4?KAW[R()*KAW.length|0].c:[]));
-    for(const c of pool){if(out.length>=n)break;if(!out.includes(c)&&out.every(x=>dE(c,x)>=thr)&&av.every(a=>dE(c,a)>=thr*.8))out.push(c)}
-    if(out.length>=n)return out}
-  return KAW[0].c.slice(0,n)}
 const EL=(X,Y,cx,cy,rx,ry)=>((X-cx)/rx)**2+((Y-cy)/ry)**2<=1,CI=(X,Y,cx,cy,r)=>(X-cx)**2+(Y-cy)**2<=r*r,TR=(X,Y,a,b,c)=>tri(X,Y,a,b,c),RE=(X,Y,x0,x1,y0,y1)=>X>=x0&&X<=x1&&Y>=y0&&Y<=y1;
 const DR=(n,p,g)=>({n,p,f:(x,y,W,H)=>{const s=Math.min(W,H)*1.05;return g((x+.5-W/2)/s,(y+.5-H/2)/s,x,y)}});
 const DRAW=[
@@ -350,38 +311,6 @@ function sepPal(p){p=p.slice();const mv=p.map(()=>0),sc=(h,f)=>'#'+[1,3,5].map(k
     if(!w)break;const[i,j,La,Lb]=w,hi=La>=Lb?i:j,lo=hi===i?j:i;
     if(La>78&&Lb>78)sh(lo,-.05);else if(La<42&&Lb<42)sh(hi,.05);else{sh(hi,.035);sh(lo,-.035)}}return p}
 function variant(d,v){if(!v)return d;return{n:d.n,p:d.p,f:v%2===1?(x,y,W,H)=>d.f(W-1-x,y,W,H):d.f}}
-function ornament(R,kind,hue){const ri=n=>Math.floor(R()*n),P=genPal(R,7,{bg:1,hue});let reg,name,pal;
-  const ell=(X,Y,cx,cy,rx,ry,a)=>{const c=Math.cos(a),s=Math.sin(a),dx=X-cx,dy=Y-cy,u=dx*c+dy*s,v=-dx*s+dy*c;return(u/rx)**2+(v/ry)**2};
-  if(kind===0){// papillon
-    const nb=4+ri(2),cols=[...Array(nb)].map((_,i)=>2+i),uw=[.22+R()*.05,.16+R()*.04,-.5-R()*.4],lw=[.14+R()*.04,.14+R()*.04,.4+R()*.5],off=R()*6,mode=ri(2),tail=R()<.5;
-    pal=[P[0],P[1],...cols.map(i=>P[i])];name='Papillon';
-    reg=(X,Y)=>{const u=Math.abs(X),v=Y;if(u<.028&&v>-.2&&v<.28)return 99;if(Math.hypot(u,v+.23)<.045)return 99;
-      const ant=(.02+(-v-.26)*.5);if(v<-.26&&v>-.44&&Math.abs(u-ant-Math.sin((-v-.26)*9)*.02)<.012)return 99;
-      const U=ell(u,v,.2,-.12,uw[0],uw[1],uw[2]),Lw=ell(u,v,.15,.14,lw[0],lw[1],lw[2]),T=tail?ell(u,v,.22,.3,.04,.1,.3):9;
-      let w=0,e=9;if(U<1){w=1;e=U}else if(Lw<1){w=2;e=Lw}else if(T<1){w=2;e=T}if(!w)return 0;
-      if(Math.abs(Math.sqrt(e)-.62)<.06&&(w===1||R0(u,v)))return 98;
-      const a=mode?(Math.atan2(v,u)+1.6)/3.2:Math.hypot(u,v)/.45+v*.4,band=Math.max(0,Math.min(nb-1,Math.floor((a+off*.03)*nb)));return w*10+2+band};
-    const R0=()=>true;
-  }else if(kind===1){// carreau
-    const pl=.16+R()*.06,pw=.06+R()*.03,leaf=R()<.8,curl=R()<.8,ring=R()<.6,diag=R()<.5,cr=.05+R()*.03,cx=.34+R()*.06;
-    pal=[P[0],P[1],P[2],P[3],P[4]];name='Carreau fleuri';
-    reg=(X,Y)=>{let u=Math.abs(X),v=Math.abs(Y);if(diag&&u>v)[u,v]=[v,u];
-      if(Math.hypot(u,v)<.05)return 99;
-      const p1=ell(u,v,0,pl,pw,pl*.75,0),p2=diag?9:ell(u,v,pl,0,pl*.75,pw,0);
-      if(p1<1||p2<1){const e=Math.min(p1,p2);return e<.35?13:12}
-      if(leaf){const l=ell(u,v,.2,.2,.1,.045,-Math.PI/4);if(l<1)return Math.abs(u-v)<.012?99:14}
-      if(curl){const d=Math.hypot(u-cx,v-cx),a=Math.atan2(v-cx,u-cx);if(Math.abs(d-cr)<.018&&a>-2.4)return 99;if(Math.abs(d-cr*2)<.02&&a>-1.8&&a<2.6)return 99;if(d<cr*.45)return 13}
-      if(ring&&Math.abs(u+v-.48)<.02)return 99;return 0};
-  }else{// fleur ornée
-    const n=5+ri(4),n2=n,rot=R()*3,R1=.4+R()*.05,R2=.22+R()*.05,sharp=R()<.5;
-    pal=[P[0],P[1],P[2],P[3],P[4],P[5]];name='Fleur ornée';
-    reg=(X,Y)=>{const r=Math.hypot(X,Y),a=Math.atan2(Y,X)+rot;if(r<.07)return 99;if(r<.1)return 15;
-      const f=k=>{const t=Math.abs(Math.cos(k*a/2));return sharp?t**.6:t};
-      if(r<R2*(.55+.45*f(n2*2)))return r<R2*.5?14:13;if(r<R1*(.45+.55*f(n)))return r<R1*.6?12:13;
-      if(Math.abs(r-.47)<.03&&Math.cos(n*2*a)>.2)return 14;if(r>.5&&Math.hypot(md(X,.2)-.1,md(Y,.2)-.1)<.03)return 14;return 0}}
-  const E=.024;
-  const f=(X,Y)=>{const id=reg(X,Y);if(id===99||id===98)return 1;if(id){const g=Math.floor(id/10);for(const[a,b]of[[E,0],[-E,0],[0,E],[0,-E]]){const j=reg(X+a,Y+b);if(j===0||(j!==99&&j!==98&&Math.floor(j/10)!==g))return 1}return id%10}return 0};
-  const sc=kind===0?1.02:1;return{n:name,p:pal,f:kind===1?(x,y,W,H)=>f((x+.5)/W-.5,(y+.5)/H-.5):(x,y,W,H)=>{const s=Math.min(W,H)*1.02;return f((x+.5-W/2)/s*sc,(y+.5-H/2)/s*sc+(kind===0?-.04:0))}}}
 const SEAS=[
  DR('Cadeau',['#f1faee','#e63946','#ffd166','#2d6a4f','#a8dadc'],(X,Y)=>{if(Y>.38)return 4;if(EL(X,Y,-.11,-.27,.11,.05,0)&&Y<-.2||EL(X,Y,.11,-.27,.11,.05)&&Y<-.2)return 2;if(CI(X,Y,0,-.22,.045))return 2;
    if(RE(X,Y,-.05,.05,-.2,.37))return 2;if(RE(X,Y,-.33,.33,-.2,-.07))return Math.abs(Y+.135)<.02?2:1;if(RE(X,Y,-.28,.28,-.07,.37))return(Math.floor((X+1)/.09)+Math.floor((Y+1)/.09))%2&&!RE(X,Y,-.06,.06,-1,1)?3:1;return 0}),
@@ -482,38 +411,38 @@ const SPACE=[
    if(Y<.02&&EL(X,Y,0,0,.16,.2))return 1;for(let k=-2;k<=2;k++)if(CI(X,Y,k*.12,.04,.022))return 3;if(EL(X,Y,0,.03,.34,.1))return 2;
    if(Y>.12&&Y<.44&&Math.abs(X)<(Y-.1)*.5)return 4;return HS(x,y,53)===0?3:0})];
 const DPOOL=(()=>{const a=[...DRAW,...SEAS.filter(d=>d.n!=='Père Noël')],R=rng(4242);for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a})();
+const DP150=DPOOL.concat(CANDY),DP200=DP150.concat(SPACE);
 function rot(sh){return sh.map(([r,c])=>[c,-r])}
 function norm(sh){const mr=Math.min(...sh.map(a=>a[0])),mc=Math.min(...sh.map(a=>a[1]));return sh.map(([r,c])=>[r-mr,c-mc]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])}
 const BASE=[[[0,0],[0,1]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[1,1]],[[0,0],[0,1],[1,0],[1,1]],[[0,0],[0,1],[0,2],[0,3]],[[0,0],[1,0],[1,1],[1,2]],[[0,1],[1,0],[1,1],[1,2]],[[0,1],[0,2],[1,0],[1,1]],[[0,0],[0,1],[0,2],[1,2]]];
 const ALLSH=[];for(const b of BASE){let s=b;for(let i=0;i<4;i++){const n=norm(s),k=JSON.stringify(n);if(!ALLSH.some(a=>a.k===k))ALLSH.push({k,s:n});s=rot(s)}}
 const CROSS={k:'croix',s:[[0,1],[1,0],[1,1],[1,2],[2,1]]},ALLSHX=ALLSH.concat([CROSS]);
 const CH='abcdefghijklmnopqrstuvwxyz0123456789!$%&*+-=?@^_~';
-// Outils de test (pas utilisés par le jeu) : solvable() et simulate() servent à vérifier à la main, depuis la console, qu'un niveau généré est jouable.
-function solvable(g,B,ropes,picIce,C,Rw){const act=new Set(B);let done=0,keys=0;const isP=(r,c)=>r>=0&&r<Rw&&c>=0&&c<C&&'PQO'.includes(g[r][c]);
-  const bot=(r,c)=>isP(r,c)&&!isP(r+1,c)&&done>=(picIce[g[r][c]]||0),touch=(r,c)=>bot(r-1,c)||bot(r,c-1)||bot(r,c+1)||bot(r-1,c-1)||bot(r-1,c+1);
-  for(let guard=0;guard<400;guard++){let prog=false;for(const b of act)if(b.ice&&done>=b.ice){act.delete(b);prog=true}
-    const occ=new Map();for(const b of act)for(const[r,c]of b.cells)occ.set(r*C+c,b);
-    outer:for(const b of act){if(b.ice)continue;const grp=new Set([b]);let gr=true;while(gr){gr=false;for(const[x,y]of ropes){if(!act.has(x)||!act.has(y))continue;if(grp.has(x)&&!grp.has(y)){grp.add(y);gr=true}if(grp.has(y)&&!grp.has(x)){grp.add(x);gr=true}}}
-      let H=true,V=true;for(const x of grp){if(x.ax==='h')V=false;if(x.ax==='v')H=false}
-      const cells=[...grp].flatMap(x=>x.cells);const ok=(dr,dc)=>cells.every(([r,c])=>{const a=r+dr,d=c+dc;if(a<0||a>=Rw||d<0||d>=C||g[a][d]!=='.')return false;const o=occ.get(a*C+d);return!o||grp.has(o)});
-      const seen=new Set(['0,0']),q=[[0,0]];while(q.length){const[dr,dc]=q.shift();for(const x of grp){if((x.lock||0)<=keys&&x.cells.some(([r,c])=>touch(r+dr,c+dc))){act.delete(x);done++;if(x.key)keys++;prog=true;break outer}}
-        const mv=[];if(V)mv.push([1,0],[-1,0]);if(H)mv.push([0,1],[0,-1]);for(const[a,d]of mv){const k=(dr+a)+','+(dc+d);if(!seen.has(k)&&ok(dr+a,dc+d)){seen.add(k);q.push([dr+a,dc+d])}}}}
-    if(!prog)break}
-  return[...act].every(b=>b.ice)}
-function construct(g,B,ropes,picIce,C,Rw,rects,pfs,nc,R){const H2=7;
-  const PIC=rects.map((q,i)=>{const cw=q.w*H2,chh=q.h*H2,W=q.w*S,H=q.h*S,st=[];for(let x=0;x<cw;x++){const a=[];for(let y=chh-1;y>=0;y--)a.push(pfs[i](x*2,y*2,W,H));st.push(a)}return{q,cw,st,L:'PQO'[i]}});
-  const settle=()=>{for(const P of PIC){const st=P.st;for(let it=0;it<400;it++){let mv=false;for(let k=0;k<P.cw;k++)for(const d of[-1,1]){const n=k+d;if(n<0||n>=P.cw)continue;if(st[k].length-st[n].length>=2&&!(STK&&STK.has(st[k][st[k].length-1]))){st[n].push(st[k].pop());mv=true}}if(!mv)break}}};const cnt=Array(nc).fill(0);for(const P of PIC)for(const a of P.st)for(const v of a)cnt[v]++;const cc=cnt.slice();
+// Une case (r, c) du plateau est-elle dans le tableau q ? q.m = lignes de la forme (« 1 » = dedans) ; sans q.m, c'est un rectangle.
+const inQ=(q,r,c)=>r>=q.r&&r<q.r+q.h&&c>=q.c&&c<q.c+q.w&&(!q.m||q.m[r-q.r][c-q.c]==='1');
+const PARTIES=4;   // parties d'essai à réussir avant d'accepter un niveau
+function construct(g,B,ropes,picIce,C,Rw,rects,pfs,nc,R,essai){const H2=7;
+  // Le sable d'un tableau, colonne par colonne dans le sens où il coule. Une colonne coupée par un bord de la forme donne plusieurs piles :
+  // { b0, b1 } hauteurs du fond et du plafond, a = grains du bas vers le haut.
+  const PIC=rects.map((q,i)=>{const fl=q.fl||'b',cote=fl==='l'||fl==='r',lw=cote?q.h:q.w,lh=cote?q.w:q.h,cw=lw*H2,W=q.w*S,H=q.h*S;
+    const loc=(r,c)=>cote?[r-q.r,fl==='r'?q.w-1-(c-q.c):c-q.c]:[c-q.c,fl==='t'?r-q.r:q.h-1-(r-q.r)],cel=(x,h)=>cote?[q.r+x,q.c+(fl==='r'?q.w-1-h:h)]:[q.r+(fl==='t'?h:q.h-1-h),q.c+x];
+    const at=Array.from({length:cw},()=>Array(lh).fill(null)),st=[];
+    for(let k=0;k<cw;k++){let s=null;for(let h=0;h<lh;h++){const[r,c]=cel(k/H2|0,h);if(!inQ(q,r,c)){s=null;continue}if(!s){s={k,b0:h*H2,b1:h*H2,a:[]};st.push(s)}s.b1+=H2;at[k][h]=s;
+      for(let j=0;j<H2;j++){const y=h*H2+j,gx=cote?(fl==='r'?q.w*H2-1-y:y):k,gy=cote?k:(fl==='t'?y:q.h*H2-1-y);s.a.push(pfs[i](gx*2,gy*2,W,H))}}}
+    return{q,cw,lw,lh,st,at,loc,L:'PQO'[i]}});
+  const settle=()=>{for(const P of PIC)for(let it=0;it<400;it++){let mv=false;for(const s of P.st)for(const d of[-1,1]){const n=s.k+d,h=s.b0+s.a.length-1;if(n<0||n>=P.cw||!s.a.length)continue;const o=P.at[n][h/H2|0];if(!o||o.b0+o.a.length>h-1)continue;if(STK&&STK.has(s.a[s.a.length-1]))continue;o.a.push(s.a.pop());mv=true}if(!mv)break}};const cnt=Array(nc).fill(0);for(const P of PIC)for(const s of P.st)for(const v of s.a)cnt[v]++;const cc=cnt.slice();
   const bl=B.map(b=>({b,cells:b.cells.map(c=>c.slice()),ice:b.ice||0,key:b.key||0,lock:b.lock||0,ax:b.ax,st:b.ice?0:(b.lay?2:1),cols:[],w:[],ev:[],myst:b.myst||0}));
   {const id=Array.from({length:Rw},()=>Array(C).fill(-1));let n=0;for(let r=0;r<Rw;r++)for(let c0=0;c0<C;c0++){if(g[r][c0]!=='.'||id[r][c0]>=0)continue;const q=[[r,c0]];id[r][c0]=n;while(q.length){const[a,b]=q.pop();for(const[d,e]of[[1,0],[-1,0],[0,1],[0,-1]]){const y=a+d,x=b+e;if(y>=0&&y<Rw&&x>=0&&x<C&&g[y][x]==='.'&&id[y][x]<0){id[y][x]=n;q.push([y,x])}}}n++}
-    for(const x of bl){const[r0,c1]=x.cells[0];const k=id[r0][c1];const ps=PIC.filter(P=>{const q=P.q;for(let r=q.r-1;r<=q.r+q.h;r++)for(let cc=q.c-1;cc<=q.c+q.w;cc++){if(r<0||r>=Rw||cc<0||cc>=C)continue;if(id[r][cc]===k)return true}return false});x.pics=ps;x.comp=k}}
+    for(const x of bl){const[r0,c1]=x.cells[0];const k=id[r0][c1];const ps=PIC.filter(P=>{const q=P.q;for(let r=q.r-1;r<=q.r+q.h;r++)for(let cc=q.c-1;cc<=q.c+q.w;cc++){if(r<0||r>=Rw||cc<0||cc>=C||id[r][cc]!==k)continue;for(let a=-1;a<2;a++)for(let d=-1;d<2;d++)if(inQ(q,r+a,cc+d))return true}return false});x.pics=ps;x.comp=k}}
   const mp=new Map(B.map((b,i)=>[b,bl[i]])),rp=ropes.map(([a,b])=>[mp.get(a),mp.get(b)]);const act=new Set(bl);let done=0,keys=0;
   const has=c=>bl.some(x=>x.cols.includes(c));
-  const ranges=(x)=>{const out=[];for(const P of PIC){if(done<(picIce[P.L]||0))continue;const q=P.q;for(const[r,c]of x.cells){const pr=r-q.r,pc=c-q.c;
-      if(r===q.r+q.h&&pc>=-1&&pc<=q.w)for(let k=Math.max(0,(pc-1)*H2);k<Math.min(P.cw,(pc+2)*H2);k++)out.push([P,k,0,3]);
-      if((c===q.c-1||c===q.c+q.w)&&pr>=0&&pr<q.h){const hb=q.h-1-pr,lo=Math.max(0,(hb-1)*H2),hi=(hb+2)*H2;for(const k of c===q.c-1?[0,1,2]:[P.cw-1,P.cw-2,P.cw-3])out.push([P,k,lo,hi])}}}
-    const seen=new Set();return out.filter(([P,k,lo,hi])=>{const s=P.L+k+','+lo+','+hi;if(seen.has(s))return false;seen.add(s);return true})};
-  const reach=x=>{const r=Array(nc).fill(0),seen=new Set();for(const[P,k,lo,hi]of ranges(x)){const a=P.st[k];for(let i=lo;i<Math.min(hi,a.length);i++){const s=P.L+k+','+i;if(!seen.has(s)){seen.add(s);r[a[i]]++}}}return r};
-  const take=(x,c,n)=>{let got=0;for(const[P,k,lo,hi]of ranges(x)){const a=P.st[k];let i=lo;while(i<Math.min(hi,a.length)&&got<n){if(a[i]===c){a.splice(i,1);got++;cnt[c]--}else i++}if(got>=n)break}return got};
+  const ranges=(x)=>{const out=[],seen=new Set(),put=(P,k,h,lo,hi)=>{if(k<0||k>=P.cw)return;const s=P.at[k][h];if(!s)return;lo=Math.max(0,lo-s.b0);hi-=s.b0;const id=P.L+k+','+s.b0+','+lo+','+hi;if(!seen.has(id)){seen.add(id);out.push([s,lo,hi])}};
+    for(const P of PIC){if(done<(picIce[P.L]||0))continue;const q=P.q,dans=(k,h)=>k>=0&&k<P.lw&&h>=0&&h<P.lh&&!!P.at[k*H2][h];for(const[r,c]of x.cells){const[k,h]=P.loc(r,c);
+      if(dans(k,h+1))for(let j=(k-1)*H2;j<(k+2)*H2;j++)put(P,j,h+1,(h+1)*H2,(h+1)*H2+3);
+      for(const d of[-1,1]){if(dans(k+d,h))for(let j=0;j<3;j++)put(P,d>0?(k+1)*H2+j:k*H2-1-j,h,(h-1)*H2,(h+2)*H2);
+        else if(dans(k+d,h+1)&&!dans(k,h+1))for(let j=0;j<5;j++)put(P,d>0?(k+1)*H2+j:k*H2-1-j,h+1,(h+1)*H2,(h+1)*H2+3)}}}return out};
+  const reach=x=>{const r=Array(nc).fill(0),vu=new Map();for(const[s,lo,hi]of ranges(x)){let v=vu.get(s);if(!v)vu.set(s,v=new Set());for(let i=lo;i<Math.min(hi,s.a.length);i++)if(!v.has(i)){v.add(i);r[s.a[i]]++}}return r};
+  const take=(x,c,n)=>{let got=0;for(const[s,lo,hi]of ranges(x)){const a=s.a;let i=lo;while(i<Math.min(hi,a.length)&&got<n){if(a[i]===c){a.splice(i,1);got++;cnt[c]--}else i++}if(got>=n)break}return got};
   const explore=(x,occ,test)=>{const grp=new Set([x]);let gr=true;while(gr){gr=false;for(const[a,b]of rp){if(!act.has(a)||!act.has(b))continue;if(grp.has(a)&&!grp.has(b)){grp.add(b);gr=true}if(grp.has(b)&&!grp.has(a)){grp.add(a);gr=true}}}
     let Hm=true,Vm=true;for(const y of grp){if(y.ax==='h')Vm=false;if(y.ax==='v')Hm=false}const G=[...grp],base=G.map(y=>y.cells.map(c=>[c[0],c[1]])),cells=base.flat();
     const ok=(dr,dc)=>cells.every(([r,c])=>{const a=r+dr,d=c+dc;if(a<0||a>=Rw||d<0||d>=C||g[a][d]!=='.')return false;const o=occ.get(a*C+d);return!o||grp.has(o)});
@@ -521,6 +450,16 @@ function construct(g,B,ropes,picIce,C,Rw,rects,pfs,nc,R){const H2=7;
       const mv=[];if(Vm)mv.push([1,0],[-1,0]);if(Hm)mv.push([0,1],[0,-1]);for(const[a,d]of mv){const k=(dr+a)+','+(dc+d);if(!seen.has(k)&&ok(dr+a,dc+d)){seen.add(k);qq.push([dr+a,dc+d])}}}
     G.forEach((y,i)=>y.cells=base[i]);return false};
   const shf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  /* Essai : une partie jouée au hasard dans ce modèle, avec les quantités prévues (essai = 1). Vrai si elle va au bout sans jamais se coincer.
+     Le générateur en exige plusieurs : un niveau qui n'a qu'un seul ordre possible se bloque trop facilement (vu au robot le 28/12/2026). */
+  if(essai){const tot=Array(nc).fill(0),somme=()=>cnt.reduce((a,b)=>a+b,0),s0=somme();for(const x of bl)if(!x.ice){x.sq=x.b.seq||[x.b.c];x.cap=x.b.w.slice();x.sq.forEach((c,i)=>tot[c]+=x.cap[i]);x.i=x.got=0}
+    for(const x of bl)if(!x.ice)x.cap=x.cap.map((v,i)=>v*cc[x.sq[i]]/Math.max(1,tot[x.sq[i]]));let vide=0;
+    const finis=()=>{let ch=false;for(const x of[...act]){if(x.ice){if(done>=x.ice){act.delete(x);ch=true}continue}if(x.got>=x.cap[x.i]-.5||cnt[x.sq[x.i]]<=0){x.i++;x.got=0;ch=true;if(x.i>=x.sq.length){act.delete(x);done++;if(x.key)keys++}}}return ch};
+    for(let it=0;it<500;it++){while(finis());if(![...act].some(x=>!x.ice)||somme()<=s0*.03)return true;
+      const occ=new Map();for(const x of act)for(const[r,c]of x.cells)occ.set(r*C+c,x);const l=shf([...act].filter(x=>!x.ice));let ok=false;
+      for(const x of l){if(x.lock>keys||x.myst>done)continue;const c=x.sq[x.i];if(explore(x,occ,()=>reach(x)[c]>0)){x.got+=take(x,c,Math.ceil(x.cap[x.i]-x.got));settle();ok=true;break}}
+      if(ok){vide=0;continue}if(++vide>70||!l.length)return false;let n=1+Math.floor(R()*25);explore(l[0],occ,()=>--n<=0)}
+    return false}
   let relocs=0,relax=0,forced=0,unb=0;const FIT=[.6,.35,.15,0];
   for(let it=0;it<3000;it++){let prog=false;for(const x of act)if(x.ice&&done>=x.ice){act.delete(x);prog=true}
     const occ=new Map();for(const x of act)for(const[r,c]of x.cells)occ.set(r*C+c,x);
@@ -528,7 +467,7 @@ function construct(g,B,ropes,picIce,C,Rw,rects,pfs,nc,R){const H2=7;
     const orphan=cnt.map((v,c)=>v>0&&!has(c));const needN=cnt.map((v,c)=>v>0&&![...act].some(z=>z.cur&&z.cur.c===c)),must=needN.filter(Boolean).length>=[...act].reduce((s,x)=>s+(x.ice?0:x.st-x.cols.length),0);if(orphan.filter(Boolean).length>remSt)return null;
     if(!remSt&&![...act].some(x=>x.cur))break;
     for(const x of shf([...act]).sort((a,b)=>(b.cur?1:0)-(a.cur?1:0))){if(x.ice||x.lock>keys||x.myst>done)continue;const stW=x.st===2&&!x.cols.length?.4:1;
-      const remCells=[...act].reduce((s,y)=>s+(y.ice||y.comp!==x.comp?0:y.b.cells.length*(y.st===2&&!y.cols.length?1.4:(y.st-y.cols.length))),0),remGx=x.pics.reduce((s,P)=>s+P.st.reduce((t,a)=>t+a.length,0),0);
+      const remCells=[...act].reduce((s,y)=>s+(y.ice||y.comp!==x.comp?0:y.b.cells.length*(y.st===2&&!y.cols.length?1.4:(y.st-y.cols.length))),0),remGx=x.pics.reduce((s,P)=>s+P.st.reduce((t,a)=>t+a.a.length,0),0);
       const nom=Math.max(4,Math.round(x.b.cells.length*stW*remGx/Math.max(1,remCells))),minA=relax>1?1:Math.max(3,Math.round(nom*.3));
       let pick=-1;const cur=x.cur;
       if(explore(x,occ,()=>{const r=reach(x);if(cur){pick=r[cur.c]>0?cur.c:-1;return pick>=0}let bv=-1;pick=-1;for(let c=0;c<nc;c++){if(x.cols.includes(c)||r[c]<Math.min(minA,cnt[c]))continue;if(r[c]<=0)continue;const mu=must&&relax<2;if(mu&&!needN[c])continue;const fit=Math.min(cnt[c],nom)/nom;if(!mu&&fit<FIT[relax])continue;const v=fit*100+r[c]/nom+(orphan[c]?50:0)+(needN[c]?20:0);if(v>bv){bv=v;pick=c}}return pick>=0})){
@@ -546,34 +485,6 @@ function construct(g,B,ropes,picIce,C,Rw,rects,pfs,nc,R){const H2=7;
   if(cnt.some((v,c)=>v>0&&!has(c)))return null;
   for(const x of bl){if(x.ice)continue;const b=x.b;b.c=x.cols[x.cols.length-1];if(x.st===2)b.seq=x.cols.slice();b.w=x.w.slice();const tch=new Set();let ev=x.ev.slice();while(ev.length){const f=new Map();ev.forEach(e=>e.forEach(i=>f.set(i,(f.get(i)||0)+1)));const best=[...f].sort((a,z)=>z[1]-a[1])[0][0];tch.add(best);ev=ev.filter(e=>!e.includes(best))}b.touch=tch}
   return cc}
-function simulate(g,B,ropes,picIce,C,Rw,rects,pfs,nc){const H2=7;
-  const PIC=rects.map((q,i)=>{const cw=q.w*H2,chh=q.h*H2,W=q.w*S,H=q.h*S,st=[];for(let x=0;x<cw;x++){const a=[];for(let y=chh-1;y>=0;y--)a.push(pfs[i](x*2,y*2,W,H));st.push(a)}return{q,cw,st,L:'PQO'[i]}});
-  const settle=()=>{for(const P of PIC){const st=P.st;for(let it=0;it<400;it++){let mv=false;for(let k=0;k<P.cw;k++)for(const d of[-1,1]){const n=k+d;if(n<0||n>=P.cw)continue;if(st[k].length-st[n].length>=2&&!(STK&&STK.has(st[k][st[k].length-1]))){st[n].push(st[k].pop());mv=true}}if(!mv)break}}};const cnt=Array(nc).fill(0);for(const P of PIC)for(const a of P.st)for(const v of a)cnt[v]++;
-  const bl=B.map(b=>({cells:b.cells.map(c=>c.slice()),seq:b.ice?[]:(b.seq?b.seq.slice():[b.c]),ice:b.ice||0,key:b.key||0,lock:b.lock||0,ax:b.ax,got:0,caps:b.w?b.w.slice():[]}));
-  for(let c=0;c<nc;c++){if(B.some(b=>b.w))break;const st=[];for(const x of bl)x.seq.forEach((cc,i)=>{if(cc===c)st.push([x,i,x.cells.length*(i<x.seq.length-1?.4:1)])});const T=st.reduce((s,a)=>s+a[2],0);let left=cnt[c];
-    st.forEach(([x,i,w],k)=>{const v=k===st.length-1?left:Math.round(cnt[c]*w/T);x.caps[i]=v;left-=v})}
-  const mp=new Map(B.map((b,i)=>[b,bl[i]])),rp=ropes.map(([a,b])=>[mp.get(a),mp.get(b)]);const act=new Set(bl);let done=0,keys=0;
-  const ranges=(x)=>{const out=[];for(const P of PIC){if(done<(picIce[P.L]||0))continue;const q=P.q;for(const[r,c]of x.cells){const pr=r-q.r,pc=c-q.c;
-      if(r===q.r+q.h&&pc>=-1&&pc<=q.w)for(let k=Math.max(0,(pc-1)*H2);k<Math.min(P.cw,(pc+2)*H2);k++)out.push([P,k,0,3]);
-      if((c===q.c-1||c===q.c+q.w)&&pr>=0&&pr<q.h){const hb=q.h-1-pr,lo=Math.max(0,(hb-1)*H2),hi=(hb+2)*H2;for(const k of c===q.c-1?[0,1,2]:[P.cw-1,P.cw-2,P.cw-3])out.push([P,k,lo,hi])}}}return out};
-  const avail=x=>{const c=x.seq[0];for(const[P,k,lo,hi]of ranges(x)){const a=P.st[k];for(let i=lo;i<Math.min(hi,a.length);i++)if(a[i]===c)return true}return false};
-  const finish=x=>{const c=x.seq.shift();x.caps.shift();x.got=0;if(!x.seq.length){act.delete(x);done++;if(x.key)keys++}
-    if(![...act].some(y=>y.seq.includes(c))&&cnt[c]>0){for(const P of PIC)for(let k=0;k<P.cw;k++)P.st[k]=P.st[k].filter(v=>v!==c);cnt[c]=0}};
-  const absorb=x=>{const c=x.seq[0];let need=x.caps[0]-x.got;for(const[P,k,lo,hi]of ranges(x)){const a=P.st[k];let i=lo;while(i<Math.min(hi,a.length)&&need>0){if(a[i]===c){a.splice(i,1);need--;x.got++;cnt[c]--}else i++}if(need<=0)break}settle();
-    if(x.got>=x.caps[0]*.99||cnt[c]<=0)finish(x)};
-  const explore=(x,occ,test)=>{const grp=new Set([x]);let gr=true;while(gr){gr=false;for(const[a,b]of rp){if(!act.has(a)||!act.has(b))continue;if(grp.has(a)&&!grp.has(b)){grp.add(b);gr=true}if(grp.has(b)&&!grp.has(a)){grp.add(a);gr=true}}}
-    let Hm=true,Vm=true;for(const y of grp){if(y.ax==='h')Vm=false;if(y.ax==='v')Hm=false}const G=[...grp],base=G.map(y=>y.cells.map(c=>[c[0],c[1]])),cells=base.flat();
-    const ok=(dr,dc)=>cells.every(([r,c])=>{const a=r+dr,d=c+dc;if(a<0||a>=Rw||d<0||d>=C||g[a][d]!=='.')return false;const o=occ.get(a*C+d);return!o||grp.has(o)});
-    const seen=new Set(['0,0']),qq=[[0,0]];while(qq.length){const[dr,dc]=qq.shift();G.forEach((y,i)=>y.cells=base[i].map(([r,c])=>[r+dr,c+dc]));if(test(dr,dc))return true;
-      const mv=[];if(Vm)mv.push([1,0],[-1,0]);if(Hm)mv.push([0,1],[0,-1]);for(const[a,d]of mv){const k=(dr+a)+','+(dc+d);if(!seen.has(k)&&ok(dr+a,dc+d)){seen.add(k);qq.push([dr+a,dc+d])}}}
-    G.forEach((y,i)=>y.cells=base[i]);return false};
-  let relocs=0;
-  for(let it=0;it<6000;it++){let prog=false;for(const x of act){if(x.ice){if(done>=x.ice){act.delete(x);prog=true}}else if(x.seq.length&&(x.caps[0]<=0||cnt[x.seq[0]]<=0)){finish(x);prog=true}}
-    const occ=new Map();for(const x of act)for(const[r,c]of x.cells)occ.set(r*C+c,x);
-    for(const x of act){if(x.ice||!x.seq.length||x.lock>keys)continue;if(explore(x,occ,()=>avail(x))){absorb(x);prog=true;break}}
-    if(!prog&&relocs<300){for(const x of act){if(x.ice||!x.seq.length||!ranges(x).length||(x.lock<=keys&&avail(x)))continue;if(explore(x,occ,(dr,dc)=>(dr||dc)&&!ranges(x).length)){relocs++;prog=true;break}}}
-    if(!prog)break}
-  return[...act].every(x=>x.ice)}
 // ── Courbe de difficulté (niveaux 1+) ────────────────────────────────────────
 // Les niveaux du jour (li >= 1e6) gardent un réglage moyen ; les niveaux difficiles (un sur dix) ont un dessin plus grand et une grille plus dense.
 let RELAX=0;   // essais ratés : on allège peu à peu (îlots, sorties réduites, pentominos) pour toujours finir par un niveau jouable
@@ -591,52 +502,61 @@ let TBE=0;   // les tableaux détaillés ont plus de couleurs mêlées : il faut
 const emptyF=li=>TBE+Math.max(.11,.16-Math.max(0,LVR(li)-40)*.00014)-(BOSS(li)?.02:0);
 // Places où un bloc peut entrer par la bouche (r, c) : collé au bord, une de ses cases juste devant la bouche.
 function pipeSpots(sh,r,c,C,ok){const w=Math.max(...sh.map(a=>a[1]))+1,c0=c===0?0:C-w,out=[];for(const[a,d]of sh)if(c0+d===c&&sh.every(([y,x])=>ok(r-a+y,c0+x)))out.push([r-a,c0]);return out}
-function build(R,li,pal,C,Rw,rects,pfs,name,force,holes){const SPc=(th,b)=>RELAX<3&&(li<th+2||BOSS(li)||R()<Math.min(.9,b+(li<1e6?Math.max(0,li-th)*.0006:0))),XC=th=>li<1e6&&RELAX<2?Math.floor(Math.max(0,li-th)/180)+(BOSS(li)?1:0):0;const ri=n=>Math.floor(R()*n),sh=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
-  const g=Array.from({length:Rw},()=>Array(C).fill('.'));const PF={};rects.forEach((q,i)=>{const L_='PQO'[i];PF[L_]=pfs[i];for(let r=q.r;r<q.r+q.h;r++)for(let c=q.c;c<q.c+q.w;c++)g[r][c]=L_});(holes||[]).forEach(([r,c,ch])=>{if(g[r]&&g[r][c]==='.')g[r][c]=ch});
+/* Seul sur le plateau, un bloc peut-il venir boire au fond d'un tableau (là où finit tout le sable), dessous ou par le côté ? Sinon, il ne servira
+   jamais (ex. une barre de 3 au-dessus d'un tableau central, qui ne passe pas dans un couloir de 2). */
+function fonds(g,rects,C,Rw){const z=new Uint8Array(Rw*C);for(const q of rects){const[a,b]={b:[1,0],t:[-1,0],r:[0,1],l:[0,-1]}[q.fl||'b'];for(let r=q.r;r<q.r+q.h;r++)for(let c=q.c;c<q.c+q.w;c++)if(inQ(q,r,c)&&!inQ(q,r+a,c+b))for(const[y,x]of[[r+a,c+b],[r+b,c+a],[r-b,c-a]])if(g[y]&&g[y][x]==='.')z[y*C+x]=1}return z}
+function peutBoire(g,z,cells,ax,C,Rw){const vu=new Set(['0,0']),q=[[0,0]],D=ax==='h'?[[0,1],[0,-1]]:ax==='v'?[[1,0],[-1,0]]:[[1,0],[-1,0],[0,1],[0,-1]];
+  for(let i=0;i<q.length;i++){const[a,b]=q[i];if(cells.some(([r,c])=>z[(r+a)*C+c+b]))return true;for(const[e,f]of D){const y=a+e,x=b+f,k=y+','+x;if(!vu.has(k)&&cells.every(([r,c])=>g[r+y]&&g[r+y][c+x]==='.')){vu.add(k);q.push([y,x])}}}return false}
+function build(R,li,pal,C,Rw,rects,pfs,name,force,holes){const sy=systemes(li),SPc=th=>RELAX<3&&sy.includes(th),XC=th=>RELAX<2?1+(BOSS(li)||LVR(li)>=250?1:0):0;const ri=n=>Math.floor(R()*n),sh=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+  const g=Array.from({length:Rw},()=>Array(C).fill('.'));const PF={};rects.forEach((q,i)=>{const L_='PQO'[i];PF[L_]=pfs[i];for(let r=q.r;r<q.r+q.h;r++)for(let c=q.c;c<q.c+q.w;c++)if(inQ(q,r,c))g[r][c]=L_});(holes||[]).forEach(([r,c,ch])=>{if(g[r]&&g[r][c]==='.')g[r][c]=ch});
   const own=Array.from({length:Rw},()=>Array(C).fill(-1)),blocks=[],SHS=LVR(li)>=30&&R()<.6?T4M:ALLSH,PL=pentoPool(li),PP=pentoP(li);const free=(r,c)=>r>=0&&r<Rw&&c>=0&&c<C&&g[r][c]==='.'&&own[r][c]<0;
   for(let r=0;r<Rw;r++)for(let c=0;c<C;c++){if(!free(r,c))continue;const opts=sh((PL.length&&R()<PP?SHS.concat(PL):SHS).slice()).sort((a,b)=>(b.s.length+R()*1.6)-(a.s.length+R()*1.6));let ok=false;
     for(const o of opts){const[ar,ac]=o.s[0],cells=o.s.map(([a,b])=>[r+a-ar,c+b-ac]);if(cells.every(([a,b])=>free(a,b))){cells.forEach(([a,b])=>own[a][b]=blocks.length);blocks.push(cells);ok=true;break}}
     if(!ok){own[r][c]=blocks.length;blocks.push([[r,c]])}}
   for(let r=0;r<Rw;r++)for(let c=0;c<C;c++)if(g[r][c]==='_')g[r][c]='.';
   let floorN=0;for(let r=0;r<Rw;r++)for(let c=0;c<C;c++)if(g[r][c]==='.')floorN++;
-  const isSplit=!!(holes&&holes.split),E=Math.round(floorN*(emptyF(li)-(isSplit?.03:0)))+2;let empty=0;const keep=blocks.map(()=>true);
+  const E=Math.round(floorN*(emptyF(li)))+2;let empty=0;const keep=blocks.map(()=>true);
   for(const i of sh(blocks.map((_,i)=>i)).sort((a,b)=>blocks[a].length-blocks[b].length)){if(empty>=E)break;if(blocks[i].length===1||R()<.5){keep[i]=false;empty+=blocks[i].length}}
   for(const i of sh(blocks.map((_,i)=>i))){if(empty>=E)break;if(keep[i]){keep[i]=false;empty+=blocks[i].length}}
-  const B=blocks.filter((_,i)=>keep[i]).map(cells=>({cells}));
+  const FD=fonds(g,rects,C,Rw),boit=(cells,ax)=>peutBoire(g,FD,cells,ax,C,Rw);
+  // Un bloc trop encombrant pour atteindre le sable perd des cases, une par une, jusqu'à passer.
+  const lie=cs=>{const v=new Set([0]),q=[0];while(q.length){const a=cs[q.pop()];cs.forEach((b,j)=>{if(!v.has(j)&&Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])===1){v.add(j);q.push(j)}})}return v.size===cs.length};
+  const B=blocks.filter((_,i)=>keep[i]).map(cells=>{let cs=cells;while(cs.length>1&&!boit(cs)){const o=sh(cs.map((_,i)=>cs.filter((_,j)=>j!==i)).filter(lie));cs=o.find(x=>boit(x))||o[0]}return{cells:cs}}).filter(b=>boit(b.cells));
   const touchesPic=b=>b.cells.some(([r,c])=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,d])=>{const x=g[r+a]?.[c+d];return x&&'PQO'.includes(x)}));
-  const counts=pal.map(()=>0);rects.forEach((q,i)=>{const W=q.w*S,H=q.h*S;for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2)counts[pfs[i](x,y,W,H)]++});
-  if(li>=100&&SPc(100,.6)){const c=sh(B.filter(b=>!touchesPic(b)&&b.cells.length>=2))[0];if(c)c.ice=2+ri(4)}
+  const counts=pal.map(()=>0);rects.forEach((q,i)=>{const W=q.w*S,H=q.h*S;for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2)if(inQ(q,q.r+(y/S|0),q.c+(x/S|0)))counts[pfs[i](x,y,W,H)]++});
+  if(li>=100&&SPc(100)){const c=sh(B.filter(b=>!touchesPic(b)&&b.cells.length>=2))[0];if(c)c.ice=2+ri(4)}
   const live=B.filter(b=>!b.ice),totCells=live.reduce((s,b)=>s+b.cells.length,0),totG=counts.reduce((a,b)=>a+b,0),asg=pal.map(()=>0);
   const order=sh(live.slice());const present=pal.map((_,i)=>i).filter(i=>counts[i]>0).sort((a,b)=>counts[a]-counts[b]);
-  if(li>=40&&SPc(40,.5))for(const b of (()=>{const hr=b=>{const m={};return b.cells.some(c=>(m[c[0]]=(m[c[0]]||0)+1)>=2)},a=sh(live.filter(b=>b.cells.length>1&&b.cells.length<=4));return a.filter(hr).concat(R()<.2?a.filter(b=>!hr(b)):[])})().slice(0,1+ri(2)+XC(40))){const mx=i=>{const m={};let v=0;for(const c of b.cells){m[c[i]]=(m[c[i]]||0)+1;v=Math.max(v,m[c[i]])}return v},hOk=mx(0)>=2,vOk=mx(1)>=2;b.ax=hOk&&(!vOk||R()<.8)?'h':'v'}
-  if(li>=20&&SPc(20,.5)&&present.length>1)for(const b of sh(live.filter(b=>!b.ax)).slice(0,1+ri(2)+XC(20)))b.lay=1;
-  const ropes=[];if(li>=80&&SPc(80,.5)){const want=1+ri(2)+XC(80);for(const a of sh(live.slice())){if(ropes.length>=want)break;const used=ropes.flat();if(used.includes(a))continue;
-    const nb=live.find(b=>b!==a&&!used.includes(b)&&b.cells.some(([r,c])=>a.cells.some(([p,q])=>Math.abs(p-r)+Math.abs(q-c)===1)));if(nb)ropes.push([a,nb])}}
-  if(li>=60&&SPc(60,.6)){const cand=sh(live.filter(b=>!b.ax&&!b.lay&&!ropes.flat().includes(b)));if(cand.length>=2){cand[0].key=1;cand[1].lock=1}}
-  if(li>=160&&SPc(160,.55)){const cand=sh(live.filter(b=>!b.ax&&!b.lay&&!b.key&&!b.lock&&!ropes.flat().includes(b)));for(const b of cand.slice(0,1+ri(2)+XC(160)))b.myst=1+ri(Math.min(4,Math.max(1,live.length-4)))}
+  if(li>=40&&SPc(40))for(const b of (()=>{const hr=b=>{const m={};return b.cells.some(c=>(m[c[0]]=(m[c[0]]||0)+1)>=2)},a=sh(live.filter(b=>b.cells.length>1&&b.cells.length<=4));return a.filter(hr).concat(R()<.2?a.filter(b=>!hr(b)):[])})().slice(0,1+ri(2)+XC(40))){const mx=i=>{const m={};let v=0;for(const c of b.cells){m[c[i]]=(m[c[i]]||0)+1;v=Math.max(v,m[c[i]])}return v},hOk=mx(0)>=2,vOk=mx(1)>=2;const a1=hOk&&(!vOk||R()<.8)?'h':'v',a2=a1==='h'?'v':'h';if(boit(b.cells,a1))b.ax=a1;else if((a2==='h'?hOk:vOk)&&boit(b.cells,a2))b.ax=a2}
+  if(li>=20&&SPc(20)&&present.length>1)for(const b of sh(live.filter(b=>!b.ax)).slice(0,1+ri(2)+XC(20)))b.lay=1;
+  const ropes=[];if(li>=80&&SPc(80)){const want=1+ri(2)+XC(80);for(const a of sh(live.slice())){if(ropes.length>=want)break;const used=ropes.flat();if(used.includes(a))continue;
+    const nb=live.find(b=>b!==a&&!used.includes(b)&&b.cells.some(([r,c])=>a.cells.some(([p,q])=>Math.abs(p-r)+Math.abs(q-c)===1)));if(nb&&(!a.ax||!nb.ax||a.ax===nb.ax)&&boit(a.cells.concat(nb.cells),a.ax||nb.ax))ropes.push([a,nb])}}
+  if(li>=60&&SPc(60)){const cand=sh(live.filter(b=>!b.ax&&!b.lay&&!ropes.flat().includes(b)));if(cand.length>=2){cand[0].key=1;cand[1].lock=1}}
+  if(li>=160&&SPc(160)){const cand=sh(live.filter(b=>!b.ax&&!b.lay&&!b.key&&!b.lock&&!ropes.flat().includes(b)));for(const b of cand.slice(0,1+ri(2)+XC(160)))b.myst=1+ri(Math.min(4,Math.max(1,live.length-4)))}
   const picIce={};if(li>=140&&rects.length>1&&(BOSS(li)||R()<.6))picIce['PQO'[1+ri(rects.length-1)]]=2+ri(4);
-  STK=null;if(li>=240&&SPc(240,.4)&&present.length>2){const c=present[ri(present.length-1)];STK=new Set([c])}const stkC=STK?[...STK]:null;
+  STK=null;if(li>=240&&SPc(240)&&present.length>2){const c=present[ri(present.length-1)];STK=new Set([c])}const stkC=STK?[...STK]:null;
   let cc=construct(g,B,ropes,picIce,C,Rw,rects,pfs,pal.length,R);STK=null;let weak=0;if(cc&&!force){const sw=B.reduce((t,b)=>t+(b.w?b.w.reduce((x,y)=>x+y,0):0),0),sc=cc.reduce((x,y)=>x+y,0);const pc=cc.map(()=>0);B.forEach(b=>{if(b.w)(b.seq||[b.c]).forEach((c,i)=>pc[c]+=b.w[i]||0)});const mr=Math.min(...cc.map((v,c)=>v>20?pc[c]/v:1));weak=Math.min(sw/sc/.95,mr/.94);if(weak>=1)weak=0}
   if(cc){const lvb=B.filter(b=>b.w),ratio=lvb.reduce((s,b)=>s+b.w.reduce((a,v)=>a+v,0),0)/Math.max(1,lvb.reduce((s,b)=>s+b.cells.length,0)),inR=new Set(ropes.flat());
     for(const b of lvb){if(inR.has(b)||b.cells.length<2||!b.touch.size)continue;const tg=Math.max(1,Math.round(b.w.reduce((a,v)=>a+v,0)/ratio/(b.seq?1.2:1)));if(tg>=b.cells.length)continue;
       const tc=[...b.touch],keep=new Set([tc[0]]),adj=(i,j)=>Math.abs(b.cells[i][0]-b.cells[j][0])+Math.abs(b.cells[i][1]-b.cells[j][1])===1;
       while(keep.size<b.cells.length&&(keep.size<tg||tc.some(i=>!keep.has(i)))){const fr=b.cells.map((_,i)=>i).filter(i=>!keep.has(i)&&[...keep].some(j=>adj(i,j)));fr.sort((a,z)=>(b.touch.has(z)?1:0)-(b.touch.has(a)?1:0));keep.add(fr[0])}
       if(keep.size<b.cells.length){b.cells=b.cells.filter((_,i)=>keep.has(i));if(b.ax&&b.cells.length===1)delete b.ax;}}}
+  if(cc&&!force){STK=stkC?new Set(stkC):null;let ok=true;for(let i=0;i<PARTIES&&ok;i++)ok=construct(g,B,ropes,picIce,C,Rw,rects,pfs,pal.length,R,1);STK=null;if(ok)weak=0;else if(!weak)weak=.9}
   if(!cc){if(!force)return null;B.forEach(b=>{delete b.w;delete b.seq});
   present.forEach((c,k)=>{const b=order[k];if(b){b.c=c;asg[c]+=b.cells.length}});
   for(const b of order.slice(present.length)){let best=present[0],bv=-1e9;for(const c of present){const v=counts[c]/totG*totCells-asg[c];if(v>bv){bv=v;best=c}}b.c=best;asg[best]+=b.cells.length}
     for(const b of live)if(b.lay){const o=present.filter(c=>c!==b.c);b.seq=[o[ri(o.length)],b.c]}}
   {const free=(r,c)=>r>=0&&r<Rw&&c>=0&&c<C&&!'PQO '.includes(g[r][c]);for(const b of B){const dirs=b.ax==='h'?[[0,1],[0,-1]]:b.ax==='v'?[[1,0],[-1,0]]:[[0,1],[0,-1],[1,0],[-1,0]];if(!dirs.some(([a,d])=>b.cells.every(([r,c])=>free(r+a,c+d))))return null}}
   const leg={},ice={},W={};B.forEach((b,i)=>{b.ch=CH[i];b.cells.forEach(([r,c])=>g[r][c]=b.ch);if(b.ice)ice[b.ch]=b.ice;else leg[b.ch]=b.seq?b.seq:(b.ax||b.key||b.lock||b.myst)?{c:b.c,ax:b.ax,key:b.key,lock:b.lock,myst:b.myst}:b.c;if(b.w)W[b.ch]=b.w});
-  const out={...(stkC?{sticky:stkC}:{}),n:name,p:pal,m:g.map(r=>r.join('')),b:leg,ice,picIce,ropes:ropes.map(([a,b])=>[a.ch,b.ch]),pf:PF,...(cc&&Object.keys(W).length?{w:W,cc}:{})};
+  const out={...(stkC?{sticky:stkC}:{}),n:name,p:pal,m:g.map(r=>r.join('')),b:leg,ice,picIce,ropes:ropes.map(([a,b])=>[a.ch,b.ch]),pf:PF,fl:Object.fromEntries(rects.map((q,i)=>['PQO'[i],q.fl||'b'])),...(cc&&Object.keys(W).length?{w:W,cc}:{})};
   {const fr=(r,c)=>r>=0&&r<Rw&&c>=0&&c<C&&out.m[r][c]==='.',setm=(r,c,ch)=>{out.m[r]=out.m[r].slice(0,c)+ch+out.m[r].slice(c+1)};
     // Bloc glouton (arc-en-ciel) : mange n'importe quelle couleur. Petit, en plus des blocs prévus : il ne peut que faciliter.
     if(false){const cand=[];for(let r=0;r<Rw;r++)for(let c=0;c<C;c++)if(fr(r,c))cand.push([r,c]);sh(cand);
       for(const[r,c]of cand){const two=fr(r,c+1)&&R()<.6,cells=two?[[r,c],[r,c+1]]:[[r,c]];const mv=[[0,1],[0,-1],[1,0],[-1,0]].some(([a,d])=>cells.every(([y,x])=>{const yy=y+a,xx=x+d;return cells.some(q=>q[0]===yy&&q[1]===xx)||fr(yy,xx)}));if(mv){out.glu=[cells];cells.forEach(([y,x])=>setm(y,x,'+'));break}}}
     // Tapis roulant : la rangée du bas avance d'une case à chaque bloc rempli.
-    if(li>=200&&SPc(200,.4)){for(let r=Rw-1;r>=Rw-4;r--){let ok=true;for(let c=0;c<C;c++)if(' #PQO'.includes(out.m[r][c]))ok=false;if(ok){out.belt={r,d:R()<.5?1:-1};break}}}
+    if(li>=200&&SPc(200)){for(let r=Rw-1;r>=Rw-4;r--){let ok=true;for(let c=0;c<C;c++)if(' #PQO'.includes(out.m[r][c]))ok=false;if(ok){out.belt={r,d:R()<.5?1:-1};break}}}
     // Tuyau : une bouche sur un côté, à n'importe quelle hauteur ; les blocs de sa file entrent un par un dès que la place est libre devant.
-    if(li>=220&&SPc(220,.45)){const used=new Set(out.ropes.flat()),sol=(r,c)=>r>=0&&r<Rw&&c>=0&&c<C&&!' #PQO'.includes(out.m[r][c]);
+    if(li>=220&&SPc(220)){const used=new Set(out.ropes.flat()),sol=(r,c)=>r>=0&&r<Rw&&c>=0&&c<C&&!' #PQO'.includes(out.m[r][c]);
       const cand=sh(Object.keys(out.b).filter(ch=>{const v=out.b[ch];return!used.has(ch)&&(typeof v==='number'||Array.isArray(v))&&!(out.ice||{})[ch]})).map(ch=>{const cells=[];for(let y=0;y<Rw;y++)for(let x=0;x<C;x++)if(out.m[y][x]===ch)cells.push([y,x]);return{ch,cells,s:norm(cells)}});
       const want=2+ri(2);let best=null;for(const c of sh([0,C-1]))for(const r of sh([...Array(Rw).keys()])){if(!sol(r,c)||out.belt&&out.belt.r===r)continue;const lib=(y,x)=>sol(y,x)&&out.m[y][x]==='.',q=cand.filter(b=>pipeSpots(b.s,r,c,C,lib).some(([a,d])=>[[0,1],[0,-1],[1,0],[-1,0]].some(([e,f])=>b.s.every(([y,x])=>lib(a+y+e,d+x+f))))).slice(0,want);if(!best||q.length>best.q.length)best={r,c,q}}
       if(best&&best.q.length){for(const b of best.q)b.cells.forEach(([y,x])=>setm(y,x,'.'));out.pipe={r:best.r,c:best.c,q:best.q.map(({ch,s})=>({ch,s}))}}}
@@ -647,13 +567,13 @@ var BEST=null,DOVR=null;function genDay(d){const id=1000000+dIdx(d);if(GC.has(id
 /* Bon tirage de chaque niveau (position = niveau interne), trouvé et joué jusqu'au bout par le robot (jeux/tests/outils/sable-chill-robot.js) :
    le téléphone n'a plus à chercher. Ne vaut que pour ce générateur : à refaire dès qu'il change (voir la fiche).
    Négatif : -(essai)-1, un niveau que le générateur ne garantissait pas mais que le robot a fini. */
-const SAUT=[0,0,1,12,0,1,-34,0,6,0,-3,2,13,5,0,3,2,2,7,0,2,2,17,0,0,2,1,2,1,0,22,0,4,0,-8,0,0,4,-9,7,-8,14,18,9,-16,3,2,0,2,-11,56,4,2,6,-27,1,0,9,-112,55,13,4,52,0,156,38,10,13,-51,29,34,4,2,6,-24,1,5,19,63,6,21,0,1,24,38,0,4,1,106,81,189,1,68,5,119,2,6,0,12,3,17,3,35,0,11,3,15,4,0,45,17,35,96,15,32,8,57,82,0,50,14,16,-50,25,0,0,7,1,58,54,1,3,16,12,61,44,121,0,11,42,40,46,2,19,78,33,-164,33,26,58,5,0,173,14,14,21,12,0,79,40,19,4,106,7,15,80,101,3,12,54,61,17,43,1,14,16,46,6,3,57,9,9,-290,55,11,0,36,7,125,69,96,43,22,13,9,51,137,89,84,19,0,46,235,0,0,0,78,47,9,71,26,13,317,35,10,5,1,6,121,68,80,15,17,0,19,8,174,55,6,80,14,73,20,71,32,31,145,19,21,58,37,14,-155,26,2,35,8,30,64,71,49,2,61,36,107,19,93,10,63,82,34,22,49,8,37,11,-231,0,81,52,19,20,-62,19,6,63,41,11,117,59,19,2,2,10,41,79,77,29,77,54,27,15,-244,33,13,2,-157,92,42,48,28,46,239,1,67,2,101,25,47,78,67,0,16,7,1,37,137,16,18,85,22,55,-281,7,47,16,131,28,83,47,65,7,-156,9,20,0,0,2,115,45,79,6,2,21,56,78,87,32,102,82,16,85,99,51,69,2,130,33,43,56,54,14,238,14,12,22,15,9,130,33,48,67,35,95,61,35,84,3,113,80];
-function gen0x(li,ver){if(!ver&&SAUT[li]<0){const a=-SAUT[li]-1,lv=replay(li,a,1);if(lv)return{lv,a,b:1}}BEST=null;let bA=-1;const strict=li>=50,A0=ver?ver*1000:Math.max(0,SAUT[li]||0),AM=(strict?320:70)+A0;for(let a=A0;a<AM;a++){if(a%1000===39)continue;const pb=BEST,lv=genTry(li,a);if(BEST!==pb)bA=a;if(lv)return{lv,a,b:0};if(strict?(a>=250+A0&&BEST&&BEST.s>.98):(a>=30&&BEST&&BEST.s>.9))return{lv:BEST.lv,a:bA,b:1}}if(BEST)return{lv:BEST.lv,a:bA,b:1};return{lv:genTry(li,39),a:39,b:0}}
+const SAUT=[0,0,0,6,0,3,0,0,2,2,0,17,1,0,3,2,0,2,3,1,61,0,0,2,1,0,10,14,2,72,4,0,0,375,5,2,1,5,5,11,0,1,5,4,28,0,2,36,5,86,0,2,1,11,5,304,2,44,0,4,1,3,22,11,0,6,1,10,112,366,25,2,0,64,22,2,4,2,0,134,9,0,9,102,123,27,35,96,5,101,16,2,249,104,14,8,65,10,136,292,1,21,18,0,131,216,98,98,121,98,0,7,19,8,340,6,18,2,15,16,56,4,0,101,33,52,5,113,0,365,3,8,1,365,190,1,124,20,2,376,10,36,6,182,18,35,91,47,3,374,123,0,333,2,-219,1,3,116,33,57,26,18,7,121,27,109,2,37,66,93,110,4,7,84,35,0,1,2,17,238,3,71,22,102,329,7,78,10,110,96,53,91,422,2,10,58,0,215,11,81,17,3,360,16,146,77,8,53,9,91,123,12,1,298,9,94,1,55,349,108,14,1,1,1,7,113,0,86,147,95,100,64,15,260,7,171,2,7,89,94,150,1,4,174,63,85,8,119,5,358,5,3,406,3,8,169,3,341,6,226,11,15,37,68,54,19,7,89,5,9,98,0,1,5,21,110,20,24,4,237,0,180,8,173,129,97,117,26,4,26,20,8,8,117,8,16,0,50,408,9,106,2,148,15,81,72,20,167,4,261,41,6,118,4,32,3,19,86,2,243,53,30,92,317,64,172,1,56,366,8,36,4,13,0,9,369,1,91,4,180,31,22,17,29,112,33,52,148,8,8,360,0,27,-238,115,59,53,35,-119,117,66,5,-368,0,14,224,2,10,54,103,83,4,235,1,237,36,0,16,368,49];
+function gen0x(li,ver){if(!ver&&SAUT[li]<0){const a=-SAUT[li]-1,lv=replay(li,a,1);if(lv)return{lv,a,b:1}}BEST=null;let bA=-1;const strict=li>=LEVELS.length,A0=ver?ver*1000:Math.max(0,SAUT[li]||0),AM=(strict?480:70)+A0;for(let a=A0;a<AM;a++){if(a%1000===39)continue;const pb=BEST,lv=genTry(li,a);if(BEST!==pb)bA=a;if(lv)return{lv,a,b:0};if(strict?(a>=420+A0&&BEST&&BEST.s>.98):(a>=30&&BEST&&BEST.s>.9))return{lv:BEST.lv,a:bA,b:1}}if(BEST)return{lv:BEST.lv,a:bA,b:1};return{lv:genTry(li,39),a:39,b:0}}
 function gen0(li){return gen0x(li).lv}
 function replay(li,a,b){BEST=null;const lv=genTry(li,a);return b?(BEST&&BEST.lv):lv}
 function thumbPx(lv){const pf=lv.pf||(lv.f2?{P:lv.f,Q:lv.f2}:{P:lv.f}),rc={};lv.m.forEach((row,r)=>[...row].forEach((ch,c)=>{if('PQO'.includes(ch)){const q=rc[ch]??={r0:r,c0:c,r1:r,c1:c};q.r0=Math.min(q.r0,r);q.c0=Math.min(q.c0,c);q.r1=Math.max(q.r1,r);q.c1=Math.max(q.c1,c)}}));
   const qs=Object.entries(rc);if(!qs.length)return null;const R0=Math.min(...qs.map(a=>a[1].r0)),C0=Math.min(...qs.map(a=>a[1].c0)),R1=Math.max(...qs.map(a=>a[1].r1)),C1=Math.max(...qs.map(a=>a[1].c1)),K=8,TW=(C1-C0+1)*K,TH=(R1-R0+1)*K,px=new Uint8Array(TW*TH).fill(255);
-  for(const[k,q]of qs){const w=q.c1-q.c0+1,h=q.r1-q.r0+1,W=w*S,H=h*S,f=pf[k];if(!f)continue;for(let py=0;py<h*K;py++)for(let x=0;x<w*K;x++)px[((q.r0-R0)*K+py)*TW+(q.c0-C0)*K+x]=f(Math.floor((x+.5)*S/K),Math.floor((py+.5)*S/K),W,H)}
+  for(const[k,q]of qs){const w=q.c1-q.c0+1,h=q.r1-q.r0+1,W=w*S,H=h*S,f=pf[k];if(!f)continue;for(let py=0;py<h*K;py++)for(let x=0;x<w*K;x++)if(lv.m[q.r0+(py/K|0)][q.c0+(x/K|0)]===k)px[((q.r0-R0)*K+py)*TW+(q.c0-C0)*K+x]=f(Math.floor((x+.5)*S/K),Math.floor((py+.5)*S/K),W,H)}
   return{w:TW,h:TH,px,p:lv.p,tab:Object.values(pf).map(f=>f&&f.tab).find(Boolean)}}
 // Tableaux détaillés (sable-tableaux.js) : la couleur de jeu de chaque grain vient d'une carte compressée, ce qu'on voit vient de l'image.
 const TABS=(typeof TABLEAUX!=='undefined'&&TABLEAUX)||[],MOTS=(typeof MOTIFS!=='undefined'&&MOTIFS)||[],TBW=252,TBH=216,B64='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
@@ -661,50 +581,90 @@ const tabMap=t=>{if(t.m)return t.m;const m=t.m=new Uint8Array(TBW*TBH);let o=0;f
 // Position dans l'image du grain (x, y) d'un tableau W x H : l'image couvre tout le cadre, sans être déformée.
 const tabAt=(x,y,W,H)=>{const k=Math.min(TBW/W,TBH/H),u=((x+.5-W/2)*k+TBW/2)|0,v=((y+.5-H/2)*k+TBH/2)|0;return Math.min(TBH-1,Math.max(0,v))*TBW+Math.min(TBW-1,Math.max(0,u))};
 const tabFn=t=>{const f=(x,y,W,H)=>tabMap(t)[tabAt(x,y,W,H)];f.tab=t.k;return f};
-// Un tableau détaillé tous les 3 niveaux dès le 100, et à chaque niveau difficile.
-const isTab=li=>TABS.length>0&&li<1e6&&(BOSS(li)||li>=99&&li%3===0),tabNo=li=>{let n=0;for(let i=0;i<li;i++)if(isTab(i))n++;return n};
-// Motifs calculés (sable-motifs.js : mandalas, spirales, agates…) : à la place des anciens motifs à bandes, dès le niveau 9.
-const isMot=li=>MOTS.length>0&&li>=8&&li<1e6&&li>=LEVELS.length&&(li-LEVELS.length)%2===0&&!isTab(li),motNo=li=>{let n=0;for(let i=30;i<li;i++)if(isMot(i))n++;return li<30?(li*3+1)%MOTS.length:n};
-const tabDe=li=>isTab(li)?TABS[tabNo(li)%TABS.length]:isMot(li)?MOTS[motNo(li)*7%MOTS.length]:null;
-function genTry(li,att0){const att=att0%1000;RELAX=att>=60?att>=120?att>=200?3:2:1:0;const R=rng(li*7919+101+att0*7777),ri=n=>Math.floor(R()*n),k=li-LEVELS.length;let C=li<3?8:7+ri(4),Rw=li<3?11:10+ri(4);if(BOSS(li)){C=8+ri(3);Rw=12+ri(2)}const TB=tabDe(li);TBE=0;if(TB){const mo=isMot(li);C=BOSS(li)?10:mo?8+ri(2):9;Rw=BOSS(li)?13:mo?11+ri(2):12;TBE=.07;RELAX=att>=16?att>=40?att>=80?3:2:1:0}
-  const mkHoles0=(rects)=>{if(li<2)return[];const st=ri(5),H=[],low=Math.max(...rects.map(q=>q.r+q.h))+1;
-    if(st===1||st===4){const w=1+ri(2),h=1+ri(2);if(R()<.7)for(let r=Rw-h;r<Rw;r++)for(let c=0;c<w;c++)H.push([r,c,' ']);if(R()<.7)for(let r=Rw-h;r<Rw;r++)for(let c=C-w;c<C;c++)H.push([r,c,' '])}
-    if(st===3){const c0=Math.floor(C/2)-1;H.push([Rw-1,c0,' '],[Rw-1,c0+1,' '])}return H};
-  const mkHoles=(rects)=>{const L_=LVR(li);if(li<2||L_<50)return mkHoles0(rects);const pb=Math.max(...rects.map(q=>q.r+q.h));
-    const inPic=(r,c)=>rects.some(q=>r>=q.r&&r<q.r+q.h&&c>=q.c&&c<q.c+q.w);
-    for(let t=0;t<8;t++){const H=R()<.4?mkHoles0(rects):[],has=(r,c)=>H.some(h=>h[0]===r&&h[1]===c),add=(r,c)=>{if(r>=pb&&r<Rw&&c>=0&&c<C&&!inPic(r,c)&&!has(r,c))H.push([r,c,' '])};
-      const roll=R();
-      if(roll<.35){const n=2+ri(2),left=R()<.5;for(let i=0;i<n;i++)for(let j=0;j<n-i;j++)add(Rw-1-i,left?j:C-1-j)}   // escalier en bas d'un côté
-      else if(roll<.6){const left=R()<.5,r0=pb+1+ri(Math.max(1,Rw-pb-3)),len=1+ri(2);for(let i=0;i<len;i++)add(r0+i,left?0:C-1)}   // encoche sur un bord
-      if(L_>=120&&!RELAX&&R()<.4){const nI=1+ri(2);for(let k=0;k<nI;k++){const shp=[[[0,0]],[[0,0],[0,1]],[[0,0],[1,0]],[[0,0],[0,1],[1,0]]][ri(L_>=220?4:3)],r0=pb+1+ri(Math.max(1,Rw-pb-3)),c0=1+ri(Math.max(1,C-3));for(const[a,b]of shp)add(r0+a,c0+b)}}   // îlots
-      // le plateau doit rester d'un seul tenant et garder au moins 3 cases de contact sous le dessin
-      const fl=(r,c)=>r>=0&&r<Rw&&c>=0&&c<C&&!inPic(r,c)&&!has(r,c);let start=null,total=0;for(let r=0;r<Rw;r++)for(let c=0;c<C;c++)if(fl(r,c)){total++;if(!start)start=[r,c]}
-      if(!start)continue;const seen=new Set([start[0]*C+start[1]]),q=[start];while(q.length){const[r,c]=q.pop();for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const y=r+a,x=c+b;if(fl(y,x)&&!seen.has(y*C+x)){seen.add(y*C+x);q.push([y,x])}}}
-      let contact=0;for(let c=0;c<C;c++)if(fl(pb,c)&&rects.some(q=>c>=q.c-1&&c<=q.c+q.w))contact++;
-      if(seen.size===total&&contact>=3)return H}
-    return mkHoles0(rects)};
-  const fw=h=>[{r:0,c:0,w:C,h}],TD=[()=>fw(5),()=>fw(4+ri(3)),()=>fw(5),()=>[{r:0,c:R()<.5?0:1,w:C-1,h:5}],()=>{const l=R()<.5;return[{r:0,c:l?0:2,w:C-2,h:5}]},()=>[{r:0,c:1,w:C-2,h:5}],()=>{const w=4+ri(2),l=R()<.5;return[{r:0,c:l?0:C-w,w,h:Math.min(Rw-4,6+ri(2))}]}];
-  const TA=[];if(k>=4){const w2=Math.floor((C-1)/2);TA.push(()=>[{r:0,c:0,w:w2,h:5},{r:0,c:C-w2,w:w2,h:5}],()=>{const w=C-2,l=R()<.5;return[{r:0,c:l?2:0,w,h:5},{r:0,c:l?0:C-1,w:1,h:5}]},
-      ()=>[{r:0,c:0,w:C,h:3},{r:4,c:ri(C-3),w:4,h:3}],()=>{const a=C-3,l=R()<.5;return[{r:0,c:l?0:3,w:a,h:3},{r:4,c:l?3:0,w:a,h:3}]});
-    if(C>=8)TA.push(()=>{const w=Math.floor((C-2)/3);return[{r:0,c:0,w,h:5},{r:0,c:w+1,w,h:5},{r:0,c:2*w+2,w:C-2*w-2,h:5}]});
-    if(k>=8)TA.push(()=>[{r:0,c:0,w:w2,h:4},{r:0,c:C-w2,w:w2,h:4},{r:6,c:Math.floor((C-3)/2),w:3,h:3}],()=>[{r:0,c:0,w:w2,h:4},{r:0,c:C-w2,w:w2,h:4},{r:5,c:0,w:C-3,h:3}])}
-  const T=k<0?[()=>[{r:0,c:1,w:C-2,h:5}]]:TD;
-  if(li<LEVELS.length){const H0=LEVELS[li],two=!!H0.f2,w=Math.floor((C-1)/2),SR=att<20?(li%2===0?[{r:0,c:0,w:C,h:5}]:[{r:0,c:li%4===1?0:2,w:C-2,h:5}]):[{r:0,c:1,w:C-2,h:5}];return build(R,li,sepPal(H0.p),C,Rw,two?[{r:0,c:0,w,h:5},{r:0,c:C-w,w,h:5}]:SR,two?[H0.f,H0.f2]:[H0.f],H0.n,att===39,mkHoles(two?[{r:0,c:0,w,h:5}]:SR))}
-  const isDraw=k<0||k%2===1||BOSS(li)||!!TB,hue=(Math.max(0,k)*137.508)%360;let split=null;if(!isDraw&&!DOVR&&li>=120&&R()<.3){const w=5;C=2*w+1;Rw=13+ri(2);const top=1+ri(2);split={w,top};T.length=0;T.push(()=>[{r:top,c:1,w:w-1,h:4},{r:top,c:w+1,w:w-1,h:4}])}
-  const rects=TB?[{r:0,c:1,w:C-2,h:isMot(li)&&Rw===11?5:6}]:BOSS(li)?[{r:0,c:0,w:C,h:Math.min(Rw-5,6)}]:split?T[0]():(!isDraw&&!DOVR&&TA.length&&R()<.6)?TA[ri(TA.length)]():TD[ri(TD.length)]();if(Math.max(...rects.map(q=>q.r+q.h))>Rw-4)return null;const shufP=n=>{const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
-  const pat=n=>{const keys=Object.keys(PATS),nm=keys[ri(keys.length)],f=PATS[nm](R,n),perm=shufP(n);return[nm,(x,y,W,H)=>perm[f(x,y,W,H)]]};
-  let pal,name,pfs;
-  const dn=Math.floor(Math.max(0,k)/2),aj=Math.floor(k/2);if(DOVR){const d=DOVR;pal=d.p;name=d.n;pfs=[d.f]}
-  else if(TB){pal=TB.p;name=TB.n;pfs=[tabFn(TB)]}
-  else if(isDraw&&k>=0){const bs=BOSS(li)?1:0,ti=Math.floor(dn/3),th=!bs&&li>=150&&dn%3===1,sp=li>=200&&ti%2===1,tl=sp?SPACE:CANDY,ix=li>=200?Math.floor(ti/2):ti,d=th?variant(tl[ix%tl.length],Math.floor(ix/tl.length)):variant(DPOOL[(dn+bs*37)%DPOOL.length],Math.floor(dn/DPOOL.length)+bs);pal=d.p;name=d.n;pfs=[d.f]}
-  else if(aj%2===0&&(rects.sort((a,b)=>b.w*b.h-a.w*a.h),rects[0].w>=4&&rects[0].h>=4)){const kind=Math.floor(aj/2)%3,d=ornament(R,kind,hue);if(kind===1&&rects.length===1&&R()<.5){const w=4,h=Math.min(Rw-4,6);rects.splice(0,1,{r:0,c:ri(C-w+1),w,h})}pal=d.p;name=d.n;const ns=[name];pfs=rects.map((q,i)=>{if(!i)return d.f;const[nm,f]=pat(Math.min(5,pal.length));ns.push(nm);return f});name=[...new Set(ns)].join(' et ')}
-  else{if(rects.length===1&&k>=2&&R()<.5){const w=3+ri(2),h=Math.min(Rw-4,6+ri(2));rects.splice(0,1,{r:0,c:ri(C-w+1),w,h})}const nCol=k<10?3+ri(2):4+ri(3);pal=genPal(R,nCol,{hue});const ns=[];pfs=rects.map(()=>{const[nm,f]=pat(nCol);ns.push(nm);return f});name=[...new Set(ns)].join(' et ')}
-
-  if(split){const base=genPal(R,3,{avoid:pal}),n2=3,off=pal.length,[nm2,f2]=pat(n2);pal=pal.concat(base.slice(0,n2));pfs[1]=(x,y,W,H)=>off+f2(x,y,W,H);name=name.replace(' et motifs','')+' et '+nm2}
-  let holes;if(split){const{w,top}=split;holes=[];holes.split=1;for(let r=0;r<Rw;r++)holes.push([r,w,' ']);for(const c0 of[0,w+1]){const mid=c0+Math.floor(w/2)-1;
-      for(let r=0;r<top;r++)for(let c=c0;c<c0+w;c++)holes.push([r,c,' ']);
-      const sb=1+ri(2),side=R()<.5;for(let r=Rw-sb;r<Rw;r++)for(let j=0;j<1+(r-(Rw-sb));j++)holes.push([r,side?c0+j:c0+w-1-j,' '])}}else holes=mkHoles(rects);
-  return build(R,li,sepPal(pal),C,Rw,rects,pfs,name,att===39,holes)}
+/* ── Plan d'un niveau ── Trois choix faits d'avance pour chaque numéro, par tirage « sac » (tout le monde passe avant qu'un seul ne revienne) :
+   le dessin (contenu), la disposition du plateau (PLANS) et les blocs spéciaux (systemes). Deux niveaux qui se suivent n'ont donc jamais les mêmes. */
+const melange=(n,g)=>{const R=rng(g),a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const SACS=new Map();   // un sac ne commence jamais par ce qui finissait le précédent (dernier tiers)
+const sacN=(n,t,g)=>{const c=n+','+t+','+g;let a=SACS.get(c);if(!a){a=melange(n,g+t*131);if(t){const k=Math.floor(n/3)||(n>1?1:0),z=new Set(k?sacN(n,t-1,g).slice(-k):[]),d=a.filter(v=>!z.has(v)).slice(0,k);a=d.concat(a.filter(v=>!d.includes(v)))}SACS.set(c,a)}return a};
+const sac=(n,i,g)=>sacN(n,Math.floor(i/n)%60,g)[i%n];
+/* Par dizaine : T = tableau détaillé, D = petit dessin, M = motif abstrait. Le 10e est le niveau difficile, toujours un tableau détaillé. */
+const SUITES=['DMDTDMDTDT','TDTMTTDTMT'],suiteDe=li=>SUITES[li>=1e6||li>=60?1:0];
+const genreDe=li=>{const g=suiteDe(li)[li%10];return g==='T'&&!TABS.length||g==='M'&&!MOTS.length?'D':g};
+const rangDe=li=>{const g=genreDe(li),j=li>=1e6?li-1e6:li,f=s=>[...s].filter(c=>c===g).length;if(li>=1e6||li<60)return Math.floor(j/10)*f(suiteDe(li))+f(suiteDe(li).slice(0,j%10));return 6*f(SUITES[0])+Math.floor((j-60)/10)*f(SUITES[1])+f(SUITES[1].slice(0,j%10))};
+const tabDe=li=>{const g=li<LEVELS.length?'D':genreDe(li);return g==='T'?TABS[sac(TABS.length,rangDe(li),77)]:g==='M'?MOTS[sac(MOTS.length,rangDe(li),55)]:null};
+/* Blocs spéciaux : deux ou trois sortes par niveau, à forte dose, au lieu d'un peu de tout partout (demandé le 28/12/2026). Numéro = niveau où la sorte arrive. */
+const SORTES=[20,40,60,80,100,160,200,220,240];
+function systemes(li){const V=LVR(li),dispo=SORTES.filter(t=>V>=t),neuf=li<1e6?dispo.filter(t=>li<t+2):[],n=BOSS(li)?5:V>=150?3:2;if(dispo.length<=n)return dispo;
+  const out=neuf.slice(),j=li>=1e6?li-1e6:li;for(let i=j*3;out.length<n;i++){const t=dispo[sac(dispo.length,i,900)];if(!out.includes(t))out.push(t)}return out}
+/* Dispositions. P, Q, O = tableaux, « . » = case jouable. La lettre après le nom d'un tableau dit où coule son sable : b(as), t (vers le haut), l, r (côtés).
+   Règle vérifiée par les tests : entre un tableau et le bord (ou un autre tableau), il y a 0 case ou au moins 2, jamais une bande d'une seule case.
+   Une étoile en tête : on peut aussi retourner le plateau de haut en bas (le sable monte alors). « xN » répète la ligne. */
+const lig=(...a)=>a.flatMap(s=>{const[t,n]=s.split('x');return Array(+n||1).fill(t)});
+const PLANS1=[   // un seul tableau, assez carré : les vrais décors
+  ['*P:b',lig('PPPPPPPPx6','........x7')],
+  ['*P:b',lig('PPPPPP...x6','.........x6')],
+  ['*P:b',lig('.........x3','PPPPPP...x5','.........x4')],
+  ['P:b',lig('..........x3','..PPPPPP..x5','..........x5')],
+  ['*P:b',lig('..PPPPPP..x6','..........x7')],
+  ['*P:b',lig('.........x2','..PPPPPPPx6','.........x4')],
+  ['*P:b',lig('PPPPPPPPPx4','..PPPPP..x2','.........x6')],
+  ['P:b',lig('.........x3','...PPP...','..PPPPP..x4','...PPP...','.........x4')],
+  ['*P:b',lig('PPPPPPP..x4','PPPPP....x2','.........x6')],
+  ['*P:b',lig('PPPPP...x7','........x6')],
+  ['*P:b',lig('PPPPPPPx6','.......x7')]];
+const PLANS3=[   // un, deux ou trois tableaux découpés : les motifs
+  ['*P:b Q:b',lig('PPP...QQQx5','.........x7')],
+  ['P:b Q:t',lig('PPPPPPPPx3','........x7','QQQQQQQQx2')],
+  ['P:b Q:t',lig('PPPP.....x4','.........x4','.....QQQQx4')],
+  ['*P:b',lig('PPPPPPPPPx2','...PPP...x4','.........x6')],
+  ['*P:b',lig('PPPPPPPPx2','..PPPPPP','....PPPP','......PP','........x7')],
+  ['P:b',lig('.........x3','....P....','...PPP...','..PPPPP..x2','...PPP...','....P....','.........x4')],
+  ['*P:b',lig('PPPPPPPPPx2','PPP...PPPx4','.........x6')],
+  ['P:r',lig('PPP.....x12')],
+  ['P:r Q:l',lig('PP.....QQx12')],
+  ['*P:b Q:b O:b',lig('PP..QQ..OOx5','..........x7')],
+  ['*P:b Q:b O:t',lig('PPP...QQQx4','.........x5','...OOO...x3')],
+  ['P:b Q:t',lig('PPPPPP...x2','PPPP.....x2','PP.......','.........x2','.......QQ','.....QQQQx2','...QQQQQQx2')],
+  ['*P:b Q:b',lig('PPPPPP...x2','.........x3','...QQQQQQx3','.........x4')],
+  ['*P:b Q:b',lig('PPP......x3','PPP...QQQx2','......QQQx3','.........x4')],
+  ['*P:b Q:b',lig('PPPPP..QQx3','PPPPP....x2','.........x7')],
+  ['P:b Q:b O:t',lig('PPPPPP...x2','.........x3','...QQQQQQx2','.........x3','OOOOOO...x2')],
+  ['*P:b',lig('PPPPPPPPPx2','PPP......x6','.........x4')],
+  ['P:b Q:t',lig('PPPPPP...x2','PPP......x2','.........x4','......QQQx2','...QQQQQQx2')],
+  ['*P:b',lig('PPPPPPPPPPx2','PP..PP..PPx3','..........x7')],
+  ['*P:b Q:r O:l',lig('..PPPPP..x3','.........x3','QQ.....OOx4','.........x2')]];
+const FLH={b:'b',t:'t',l:'r',r:'l'},FLV={b:'t',t:'b',l:'l',r:'r'};
+function planDe(li,att){const D=!!DOVR||genreDe(li)!=='M',T=D?PLANS1:PLANS3,g=rng(li*131+17);
+  let i=D?sac(T.length,li>=1e6?li-1e6:li,300):sac(T.length,rangDe(li),400);i=(i+Math.floor(att/120))%T.length;const[tete,l0]=T[i],inv=tete[0]==='*'&&g()<.4,mir=g()<.5,fl={};
+  tete.replace('*','').split(' ').forEach(s=>{let f=s[2];if(inv)f=FLV[f];if(mir)f=FLH[f];fl[s[0]]=f});
+  let m=l0.slice();if(inv)m.reverse();if(mir)m=m.map(s=>[...s].reverse().join(''));return{m,fl,i}}
+/* Découpe le bord du plateau (coins, encoches, trous) : jamais contre un tableau, jamais en coupant le plateau en deux ni en créant une bande d'une case. */
+function decoupe(R,m,li){const Rw=m.length,C=m[0].length,ri=n=>Math.floor(R()*n),V=LVR(li);let g=m.map(s=>[...s]);const nb=h=>h.flat().filter(c=>c==='.').length,vise=RELAX>1?62:56+ri(12);
+  for(let t=0;t<14&&nb(g)>vise;t++){const h=g.map(a=>a.slice()),add=(r,c)=>{if(h[r]&&h[r][c]==='.')h[r][c]=' '},k=R(),dr=R()<.5,dc=R()<.5,deux=R()<.6,Y=r=>dr?Rw-1-r:r,X=c=>dc?C-1-c:c,pose=(r,c)=>{add(Y(r),X(c));if(deux)add(Y(r),C-1-X(c))};
+    if(k<.45){const n=1+ri(3);for(let a=0;a<n;a++)for(let b=0;b<n-a;b++)pose(a,b)}
+    else if(k<.65){const w=1+ri(2),n=1+ri(3);for(let a=0;a<n;a++)for(let b=0;b<w;b++)pose(a,b)}
+    else if(k<.85){const r0=2+ri(Rw-4),n=1+ri(2);for(let a=0;a<n;a++)pose(r0+a,0)}
+    else if(V>=60&&!RELAX){const r0=2+ri(Rw-4),c0=2+ri(C-4);add(r0,c0);if(R()<.5)add(r0,c0+1)}
+    if(bandes(h)||nb(h)<46)continue;
+    let ok=true;for(let r=0;r<Rw&&ok;r++)for(let c=0;c<C&&ok;c++)if(h[r][c]===' ')for(let a=-1;a<2;a++)for(let d=-1;d<2;d++)if('PQO'.includes(h[r+a]?.[c+d]||'.'))ok=false;
+    if(ok&&unMorceau(h))g=h}
+  return g.map(a=>a.join(''))}
+/* Vrai s'il reste une bande d'une seule case le long d'un tableau. */
+function bandes(g){const Rw=g.length,C=g[0].length,f=(n,l,at)=>{for(let i=0;i<n;i++){let d=0;for(let j=0;j<=l;j++){if(j<l&&at(i,j)==='.')continue;if(j-d===1&&('PQO'.includes(d?at(i,d-1):' ')||'PQO'.includes(j<l?at(i,j):' ')))return true;d=j+1}}return false};return f(Rw,C,(i,j)=>g[i][j])||f(C,Rw,(i,j)=>g[j][i])}
+function unMorceau(g){const Rw=g.length,C=g[0].length,v=new Set();let n=0,q=null;for(let r=0;r<Rw;r++)for(let c=0;c<C;c++)if(g[r][c]==='.'){n++;q=q||[[r,c]]}if(!q)return false;v.add(q[0][0]*C+q[0][1]);while(q.length){const[r,c]=q.pop();for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const y=r+a,x=c+b;if(g[y]?.[x]==='.'&&!v.has(y*C+x)){v.add(y*C+x);q.push([y,x])}}}return v.size===n}
+// Cadre de chaque tableau d'un plan, avec sa forme et le sens de son sable.
+const cadres=(m,fl)=>Object.keys(fl).map(L=>{let r0=99,c0=99,r1=0,c1=0;m.forEach((s,r)=>[...s].forEach((x,c)=>{if(x===L){r0=Math.min(r0,r);c0=Math.min(c0,c);r1=Math.max(r1,r);c1=Math.max(c1,c)}}));return{r:r0,c:c0,w:c1-c0+1,h:r1-r0+1,fl:fl[L],m:m.slice(r0,r1+1).map(s=>[...s.slice(c0,c1+1)].map(x=>x===L?'1':'0').join(''))}});
+// Le tableau q montre la partie de l'image qui tombe dans le cadre V (une image coupée en deux ou trois, ou V = q : l'image entière).
+const vue=(f,q,V)=>{const p=(x,y,W)=>{const s=W/q.w;return[x+(q.c-V.c)*s,y+(q.r-V.r)*s,V.w*s,V.h*s]},g=(x,y,W)=>f(...p(x,y,W));if(f.tab){g.tab=f.tab;g.at=(x,y,W)=>tabAt(...p(x,y,W))}return g};
+function genTry(li,att0){const att=att0%1000,R=rng(li*7919+101+att0*7777),ri=n=>Math.floor(R()*n),k=li-LEVELS.length,TB=tabDe(li);RELAX=att>=360?3:att%120>=45?att%120>=90?2:1:0;TBE=TB?.07:.03;
+  if(k<0){const H0=LEVELS[li],two=!!H0.f2,C=li<3?8:7+ri(3),Rw=11+ri(2),w=(C-2)>>1,q=two?[{r:0,c:0,w,h:5},{r:0,c:C-w,w,h:5}]:li%2?[{r:0,c:li%4===1?0:2,w:C-2,h:5}]:[{r:0,c:0,w:C,h:5}];
+    return build(R,li,sepPal(H0.p),C,Rw,q,two?[H0.f,H0.f2]:[H0.f],H0.n,att===39,[])}
+  const pl=planDe(li,att);let m=pl.m;if(m.length<13&&R()<.3){const l=m.map((s,r)=>/^\.+$/.test(s)?r:-1).filter(r=>r>=0);if(l.length){const r=l[ri(l.length)];m=[...m.slice(0,r),m[r],...m.slice(r)]}}
+  m=decoupe(R,m,li);const C=m[0].length,Rw=m.length,rects=cadres(m,pl.fl),holes=[];m.forEach((s,r)=>[...s].forEach((x,c)=>{if(x===' ')holes.push([r,c,' '])}));
+  let pal,name,f;if(DOVR){pal=DOVR.p;name=DOVR.n;f=DOVR.f}else if(TB){pal=TB.p;name=TB.n;f=tabFn(TB)}
+  else{const n=rangDe(li),P=li<150?DPOOL:li<200?DP150:DP200,t=sac(P.length,n,33),d=variant(P[t],Math.floor(n/P.length));pal=d.p;name=d.n;f=d.f}
+  const c0=Math.min(...rects.map(q=>q.c)),r0=Math.min(...rects.map(q=>q.r)),V={r:r0,c:c0,w:Math.max(...rects.map(q=>q.c+q.w))-c0,h:Math.max(...rects.map(q=>q.r+q.h))-r0},entier=rects.length>1&&rng(li*17+5)()<.5;
+  return build(R,li,sepPal(pal),C,Rw,rects,rects.map(q=>vue(f,q,entier?q:V)),name,att===39,holes)}
 /*GENEND*/
 // Génération dans un processus séparé : l'écran ne se fige plus pendant la recherche d'un niveau.
 let WK=null;const INFO=new Map(),wkCb=new Map(),DAYOF=new Map();
@@ -743,7 +703,7 @@ function fromImage(img,K){const w=6,h=Math.max(4,Math.min(7,Math.round(6*img.hei
    for(let pass=0;pass<3;pass++){const o=lab.slice(),r=3;for(let y=0;y<H;y++)for(let x0=0;x0<W;x0++){const ct=new Map();for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const yy=y+dy,xx=x0+dx;if(yy<0||yy>=H||xx<0||xx>=W)continue;const v=o[yy*W+xx];ct.set(v,(ct.get(v)||0)+1)}let bv=-1,bk=o[y*W+x0];for(const[k,v]of ct)if(v>bv){bv=v;bk=k}lab[y*W+x0]=bk}}
    const sz=new Map();for(const v of lab)sz.set(v,(sz.get(v)||0)+1);const big=[...sz].filter(([k,v])=>v>=N*.04).map(a=>a[0]);if(big.length)for(let i=0;i<N;i++)if(!big.includes(lab[i])){let b=big[0],bd=1e12;for(const k of big){const v=dist(cen[k],cen[lab[i]]);if(v<bd){bd=v;b=k}}lab[i]=b}}
   const used=[...new Set(lab)],map={};used.forEach((k,i)=>map[k]=i);const pal=used.map(k=>'#'+cen[k].map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''));const idx=Uint8Array.from(lab,k=>map[k]);
-  const Rw=h+1+5,sd=Date.now()%1e9;let lv=null;BEST=null;for(let a=0;a<40&&!lv;a++){if(a===39&&BEST){lv=BEST.lv;break}lv=build(rng(sd+a*7777),9,pal,8,Rw,[{r:1,c:1,w,h}],[(x,y,W2,H2)=>idx[Math.min(H-1,Math.floor(y*H/H2))*W+Math.min(W-1,Math.floor(x*W/W2))]],'Ton image',a>=39)}lv.img={W,H,d:Array.from(idx).join('')};return lv}
+  const Rw=h+6,g0=Math.random()<.5?0:2,sd=Date.now()%1e9;let lv=null;BEST=null;for(let a=0;a<40&&!lv;a++){if(a===39&&BEST){lv=BEST.lv;break}lv=build(rng(sd+a*7777),9,pal,8,Rw,[{r:0,c:g0,w,h}],[(x,y,W2,H2)=>idx[Math.min(H-1,Math.floor(y*H/H2))*W+Math.min(W-1,Math.floor(x*W/W2))]],'Ton image',a>=39)}lv.img={W,H,d:Array.from(idx).join('')};return lv}
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
 try{if(localStorage.getItem('sc2-ver')!=='3'){['sc2-level','sc2-done','sc2-bon','sc2-stars'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('sc2-ver','3')}}catch(e){}
 let li=0;try{li=+localStorage.getItem('sc2-level')||0}catch(e){}
@@ -757,7 +717,7 @@ function lockNav(){const k=!custom&&!passed(li)&&li>=maxOpen();$('sk').disabled=
 function oublier(l){ouvert=Math.max(ouvert,maxOpen());wrJ('sc2-ouvert',ouvert);for(const i of l){doneSet.delete(i);delete sts[i];delete bst[i]}wrJ('sc2-done',[...doneSet]);wrJ('sc2-stars',sts);wrJ('sc2-bon',bst)}
 /* À chaque fois que des niveaux changent : nouvelle valeur de REFAIRE, et dans PAREILS les niveaux internes restés identiques (outil
    jeux/tests/outils/sable-chill-generateur.js). Au premier lancement, tous les autres redeviennent à refaire. Le calendrier n'est pas touché. */
-const REFAIRE='1.5.0',PAREILS=new Set([0,1,2,3,4,5,6,7,11,13,15,17,21,23,25,27,31,33,35,37,41,43,45,47,51,55,57,61,63,65,67,71,73,75,77,81,85,87,91,93,95,97,101,103,125,127,131,137,151,155,157,161,163,167,173,175,181,185,187,191,193,197,203,205,211,215,217,223,227,233,241,245,247,251,257,265,271,275,277,295,307,313,325,331,337,341,343,355,361,365,373]);
+const REFAIRE='2.0.0',PAREILS=new Set([]);
 let mine=rdJ('sc2-mine',[]),daily=new Set(rdJ('sc2-daily',[]));
 let doneSet=new Set((()=>{try{return JSON.parse(localStorage.getItem('sc2-done')||'[]')}catch(e){return[]}})()),keys=0,custom=null,TH={},pics,rgb,cnt,tool=null,L,R,Cc,LW,LH,floor,occ,blocks,ropes,parts,total,start,done,drag,finished,shade;
 const rnd=n=>Math.random()*n|0;
@@ -782,11 +742,11 @@ const HI=1<<24,tabOf=lv=>{for(const f of Object.values(lv.pf||{}))if(f&&f.tab)re
 function load(){if(rbSp&&!finished){rbk+=rbSp;wrJ('sc2-rb',rbk)}rbSp=0;if(!custom&&!GC.has(li)&&!INFO.has(li)&&WK){const want=li;waitUI();ask(li,null,true).then(()=>{if(li===want&&!custom)load()});return}pendSw=[];const NL=custom||gen(li),tk=tabOf(NL);if(tk){tabLoad(tk);if(TIMG.get(tk).v===undefined){const w=custom,wl=li;waitUI();tabLoad(tk).then(()=>{if(custom===w&&li===wl)load()});return}}L=NL;msgInfo='';const TV=tk&&TIMG.get(tk).v;GS=tk?32:S;GK=(GS/S)**2;GD=Math.round(D*GS/S);GR=Math.round(RATE*GK);setTimeout(()=>{ask(li+1).then(()=>{const I=INFO.get(li+1);const t=tabDe(li+1);if(t)tabLoad(t.k)});ask(li+2);if(L.daily){const q=L.daily.split('-').map(Number),n=new Date(q[0],q[1]-1,q[2]+1);if(!isNaN(n))prefetchDay(n)}},300);L.PF=L.pf||(L.f2?{P:L.f,Q:L.f2}:{P:L.f});R=L.m.length;Cc=L.m[0].length;LW=Cc*CS+2*M;LH=R*CS+2*M;
   cv.width=LW*2;cv.height=LH*2;fit();
   floor=new Uint8Array(R*Cc);occ=new Int32Array(R*Cc);blocks=[];const by={};const rect={};
-  for(let r=0;r<R;r++)for(let c=0;c<Cc;c++){const ch=L.m[r][c];if(L.PF[ch]){const q=rect[ch]||(rect[ch]={r0:99,c0:99,r1:-1,c1:-1});q.r0=Math.min(q.r0,r);q.c0=Math.min(q.c0,c);q.r1=Math.max(q.r1,r);q.c1=Math.max(q.c1,c);continue}
+  for(let r=0;r<R;r++)for(let c=0;c<Cc;c++){const ch=L.m[r][c];if(L.PF[ch]){const q=rect[ch]||(rect[ch]={r0:99,c0:99,r1:-1,c1:-1});q.r0=Math.min(q.r0,r);q.c0=Math.min(q.c0,c);q.r1=Math.max(q.r1,r);q.c1=Math.max(q.c1,c);(q.cells=q.cells||[]).push([r,c]);continue}
     if(ch===' '||ch==='#')continue;floor[r*Cc+c]=1;if(ch!=='.'){if(!by[ch]){let v=L.b[ch]??-1,ax=null,key=0,lock=0,myst=0;if(v&&typeof v==='object'&&!Array.isArray(v)){ax=v.ax||null;key=v.key||0;lock=v.lock||0;myst=v.myst||0;v=v.c}by[ch]={ch,ax,key,lock,myst,cells:[],seq:Array.isArray(v)?v.slice():[v],c:Array.isArray(v)?v[0]:v,ice:(L.ice||{})[ch]||0,armed:false,got:0,shown:0,st:'live',ox:0,oy:0,t:0};blocks.push(by[ch])}by[ch].cells.push([r,c])}}
   const counts=L.p.map(()=>0);total=0;
-  pics=Object.entries(rect).map(([k,q])=>{const P={r:q.r0,c:q.c0,h:q.r1-q.r0+1,w:q.c1-q.c0+1};P.GW=P.w*GS;P.GH=P.h*GS;P.g=new Uint8Array(P.GW*P.GH);P.gs=new Uint32Array(P.GW*P.GH);const fn=L.PF[k];
-    for(let y=0;y<P.GH;y++)for(let x=0;x<P.GW;x++){const c=fn(x,y,P.GW,P.GH);P.g[y*P.GW+x]=c+1;P.gs[y*P.GW+x]=TV?TV[tabAt(x,y,P.GW,P.GH)]:rnd(7);counts[c]++;total++}
+  pics=Object.entries(rect).map(([k,q])=>{const P={r:q.r0,c:q.c0,h:q.r1-q.r0+1,w:q.c1-q.c0+1};P.cells=q.cells;P.ox=P.oy=0;P.fl=(L.fl||{})[k]||'b';P.GW=P.w*GS;P.GH=P.h*GS;P.g=new Uint8Array(P.GW*P.GH);P.gs=new Uint32Array(P.GW*P.GH);formePic(P);const fn=L.PF[k];
+    for(let y=0;y<P.GH;y++)for(let x=0;x<P.GW;x++){const i=y*P.GW+x;if(P.w1[i])continue;const c=fn(x,y,P.GW,P.GH);P.g[i]=c+1;P.gs[i]=TV?TV[(fn.at||tabAt)(x,y,P.GW,P.GH)]:rnd(7);counts[c]++;total++}
     P.ice=(L.picIce||{})[k]||0;P.off=document.createElement('canvas');P.off.width=P.GW;P.off.height=P.GH;P.octx=P.off.getContext('2d');P.oimg=P.octx.createImageData(P.GW,P.GH);return P});
   stk=new Uint8Array(L.p.length);(L.sticky||[]).forEach(c=>stk[c]=1);shade=L.p.map((h,c)=>Array.from({length:7},(_,s)=>stk[c]&&s<2?mix(h,'#ffffff',s?.22:.42):stk[c]&&s>5?mix(h,'#000000',.25):shadeOf(h,s)));rgb=shade.map(a=>a.map(c=>c.match(/\d+/g).map(Number)));
   (L.glu||[]).forEach((cells,i)=>blocks.push({ch:'*'+i,glu:1,ax:null,key:0,lock:0,myst:0,cells:cells.map(a=>a.slice()),seq:[-1],c:-1,ice:0,armed:false,got:0,shown:0,st:'live',ox:0,oy:0,t:0}));
@@ -803,7 +763,7 @@ function load(){if(rbSp&&!finished){rbk+=rbSp;wrJ('sc2-rb',rbk)}rbSp=0;if(!custo
     st.forEach(([b,i],k)=>{const v=k===st.length-1?ex:Math.round(ex0*b.caps[i]/T);b.caps[i]+=v;ex-=v})});
   for(const b of blocks){b.cap=b.caps[0]||0;b.base=b.bases[0]||0}
   ropes=(L.ropes||[]).map(([a,b])=>[by[a],by[b]]);
-  INF=!!(custom&&custom.inf);infSp=[];{let n=0;blocks.forEach(b=>{if(!b.glu)n+=b.cells.length});infPC=Math.max(20,Math.round(total/Math.max(1,n)))}start=total;done=0;keys=0;tool=null;bon=0;pen=0;bshow();if($('hint'))setTool(null);parts=[];fx=[];drag=null;finished=false;$('ov').classList.remove('on');reocc();hud()}
+  INF=!!(custom&&custom.inf);infSp=[];{let n=0;blocks.forEach(b=>{if(!b.glu)n+=b.cells.length});infPC=Math.max(20,Math.round(total/Math.max(1,n)))}start=total;done=0;keys=0;tool=null;bon=0;pen=0;bshow();if($('hint'))setTool(null);parts=[];fx=[];drag=null;finished=false;$('ov').classList.remove('on');reocc();hud();$('hint').textContent=indiceSable()}
 let INF=false,infSp=[],infPC=40,infBest=+(localStorage.getItem('sc2-inf')||0);
 const INFSH=[[[0,0],[0,1]],[[0,0],[0,1],[0,2]],[[0,0],[1,0]],[[0,0],[0,1],[1,0],[1,1]],[[0,0],[0,1],[0,2],[1,1]],[[0,0],[1,0],[1,1]],[[0,0],[0,1],[1,1]],[[0,0],[0,1],[0,2],[1,0]],[[0,0],[0,1],[0,2],[0,3]]];
 function infNeed(){const nd=L.p.map(()=>0);for(const b of blocks)if(b.st==='live'&&b.c>=0&&!b.glu)nd[b.c]+=b.cap-b.got;return nd}
@@ -815,7 +775,7 @@ function infSpawn(now){const free=[];for(let r=0;r<R;r++)for(let c=0;c<Cc;c++)if
 function infTick(now,fin){for(let i=0;i<fin;i++)infSp.push(now+650);if(infSp.length&&now>=infSp[0]&&!drag&&infSpawn(now))infSp.shift();
   if(done>infBest){infBest=done;try{localStorage.setItem('sc2-inf',String(done))}catch(e){}}
   if(total<start*.92){const nd=infNeed();const w=L.p.map((_,c)=>Math.max(0,nd[c]-cnt[c]));let W=w.reduce((a,b)=>a+b,0);if(W<=0)return;
-    for(let n=0;n<14;n++){let x=Math.random()*W,c=0;while(c<w.length-1&&x>=w[c]){x-=w[c];c++}const P=pics[rnd(pics.length)];if(P.ice)continue;const xx=rnd(P.GW);if(P.g[xx])continue;P.g[xx]=c+1;P.gs[xx]=rnd(7);cnt[c]++;total++;if(--w[c]<=0){W=w.reduce((a,b)=>a+b,0);if(W<=0)break}}}}
+    for(let n=0;n<14;n++){let x=Math.random()*W,c=0;while(c<w.length-1&&x>=w[c]){x-=w[c];c++}const P=pics[rnd(pics.length)];if(P.ice)continue;const rn=P.runs[rnd(P.runs.length)],xx=P.o0+(rn.x*GS+rnd(GS))*P.ax+rn.y0*P.ay;if(P.g[xx])continue;P.g[xx]=c+1;P.gs[xx]=rnd(7);cnt[c]++;total++;if(--w[c]<=0){W=w.reduce((a,b)=>a+b,0);if(W<=0)break}}}}
 function startInf(){closeMenu();const k=9+rnd(60);waitUI();const go=()=>{custom=Object.assign({},gen(k),{inf:1,n:'Mode infini'});load()};if(WK)ask(k).then(go);else go()}
 function reocc(){occ.fill(0);blocks.forEach((b,i)=>{if(b.st==='live')b.cells.forEach(([r,c])=>occ[r*Cc+c]=i+1)})}
 function confetti(star){const c=$('conf');c.innerHTML='';const cols=L.p.concat(['#ffb3c7','#ffe08a','#a7e3ff']);for(let i=0;i<46;i++){const e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=cols[i%cols.length];e.style.animationDuration=1.6+Math.random()*1.4+'s';e.style.animationDelay=Math.random()*.6+'s';e.style.transform=`rotate(${Math.random()*360}deg)`;c.appendChild(e)}
@@ -827,22 +787,31 @@ function hud(){pipeHud();if(msgInfo){$('info').textContent=msgInfo;return}$('sg'
 function group(b){const s=new Set([b]);let grew=true;while(grew){grew=false;for(const[x,y]of ropes){if(x.st!=='live'||y.st!=='live')continue;if(s.has(x)&&!s.has(y)){s.add(y);grew=true}if(s.has(y)&&!s.has(x)){s.add(x);grew=true}}}return[...s]}
 function canShift(gr,dr,dc){for(const b of gr){if(b.ice||(b.ax==='h'&&dr)||(b.ax==='v'&&dc))return false;for(const[r,c]of b.cells){const R2=r+dr,C2_=c+dc;if(R2<0||R2>=R||C2_<0||C2_>=Cc||!floor[R2*Cc+C2_])return false;const o=occ[R2*Cc+C2_];if(o&&!gr.includes(blocks[o-1]))return false}}return true}
 function shift(gr,dr,dc){const t=performance.now();for(const b of gr){b.cells=b.cells.map(([r,c])=>[r+dr,c+dc]);b.ox-=dc*CS;b.oy-=dr*CS;b.stT=t;b.stH=dc?1:0}reocc()}
-function zones(b){const z=[];for(const pic of pics){if(pic.ice)continue;const GW=pic.GW,GH=pic.GH,P0=z.length;for(const[r,c]of b.cells){const pr=r-pic.r,pc=c-pic.c;
-  const W2=GS,cx=v=>Math.max(0,Math.min(GW,v)),cy=v=>Math.max(0,Math.min(GH,v)),E=GD*2;
-  const below=r===pic.r+pic.h,above=r===pic.r-1,right=c===pic.c+pic.w,left=c===pic.c-1;
-  if(below&&pc>=0&&pc<pic.w)z.push({x0:cx(pc*GS-W2),x1:cx(pc*GS+GS+W2),y0:GH-GD,y1:GH,cell:[r,c],dir:'b'});
-  if(above&&pc>=0&&pc<pic.w)z.push({x0:cx(pc*GS-W2),x1:cx(pc*GS+GS+W2),y0:0,y1:GD,cell:[r,c],dir:'t'});
-  if(right&&pr>=0&&pr<pic.h)z.push({x0:GW-GD,x1:GW,y0:cy(pr*GS-W2),y1:cy(pr*GS+GS+W2),cell:[r,c],dir:'r'});
-  if(left&&pr>=0&&pr<pic.h)z.push({x0:0,x1:GD,y0:cy(pr*GS-W2),y1:cy(pr*GS+GS+W2),cell:[r,c],dir:'l'});
-  if(below&&pc===-1)z.push({x0:0,x1:E,y0:GH-E,y1:GH,cell:[r,c],dir:'b'});
-  if(below&&pc===pic.w)z.push({x0:GW-E,x1:GW,y0:GH-E,y1:GH,cell:[r,c],dir:'b'});
-  if(above&&pc===-1)z.push({x0:0,x1:E,y0:0,y1:E,cell:[r,c],dir:'t'});
-  if(above&&pc===pic.w)z.push({x0:GW-E,x1:GW,y0:0,y1:E,cell:[r,c],dir:'t'})}for(let i=P0;i<z.length;i++)z[i].pic=pic}return z}
-function spread(P){const g=P.g,gs=P.gs,GW=P.GW,GH=P.GH,top=new Int16Array(GW);for(let x=0;x<GW;x++){let y=0;while(y<GH&&!g[y*GW+x])y++;top[x]=y}
-  const K=Math.round(12*GS/S),rev=Math.random()<.5;for(let n=0;n<GW;n++){const x=rev?GW-1-n:n,t=top[x];if(t>=GH-1||Math.random()>.85)continue;const ds=Math.random()<.5?[-1,1]:[1,-1];
-    for(const d of ds){const k=Math.min(K,d<0?x:GW-1-x);if(k<1)continue;if(top[x+d]>t+0&&top[x+d*k]-t>=2){const a=t*GW+x,b=t*GW+x+d;if(g[b]||stk[g[a]-1])continue;g[b]=g[a];gs[b]=gs[a];g[a]=0;top[x]++;top[x+d]=t;break}}}}
-function gravity(P){for(let i=0;i<10;i++)spread(P);const g=P.g,gs=P.gs,GW=P.GW,GH=P.GH;for(let y=GH-2;y>=0;y--){const l=Math.random()<.5;for(let n=0;n<GW;n++){const x=l?n:GW-1-n,k=y*GW+x;if(!g[k])continue;const d=k+GW;
-  if(!g[d]){g[d]=g[k];gs[d]=gs[k];g[k]=0;continue}if(Math.random()<.5||stk[g[k]-1])continue;const a=Math.random()<.5?-1:1;for(const dx of[a,-a]){const xx=x+dx;if(xx<0||xx>=GW)continue;if(!g[d+dx]&&!g[k+dx]){g[d+dx]=g[k];gs[d+dx]=gs[k];g[k]=0;break}}}}}
+/* Forme d'un tableau et sens de son sable (P.fl : b, t, l ou r). Le sable est calculé dans un repère « x en travers, y vers le bas de la chute » ;
+   P.o0, P.ax et P.ay donnent la place du grain (x, y) dans P.g. P.w1 = grains hors de la forme. P.runs = colonnes de cases, coupées par les bords. */
+function formePic(P){const{GW,GH,w,h,fl}=P,cote=fl==='l'||fl==='r';P.dans=new Uint8Array(w*h);for(const[r,c]of P.cells)P.dans[(r-P.r)*w+c-P.c]=1;P.w1=new Uint8Array(GW*GH);
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)if(!P.dans[(y/GS|0)*w+(x/GS|0)])P.w1[y*GW+x]=1;
+  P.lW=cote?GH:GW;P.lH=cote?GW:GH;P.ax=cote?GW:1;P.ay=fl==='b'?GW:fl==='t'?-GW:fl==='r'?1:-1;P.o0=fl==='t'?(GH-1)*GW:fl==='l'?GW-1:0;
+  const cw=cote?h:w,ch=cote?w:h;P.ch=ch;P.runs=[];P.runAt=new Int16Array(cw*ch).fill(-1);for(let x=0;x<cw;x++){let n=null;for(let y=0;y<ch;y++){if(P.w1[P.o0+x*GS*P.ax+y*GS*P.ay]){n=null;continue}if(!n){n={x,y0:y*GS,y1:0};P.runs.push(n)}n.y1=(y+1)*GS;P.runAt[x*ch+y]=P.runs.length-1}}P.top=new Int16Array(P.runs.length*GS);
+  const mr=P.cells.reduce((s,a)=>s+a[0],0)/P.cells.length,mc=P.cells.reduce((s,a)=>s+a[1],0)/P.cells.length;P.mid=P.w*P.h===P.cells.length?[mr,mc]:P.cells.reduce((a,b)=>Math.hypot(b[0]-mr,b[1]-mc)<Math.hypot(a[0]-mr,a[1]-mc)?b:a)}
+const indiceSable=()=>{const s=new Set((pics||[]).map(P=>P.fl));return s.has('t')?(s.size>1?'Ici, un des tableaux est à l\'envers : son sable monte.':'Ici, le sable monte.'):s.has('l')||s.has('r')?'Ici, le sable coule sur le côté.':''};
+const DIR4=[[-1,0,'b'],[1,0,'t'],[0,-1,'r'],[0,1,'l']];
+function zones(b){const z=[];for(const pic of pics){if(pic.ice)continue;const GW=pic.GW,GH=pic.GH,E=GD*2,cx=v=>Math.max(0,Math.min(GW,v)),cy=v=>Math.max(0,Math.min(GH,v)),d=(r,c)=>r>=0&&r<pic.h&&c>=0&&c<pic.w&&pic.dans[r*pic.w+c]===1;
+  for(const cell of b.cells){const r=cell[0]-pic.r,c=cell[1]-pic.c;if(r<-1||r>pic.h||c<-1||c>pic.w)continue;
+    // Contre une case du tableau : on aspire le bord touché, et une case de plus de chaque côté.
+    for(const[a,e,dir]of DIR4){const y=r+a,x=c+e;if(!d(y,x))continue;const X=x*GS,Y=y*GS;
+      if(e===0)z.push({x0:cx(X-GS),x1:cx(X+2*GS),y0:dir==='b'?Y+GS-GD:Y,y1:dir==='b'?Y+GS:Y+GD,cell,dir,pic});else z.push({x0:dir==='r'?X+GS-GD:X,x1:dir==='r'?X+GS:X+GD,y0:cy(Y-GS),y1:cy(Y+2*GS),cell,dir,pic})}
+    // En diagonale d'un coin : juste le coin.
+    for(const a of[-1,1])for(const e of[-1,1]){const y=r+a,x=c+e;if(!d(y,x)||d(r,x)||d(y,c))continue;const X=x*GS,Y=y*GS;z.push({x0:e<0?X+GS-E:X,x1:e<0?X+GS:X+E,y0:a<0?Y+GS-E:Y,y1:a<0?Y+GS:Y+E,cell,dir:a<0?'b':'t',pic})}}}return z}
+/* Étale la surface : le grain du dessus glisse vers un côté plus bas, pour que le sable reste presque plat. */
+function spread(P){const{g,gs,o0,ax,ay,lW,lH,runs,runAt,ch,top}=P,K=Math.round(12*GS/S),nR=runs.length;
+  for(let i=0;i<nR;i++){const n=runs[i];for(let j=0;j<GS;j++){let y=n.y0,k=o0+(n.x*GS+j)*ax+y*ay;while(y<n.y1&&!g[k]){y++;k+=ay}top[i*GS+j]=y}}
+  const rev=Math.random()<.5;for(let m=0;m<nR;m++){const i=rev?nR-1-m:m,n=runs[i];for(let q=0;q<GS;q++){const j=rev?GS-1-q:q,t=top[i*GS+j],x=n.x*GS+j;if(t>=n.y1||t>=lH-1||Math.random()>.85)continue;const cy=t/GS|0,ds=Math.random()<.5?[-1,1]:[1,-1];
+    const T=X=>{const c=X/GS|0,v=X<0||X>=lW?-1:runAt[c*ch+cy];return v<0?-1:top[v*GS+X-c*GS]};
+    for(const d of ds){const t1=T(x+d);if(t1<=t)continue;let f=T(x+d*K);if(f<0){const b=d<0?Math.floor(x/GS)*GS:(Math.floor(x/GS)+1)*GS-1;f=T(b);if(b===x)f=T(d<0?b-GS<0?0:b-GS:Math.min(lW-1,b+GS))}
+      if(f-t<2)continue;const a=o0+x*ax+t*ay,b=a+d*ax;if(g[b]||stk[g[a]-1])continue;g[b]=g[a];gs[b]=gs[a];g[a]=0;top[i*GS+j]++;const c=(x+d)/GS|0;top[runAt[c*ch+cy]*GS+x+d-c*GS]=t;break}}}}
+function gravity(P){for(let i=0;i<10;i++)spread(P);const{g,gs,w1,o0,ax,ay,lW,lH}=P;for(let y=lH-2;y>=0;y--){const l=Math.random()<.5;for(let n=0;n<lW;n++){const x=l?n:lW-1-n,k=o0+x*ax+y*ay;if(!g[k])continue;const d=k+ay;
+  if(!g[d]&&!w1[d]){g[d]=g[k];gs[d]=gs[k];g[k]=0;continue}if(Math.random()<.5||stk[g[k]-1])continue;const a=Math.random()<.5?-1:1;for(const s of[a,-a]){const xx=x+s,e=s*ax;if(xx<0||xx>=lW)continue;if(!g[d+e]&&!g[k+e]&&!w1[d+e]&&!w1[k+e]){g[d+e]=g[k];gs[d+e]=gs[k];g[k]=0;break}}}}}
 let gAcc=0;
 const SPECK=24;
 /* Anti-blocage des blocs « deux couleurs » : si aucun bloc ne veut le sable qui borde le tableau, sauf un bicolore qui le
@@ -940,15 +909,17 @@ function drawPipe(now){const{r,c,q}=pipe,fl=c===0,y=M+r*CS+2,h=CS-4,x=fl?0:LW-13
 // Derniers grains : un anneau qui pulse les montre (ils peuvent être minuscules ou de la couleur du fond).
 function drawSpecks(now){if(finished||INF||total<=0||total>60*GK||parts.length||now-lastAbs<1500)return;const t=(Math.sin(now/280)+1)/2;ctx.save();ctx.strokeStyle='#ffc933';ctx.lineWidth=3;ctx.globalAlpha=.55+.4*t;
   for(const P of pics){if(P.ice)continue;const px=M+P.c*CS,py=M+P.r*CS,pw=P.w*CS,ph=P.h*CS,seen=new Set();for(let k=0;k<P.g.length;k++)if(P.g[k]){const x=k%P.GW,y=(k/P.GW)|0,key=((x/GS)|0)+','+((y/GS)|0);if(seen.has(key))continue;seen.add(key);ctx.beginPath();ctx.arc(px+(x+.5)*pw/P.GW,py+(y+.5)*ph/P.GH,12+6*t,0,7);ctx.stroke()}}ctx.restore()}
+// Au fond du tableau, des chevrons discrets montrent où va le sable quand il ne tombe pas vers le bas.
+function drawSens(P){if(P.fl==='b')return;const a={t:0,r:Math.PI/2,l:-Math.PI/2}[P.fl];ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=3;ctx.lineCap='round';for(const[r,c]of P.cells){ctx.save();ctx.translate(M+(c+.5)*CS,M+(r+.5)*CS);ctx.rotate(a);ctx.beginPath();ctx.moveTo(-6,3);ctx.lineTo(0,-3);ctx.lineTo(6,3);ctx.stroke();ctx.restore()}ctx.lineCap='butt'}
 function draw(now){ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,LW,LH);
   ctx.fillStyle=TH.panel;for(let r=0;r<R;r++)for(let c=0;c<Cc;c++)if(L.m[r][c]!==' '){rr(M+c*CS-8,M+r*CS-8,CS+16,CS+16,16);ctx.fill()}
   for(let r=0;r<R;r++)for(let c=0;c<Cc;c++)if(floor[r*Cc+c]){ctx.fillStyle=TH.cell;rr(M+c*CS+2,M+r*CS+2,CS-4,CS-4,7);ctx.fill()}
   for(let r=0;r<R;r++)for(let c=0;c<Cc;c++)if(L.m[r][c]==='#'){const x=M+c*CS+3,y=M+r*CS+3,w=CS-6;ctx.fillStyle=TH.wall||'#5b6170';rr(x,y,w,w,8);ctx.fill();ctx.save();rr(x,y,w,w,8);ctx.clip();ctx.strokeStyle='rgba(255,255,255,.13)';ctx.lineWidth=3;for(let k=-w;k<w;k+=9){ctx.beginPath();ctx.moveTo(x+k,y+w);ctx.lineTo(x+k+w,y);ctx.stroke()}ctx.restore()}
-  for(const P of pics){const px=M+P.c*CS,py=M+P.r*CS,pw=P.w*CS,ph=P.h*CS,g=P.g,gs=P.gs,oimg=P.oimg;ctx.fillStyle=TH.pic;rr(px+2,py+2,pw-4,ph-4,8);ctx.fill();
+  for(const P of pics){const px=M+P.c*CS,py=M+P.r*CS,pw=P.w*CS,ph=P.h*CS,g=P.g,gs=P.gs,oimg=P.oimg;{const go=ctx.createLinearGradient(px,py,px+pw,py+ph);['#f4dc9a','#c99a3c','#f7e6b4','#b98a30'].forEach((c,i)=>go.addColorStop(i/3,c));blockPath(P,1,9);ctx.fillStyle=go;ctx.fill();blockPath(P,3,7);ctx.fillStyle=TH.pic;ctx.fill();drawSens(P)}
   const d=oimg.data;for(let k=0;k<g.length;k++){const v=g[k],o=k*4;if(!v){d[o+3]=0;continue}const q=gs[k];d[o+3]=255;if(q>=HI){d[o]=q>>16&255;d[o+1]=q>>8&255;d[o+2]=q&255;continue}const c=rgb[v-1][q];d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2]}
-  P.octx.putImageData(oimg,0,0);ctx.save();rr(px+2,py+2,pw-4,ph-4,8);ctx.clip();ctx.imageSmoothingEnabled=false;ctx.drawImage(P.off,px,py,pw,ph);
+  P.octx.putImageData(oimg,0,0);ctx.save();blockPath(P,3,7);ctx.clip();ctx.imageSmoothingEnabled=false;ctx.drawImage(P.off,px,py,pw,ph);
     if(P.ice){ctx.fillStyle='rgba(198,236,248,.62)';ctx.fillRect(px,py,pw,ph);ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=10;ctx.beginPath();for(let t=-ph;t<pw;t+=46){ctx.moveTo(px+t,py+ph);ctx.lineTo(px+t+ph,py)}ctx.stroke();
-      ctx.lineWidth=3;ctx.strokeStyle='#86cbe4';rr(px+3,py+3,pw-6,ph-6,8);ctx.stroke();ctx.fillStyle='#1b5e7a';ctx.font='700 30px Outfit,sans-serif';ctx.textAlign='center';ctx.fillText(P.ice,px+pw/2,py+ph/2+10)}
+      ctx.fillStyle='#1b5e7a';ctx.font='700 30px Outfit,sans-serif';ctx.textAlign='center';ctx.fillText(P.ice,M+(P.mid[1]+.5)*CS,M+(P.mid[0]+.5)*CS+10)}
     ctx.restore()}
   drawSpecks(now);
   if(belt)drawBelt(now);
@@ -996,8 +967,8 @@ cv.addEventListener('pointermove',e=>{if(!drag)return;const p=loc(e),tr=Math.rou
 const end=()=>{if(drag&&(drag.dr||drag.dc)){const t=performance.now();drag.gr.forEach(b=>b.dropT=t)}drag=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 function boing(id){const e=$(id);e.classList.remove('boing');void e.offsetWidth;e.classList.add('boing')}
 function tornado(){if(finished)return;let any=false;for(const{g,gs,ice}of pics){if(ice)continue;const idx=[],vals=[];for(let k=0;k<g.length;k++)if(g[k]){idx.push(k);vals.push([g[k],gs[k]])}if(vals.length>1)any=true;for(let i=vals.length-1;i>0;i--){const j=rnd(i+1);[vals[i],vals[j]]=[vals[j],vals[i]]}idx.forEach((k,i)=>{g[k]=vals[i][0];gs[k]=vals[i][1]})}if(any){bump(2);boing('tt');const w=$('wrap');w.classList.remove('tw');void w.offsetWidth;w.classList.add('tw')}}
-function shake(){if(finished)return;let any=false;for(const P of pics){if(P.ice)continue;const{g,gs,GW,GH}=P,v=[];for(let y=GH-1;y>=0;y--)for(let x=0;x<GW;x++){const k=y*GW+x;if(g[k]){v.push([g[k],gs[k]]);g[k]=0}}
-  const old=g.slice();let i=0;for(let y=GH-1;y>=0&&i<v.length;y--){const n=Math.min(GW,v.length-i),x0=Math.floor((GW-n)/2);for(let j=0;j<n;j++){const k=y*GW+x0+j;g[k]=v[i][0];gs[k]=v[i][1];i++}}for(let k=0;k<g.length;k++)if(g[k]!==old[k]){any=true;break}}
+function shake(){if(finished)return;let any=false;for(const P of pics){if(P.ice)continue;const{g,gs,w1,o0,ax,ay,lW,lH}=P,v=[],old=g.slice();for(let y=lH-1;y>=0;y--)for(let x=0;x<lW;x++){const k=o0+x*ax+y*ay;if(g[k]){v.push([g[k],gs[k]]);g[k]=0}}
+  let i=0;for(let y=lH-1;y>=0&&i<v.length;y--){const li_=[];for(let x=0;x<lW;x++){const k=o0+x*ax+y*ay;if(!w1[k])li_.push(k)}const n=Math.min(li_.length,v.length-i),x0=Math.floor((li_.length-n)/2);for(let j=0;j<n;j++){const k=li_[x0+j];g[k]=v[i][0];gs[k]=v[i][1];i++}}for(let k=0;k<g.length;k++)if(g[k]!==old[k]){any=true;break}}
   if(any){bump();boing('sh');const w=$('wrap');w.classList.remove('tw');void w.offsetWidth;w.classList.add('tw')}}
 // Tapis roulant : les blocs posés sur la rangée avancent d'une case (s'il y a la place).
 function moveBelt(now){const{r,d}=belt,ropeB=new Set(ropes.flat());const on=blocks.filter(b=>b.st==='live'&&!b.ice&&b.ax!=='v'&&!ropeB.has(b)&&b.cells.some(c=>c[0]===r));
@@ -1063,11 +1034,7 @@ function renderExtra(){crUI();const today=new Date(),dayKey=dKey(today);renderCa
     b.onclick=()=>{custom=restoreMine(it);load();closeMenu()};const del=document.createElement('button');del.className='del';del.textContent='Supprimer';
     del.onclick=()=>{if(!del.classList.contains('sure')){del.classList.add('sure');del.textContent='Sûr ?';setTimeout(()=>{del.classList.remove('sure');del.textContent='Supprimer'},2500);return}
       mine=mine.filter(m=>m.id!==it.id);wrJ('sc2-mine',mine);renderExtra()};row.append(b,del);box.append(row)}}
-const TC={};function thumbReady(i){const I=INFO.get(i);return !!(I&&I.t)||!!TC[i]}function thumb(i){if(TC[i])return TC[i];const I=INFO.get(i);if(I&&I.t&&I.t.tab)return TC[i]=tabUrl(I.t.tab);if(I&&I.t){const t=I.t,c=document.createElement('canvas');c.width=t.w;c.height=t.h;const x=c.getContext('2d'),im=x.createImageData(t.w,t.h),pr=t.p.map(h=>{const n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]});for(let k=0;k<t.px.length;k++){const v=t.px[k];if(v===255)continue;const q=pr[v]||[0,0,0];im.data[k*4]=q[0];im.data[k*4+1]=q[1];im.data[k*4+2]=q[2];im.data[k*4+3]=255}x.putImageData(im,0,0);return TC[i]=c.toDataURL()}const lv=gen(i),pf=lv.pf||(lv.f2?{P:lv.f,Q:lv.f2}:{P:lv.f}),rc={};lv.m.forEach((row,r)=>[...row].forEach((ch,c)=>{if('PQO'.includes(ch)){const q=rc[ch]??={r0:r,c0:c,r1:r,c1:c};q.r0=Math.min(q.r0,r);q.c0=Math.min(q.c0,c);q.r1=Math.max(q.r1,r);q.c1=Math.max(q.c1,c)}}));
-  const qs=Object.entries(rc);if(!qs.length)return'';const R0=Math.min(...qs.map(a=>a[1].r0)),C0=Math.min(...qs.map(a=>a[1].c0)),R1=Math.max(...qs.map(a=>a[1].r1)),C1=Math.max(...qs.map(a=>a[1].c1)),K=8;
-  const cv=document.createElement('canvas');cv.width=(C1-C0+1)*K;cv.height=(R1-R0+1)*K;const x=cv.getContext('2d');
-  for(const[k,q]of qs){const w=q.c1-q.c0+1,h=q.r1-q.r0+1,W=w*S,H=h*S,f=pf[k];if(!f)continue;for(let py=0;py<h*K;py++)for(let px=0;px<w*K;px++){x.fillStyle=lv.p[f(Math.floor((px+.5)*S/K),Math.floor((py+.5)*S/K),W,H)]||'#000';x.fillRect((q.c0-C0)*K+px,(q.r0-R0)*K+py,1,1)}}
-  return TC[i]=cv.toDataURL()}
+const TC={};function thumbReady(i){const I=INFO.get(i);return !!(I&&I.t)||!!TC[i]}function thumb(i){if(TC[i])return TC[i];const I=INFO.get(i);if(I&&I.t&&I.t.tab)return TC[i]=tabUrl(I.t.tab);if(I&&I.t){const t=I.t,c=document.createElement('canvas');c.width=t.w;c.height=t.h;const x=c.getContext('2d'),im=x.createImageData(t.w,t.h),pr=t.p.map(h=>{const n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]});for(let k=0;k<t.px.length;k++){const v=t.px[k];if(v===255)continue;const q=pr[v]||[0,0,0];im.data[k*4]=q[0];im.data[k*4+1]=q[1];im.data[k*4+2]=q[2];im.data[k*4+3]=255}x.putImageData(im,0,0);return TC[i]=c.toDataURL()}const o=I||{};o.t=thumbPx(gen(i));if(!o.t)return'';if(!I)INFO.set(i,o);return thumb(i)}
 const nameOf=i=>GC.has(i)?GC.get(i).n:INFO.has(i)?INFO.get(i).n:null;let mPage=0;const PG=20;
 let mq=[],mqT=0;function pumpMenu(){clearTimeout(mqT);if($('menu').hidden||!mq.length)return;if(WK){const pend=mq;mq=[];for(const[i,f]of pend)ask(i,null,false,true).then(d=>{if(!d&&i<1e6)gen(i);if(d||i<1e6)f()});return}const t0=performance.now();while(mq.length&&performance.now()-t0<40){const[i,f]=mq.shift();if(i<1e6)gen(i);f()}mqT=setTimeout(pumpMenu,0)}
 function renderPager(){const mo=maxOpen(),last=Math.max(Math.floor(mo/PG),Math.floor(li/PG)),box=$('pager');box.textContent='';for(let q=0;q<=last;q++){const b=document.createElement('button');b.textContent=(q*PG+1)+'–'+(q*PG+PG);if(q===mPage){b.className='main';b.setAttribute('aria-current','true')}b.onclick=()=>{mPage=q;renderPager();renderMenu()};box.append(b)}const c=box.querySelector('.main');if(c)box.scrollLeft=Math.max(0,c.offsetLeft-12)}

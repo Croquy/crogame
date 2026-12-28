@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Motifs abstraits de Sable chill (mandalas, spirales, rosaces, agates…), dessinés par le calcul : aucune image à générer.
+"""Motifs abstraits de Sable chill (dunes, nuages, vitraux, cœurs, mandalas…), dessinés par le calcul : aucune image à générer.
 Usage : tools/build-sable-motifs.py [planche.png]
 Écrit jeux/img/sable/m<n>.webp (ce qu'on voit) et jeux/sable-motifs.js (la famille de couleur de chaque grain, même format que
 sable-tableaux.js). Ajouter un motif : une ligne dans LISTE (à la fin, sinon tous les niveaux changent de dessin).
@@ -31,7 +31,7 @@ class Toile:
         """d : distance au bord, positive à l'intérieur."""
         m = d > 0; s.n += .02
         s.f[m] = coul; b = np.clip(d / bombe, 0, 1); s.h[m] = (s.n + np.sqrt(1 - (1 - b) ** 2) * bombe * .9)[m]
-        s.t[m] = (np.clip(d / (bombe * 2.2), 0, 1) if t is None else np.clip(t, 0, 1))[m]
+        s.t[m] = (np.clip(d / (bombe * 2.2), 0, 1) if t is None else np.broadcast_to(np.clip(t, 0, 1), d.shape))[m]
         s.o[m] = 0
         if filet: s.o = np.maximum(s.o, np.clip(1.6 - np.abs(d) / filet, 0, 1))
     def rendu(s):
@@ -128,16 +128,116 @@ def etoile(s, n, v):
         s.pose(d, c, .08, .25 + .75 * ((T + rot * 2 * np.pi / n) % (np.pi / n) / (np.pi / n)), .01)
     d, u = petales(n, .02, .2, 1); s.pose(d, 3, .04, u)
 
+# ── Motifs qui ne tournent pas autour d'un centre (28/12/2026 : « j'en ai marre des spirales ») ──
+def poly(P):
+    """Distance au bord d'un polygone convexe, positive à l'intérieur."""
+    P = np.array(P, float); q = np.roll(P, -1, 0); s = np.sign(np.sum(P[:, 0] * q[:, 1] - q[:, 0] * P[:, 1])); d = np.full(X.shape, 9.)
+    for a, b in zip(P, q):
+        e = b - a; d = np.minimum(d, s * (e[0] * (Y - a[1]) - e[1] * (X - a[0])) / np.hypot(*e))
+    return d
+def ellipse(x, y, rx, ry, a=0):
+    c, s_ = np.cos(a), np.sin(a); u = (X - x) * c + (Y - y) * s_; v = -(X - x) * s_ + (Y - y) * c; return (1 - np.hypot(u / rx, v / ry)) * min(rx, ry), u / rx, v / ry
+def onde(g, x, n=3): return sum(g.uniform(.3, 1) / k * np.sin(x * k * g.uniform(1.2, 2.2) + g.uniform(0, 6)) for k in range(1, n + 1))
+def semis(g, rs, serre=.9):
+    P = []
+    for r in rs:
+        for _ in range(400):
+            x, y = g.uniform(-1.15, 1.15), g.uniform(-1, 1)
+            if all(np.hypot(x - a, y - b) > (r + c) * serre for a, b, c in P): P.append((x, y, r)); break
+    return P
+def dunes(s, n, v):
+    g = s.r; s.t = .75 - Y * .35; x, y, r = g.uniform(-.7, .7), -.55, g.uniform(.2, .3); s.pose(r - np.hypot(X - x, Y - y), 4, .08, .9 - (Y - y))
+    for i in range(n):
+        l = -.35 + 1.25 * i / n + .13 * onde(g, X * 1.5); d = Y - l; s.pose(d, [1, 3, 2, 1, 3, 2, 4][(i + v) % 7], .12, .95 - d * 1.6 + .12 * np.sin(d * 60 + onde(g, X * 2) * 2), .01)
+def feuillage(s, n, v):
+    g = s.r; P = semis(g, [.5] * 4 + [.4] * 7 + [.3] * n, .62)
+    for i, (x, y, r) in enumerate(P[::-1]):
+        a = g.uniform(0, 6.28); d, u, w = ellipse(x, y, r, r * .42, a); f = np.clip(1 - np.abs(w) * 1.1 - u * .15, 0, 1); d = np.minimum(d, (np.clip(1 - u * u, 0, 1) ** 1.1 - np.abs(w)) * r * .42)
+        c = i % 4 + 1; s.pose(d, c, .06, f * .75 + .25 * np.abs(np.sin((u * 5 - np.abs(w) * 3) * 3)), .009); s.pose(np.minimum(d, .009 - np.abs(w) * r * .42), c, .01, filet=.005)
+def vitrail(s, n, v):
+    g = s.r; p = g.uniform([-1.25, -1.1], [1.25, 1.1], (n, 2))
+    for _ in range(3):
+        q = np.array([np.hypot(X - a, Y - b) for a, b in p]).argmin(0); p = np.array([[X[q == i].mean(), Y[q == i].mean()] if (q == i).any() else p[i] for i in range(n)])
+    D = np.stack([np.hypot(X - a, Y - b) for a, b in p]); o = np.sort(D, 0)[:2]; i = D.argmin(0); e = np.array([[a * .8 + b * 1.1] for a, b in p])[:, 0]; r = np.argsort(np.argsort(e + g.normal(0, .35, n))) * 5 // n
+    for j in range(n): s.pose(np.where(i == j, (o[1] - o[0]) / 2 - .012, -1), r[j], .05, .35 + .6 * ((X - p[j][0]) * .8 - (Y - p[j][1])) + .3, .012)
+def coeurs(s, n, v):
+    P = semis(s.r, [.52, .42, .36] + [.27] * 5 + [.17] * n, .84)
+    for i, (x, y, r) in enumerate(P[::-1]):
+        a = s.r.uniform(-.45, .45); u = ((X - x) * np.cos(a) + (Y - y) * np.sin(a)) / r; w = (-(X - x) * np.sin(a) + (Y - y) * np.cos(a)) / r + .1
+        h = lambda k: k - np.sqrt((u * 1.05) ** 2 + (w * 1.1 + .62 * np.sqrt(np.abs(u) + .02) * -1 + .28) ** 2)
+        for k, c in ((.86, i % 4 + 1), (.56, (i + 1) % 4 + 1), (.27, i % 4 + 1)): s.pose(h(k) * r, c, r * .22, .95 - np.hypot(u + .3, w + .4) * .55, .009)
+def cristaux(s, n, v):
+    g = s.r; s.t = .7 - Y * .4
+    for i in range(n):
+        x = g.uniform(-1.2, 1.2); L = g.uniform(.7, 1.75) * (1 - i / n * .6); w = g.uniform(.12, .22); a = x * .35 + g.uniform(-.2, .2); c = i % 4 + 1; B = np.array([x * .9, 1.1]); u = np.array([np.sin(a), -np.cos(a)]); p = np.array([-u[1], u[0]])
+        for k, (e0, e1, t) in enumerate([(-1, -.25, .3), (-.25, .45, .62), (.45, 1, .95)]):
+            s.pose(poly([B + p * w * e0, B + u * L * .82 + p * w * e0 * .95, B + u * L * (1 if k == 1 else .985) + p * w * (.1 if k == 1 else .1 * np.sign(k - 1)), B + u * L * .82 + p * w * e1 * .95, B + p * w * e1]), c, .03, t + .25 * np.sin((X * u[0] + Y * u[1]) * 3), .007)
+def nuages(s, n, v):
+    g = s.r; s.t = .35 - Y * .4
+    for x, y, r in semis(g, [.07] * 9 + [.045] * 14, 1.6): 
+        a = np.arctan2(Y - y, X - x); s.pose(r * (.62 + .38 * np.cos(a * 5 + 1.5)) - np.hypot(X - x, Y - y), 4, .03, .9)
+    for i in range(n):
+        y0 = -.6 + 1.6 * i / n; c = i % 3 + 1; x0 = g.uniform(-1.1, 1.1); W_ = g.uniform(.55, .95); q = [(x0 + W_ * u, y0 - .16 * (1 - u * u) + g.uniform(-.03, .03), g.uniform(.15, .24) * (1.25 - abs(u))) for u in np.linspace(-1, 1, 8)]
+        for x, y, r in q[::2] + q[1::2]: d = r - np.hypot(X - x, Y - y); s.pose(d, c, r * .8, .95 - (Y - y + r) / r * .4, .006)
+def bulles(s, n, v):
+    P = semis(s.r, [.5, .4, .34, .3] + [.22] * 6 + [.14] * n + [.08] * 26, 1.0); s.t = .3 + .25 * np.sin(X * 2 + Y * 3)
+    for i, (x, y, r) in enumerate(P):
+        d = r - np.hypot(X - x, Y - y); c = i % 4 + 1; s.pose(d, c, r * .9, .35 + .6 * (d / r) + .2 * np.sin(d / r * 9), .009)
+        e = ellipse(x - r * .38, y - r * .42, r * .24, r * .12, -.7)[0]; m = e > 0; s.t[m] = 1; s.pose(np.minimum(d, .16 * r - np.abs(d - r * .34)), c % 4 + 1, r * .12, .7) if r > .2 else None
+def patchwork(s, n, v):
+    g = s.r; B = [(-1.2, -1.02, 1.2, 1.02)]
+    while len(B) < n:
+        i = max(range(len(B)), key=lambda k: (B[k][2] - B[k][0]) * (B[k][3] - B[k][1]) * g.uniform(.6, 1)); a, b, c, d = B.pop(i); f = g.uniform(.36, .64)
+        B += [(a, b, a + (c - a) * f, d), (a + (c - a) * f, b, c, d)] if c - a > d - b else [(a, b, c, b + (d - b) * f), (a, b + (d - b) * f, c, d)]
+    for i, (a, b, c, d) in enumerate(B):
+        e = np.minimum(np.minimum(X - a, c - X), np.minimum(Y - b, d - Y)) - .008; k = i % 4 + 1; x, y = (a + c) / 2, (b + d) / 2; r = min(c - a, d - b) / 2; k2 = (k + 1) % 4 + 1; u, w = X - x, Y - y; R2 = np.hypot(u, w); A2 = np.arctan2(w, u)
+        s.pose(e, k, .05, .45 + .4 * np.sin((u + w * (-1) ** i) * 16) ** 2, .008); z = i % 5
+        if z == 0: s.pose(r * (.62 + .16 * np.cos(A2 * 5)) - R2, k2, .07, 1 - R2 / r * .6); s.pose(r * .2 - R2, 4, .05)
+        if z == 1: s.pose(np.minimum(e, r * .72 - np.abs(u) - np.abs(w)), k2, .06, .8); s.pose(r * .36 - np.abs(u) - np.abs(w), k, .05, .9)
+        if z == 2:
+            for q in range(4): s.pose(np.minimum(e, r * .27 - np.hypot(u - r * .45 * (-1) ** q, w - r * .45 * (-1) ** (q // 2))), k2, .06, .85)
+        if z == 3: s.pose(np.minimum(e, np.minimum(u + w, 9)), k2, .05, .3 + .6 * np.sin((u + w) * 14) ** 2)
+        if z == 4: s.pose(r * (.45 + .33 * np.cos(A2 * 2) ** 2) - R2, k2, .06, 1 - R2 / r * .7)
+def cite(s, n, v):
+    g = s.r; s.t = .3 - Y * .45; x = g.uniform(-.8, .8); s.pose(.27 - np.hypot(X - x, Y + .55), 4, .1, .95)
+    for l in range(3):
+        a = -1.25
+        while a < 1.2:
+            w = g.uniform(.2, .36); h = g.uniform(-.55, 0) + l * .38; c = [3, 1, 2][l] if g.random() < .7 else [1, 2, 3][l]; d = np.minimum(np.minimum(X - a, a + w - X), Y - h); z = g.integers(4)
+            if z == 1: d = np.maximum(d, np.minimum(Y - h + w * .8 - np.abs(X - a - w / 2) * 1.6, h + .02 - Y))
+            if z == 2: d = np.maximum(d, w / 2 - np.hypot(X - a - w / 2, Y - h))
+            s.pose(d, c, .035, .85 - (Y - h) * .55, .008); m = w / 3
+            for q in range(2):
+                for y in np.arange(h + .1, 1, .17):
+                    if g.random() < .72: s.pose(np.minimum(.028 - np.abs(X - a - m * (q + 1)), .042 - np.abs(Y - y)), 4, .02, .95, .005)
+            a += w + g.uniform(-.02, .03)
+def papillons(s, n, v):
+    P = semis(s.r, [.5, .42] + [.34] * 4 + [.22] * n, .88); s.t = .4 + .2 * np.sin(X * 3 - Y * 2)
+    for i, (x, y, r) in enumerate(P):
+        a = s.r.uniform(-.8, .8); u = np.abs(((X - x) * np.cos(a) + (Y - y) * np.sin(a)) / r); w = (-(X - x) * np.sin(a) + (Y - y) * np.cos(a)) / r; c = i % 4 + 1; c2 = (i + 1) % 4 + 1
+        E = lambda cx, cy, rx, ry, t: (1 - np.hypot(((u - cx) * np.cos(t) + (w - cy) * np.sin(t)) / rx, (-(u - cx) * np.sin(t) + (w - cy) * np.cos(t)) / ry)) * min(rx, ry) * r
+        s.pose(E(.4, .38, .34, .27, .7), c2, r * .12, 1 - np.hypot(u, w) * .5); s.pose(E(.38, .36, .17, .12, .7), c, r * .08, .8)
+        s.pose(E(.5, -.3, .5, .33, -.55), c, r * .14, 1.05 - np.hypot(u, w) * .6); s.pose(E(.58, -.36, .24, .16, -.55), c2, r * .08, .9); s.pose(E(.8, -.52, .07, .07, 0), 4, r * .05, 1)
+        s.pose(E(0, 0, .07, .42, 0), 0, r * .05, .4)
+
 F = dict(mandala=mandala, dentelle=dentelle, spirale=spirale, tournesol=tournesol, agate=agate, ecailles=ecailles, kaleido=kaleido, rosace=rosace, parterre=parterre, etoile=etoile)
 NOM = dict(mandala='Mandala', dentelle='Dentelle', spirale='Spirale', tournesol='Perles en spirale', agate='Agate', ecailles='Écailles', kaleido='Kaléidoscope', rosace='Rosace', parterre='Parterre', etoile='Étoile')
 SUF = dict(licorne='licorne', galaxie='galaxie', lagon='du lagon', bonbon='bonbon', fleurs='en fleurs', couchant='du couchant', aurore='d’aurore', pourpre='pourpre', foret='des fées', royal='royale')
 N = dict(mandala=[8, 10, 12, 6], dentelle=[10, 12, 14, 8], spirale=[8, 4, 6, 12], tournesol=[5, 8, 3, 13], agate=[7, 6, 8, 7], ecailles=[5, 6, 4, 5], kaleido=[6, 8, 5, 10], rosace=[8, 6, 10, 12], parterre=[5, 3, 8, 6], etoile=[8, 6, 10, 12])
 gen, pal = list(F), list(PAL)
-LISTE = [(gen[i % 10], pal[(i * 3 + [0, 4, 7, 1][i // 10]) % 10], N[gen[i % 10]][i // 10], i) for i in range(40)]
+ANCIENS = [(gen[i % 10], pal[(i * 3 + [0, 4, 7, 1][i // 10]) % 10], N[gen[i % 10]][i // 10], i) for i in range(40)]
+# Les ronds et les spirales lassaient : on n'en garde que quelques-uns (numéros d'origine, car l'image en dépend), le reste est fait de scènes et de semis.
+GARDES = [0, 4, 6, 8, 9, 12, 17, 18, 21, 24, 26, 28, 35]
+F2 = dict(dunes=dunes, papillons=papillons, vitrail=vitrail, nuages=nuages, coeurs=coeurs, cristaux=cristaux, feuillage=feuillage, cite=cite, bulles=bulles, patchwork=patchwork); F.update(F2)
+NOM.update(dunes='Dunes', papillons='Papillons', vitrail='Vitrail', nuages='Nuages', coeurs='Cœurs', cristaux='Cristaux', feuillage='Feuillage', cite='Cité', bulles='Bulles', patchwork='Patchwork')
+N2 = dict(dunes=[7, 6, 8], papillons=[6, 8, 7], vitrail=[26, 38, 20], nuages=[8, 7, 9], coeurs=[10, 12, 9], cristaux=[17, 20, 15], feuillage=[14, 10, 16], cite=[0, 0, 0], bulles=[8, 10, 9], patchwork=[14, 18, 11])
+LISTE = [ANCIENS[i] for i in GARDES] + [(g, pal[(i * 3 + [0, 4, 7][v]) % 10], N2[g][v], 40 + v * 10 + i) for v in range(3) for i, g in enumerate(F2) if g != 'dunes' or v == 0]
 
 def main():
     ici = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'jeux'); out = []; ims = []
     os.makedirs(ici + '/img/sable', exist_ok=True)
+    for f in os.listdir(ici + '/img/sable'):
+        if f[0] == 'm' and f[1:-5].isdigit(): os.remove(f'{ici}/img/sable/{f}')        # les motifs retirés de la liste
     for g, p, n, i in LISTE:
         s = Toile(p, 100 + i); F[g](s, n, i // 10); im, fam = s.rendu()
         # carte de jeu : zones simplifiées, miettes retirées, numéros resserrés
@@ -159,5 +259,6 @@ def main():
         if len(sys.argv) > 1: ims.append(np.vstack([im, np.array([hx(c) for c in cols])[M].astype('uint8')]))
     open(ici + '/sable-motifs.js', 'w').write('// Généré par tools/build-sable-motifs.py, ne pas modifier à la main.\nself.MOTIFS=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
     print(len(out), 'motifs', len(json.dumps(out)) // 1024, 'Ko')
+    while ims and len(ims) % 10: ims.append(ims[0] * 0)
     if ims: Image.fromarray(np.vstack([np.hstack(ims[r:r + 10]) for r in range(0, len(ims), 10)])).save(sys.argv[1])
 if __name__ == '__main__': main()

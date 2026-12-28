@@ -2,6 +2,7 @@
 """Tableaux détaillés de Sable chill.
 Usage : tools/build-sable-tableaux.py <dossier d'images> [planche.png]
 Le dossier contient des images carrées et une liste `liste.json` : [["fichier","Nom affiché",nb de couleurs], ...] (ordre = ordre dans le jeu).
+Les tableaux déjà dans le jeu sont gardés tels quels : seuls ceux de la liste sont ajoutés (ou refaits, si le nom de fichier existe déjà).
 Pour chaque image :
  - jeux/img/sable/<fichier>.webp : ce qu'on voit (252 x 216, toutes les nuances) ;
  - jeux/sable-tableaux.js : la couleur de jeu de chaque grain (5 ou 6 familles), compressée. C'est elle qui dit quel bloc aspire quoi.
@@ -85,6 +86,8 @@ for fic, nom, k in json.load(open(src + '/liste.json')):
     out.append(dict(k=fic, n=nom, p=['#%02x%02x%02x' % tuple(p) for p in pal], d=rle))
     vues.append((a.astype(np.uint8), np.array(pal, np.uint8)[L]))
     print(nom, n, 'couleurs', len(rle), 'octets', np.bincount(L.ravel()) * 100 // L.size)
+js = open(root + '/sable-tableaux.js').read(); anciens = json.loads(js[js.index('=[') + 1:].rstrip().rstrip(';'))
+neufs = {o['k']: o for o in out}; out = [neufs.pop(o['k'], o) for o in anciens] + list(neufs.values())
 with open(root + '/sable-tableaux.js', 'w') as f:
     f.write('// Généré par tools/build-sable-tableaux.py : ne pas modifier à la main.\nself.TABLEAUX=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
 if len(sys.argv) > 2:
