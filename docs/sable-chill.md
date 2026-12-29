@@ -58,15 +58,19 @@ Page : `jeux/sable.html` · appli installable : `jeux/sable-chill.webmanifest`.
   d'étoile. Les versions sont les essais 1000+, 2000+… ; le choix est gardé dans `sable-gen`, donc oublié si le générateur change. Rien n'est envoyé :
   le signalement reste dans le téléphone. Grâce à lui, plus besoin de rejouer tous les niveaux au robot à chaque réglage : quelques dizaines suffisent.
 - **Niveaux changés = à refaire** (demandé le 23/12/2026) : un niveau dont le contenu change ne doit plus être marqué terminé. À chaque changement du générateur
-  ou des images : comparer avant / après avec `jeux/tests/outils/sable-chill-generateur.js`, mettre les niveaux identiques dans `PAREILS` et donner une nouvelle
-  valeur à `REFAIRE`. Au premier lancement, les autres perdent coche et étoiles (`oublier`) ; ce qui était ouvert le reste (`sc2-ouvert`), l'accueil affiche
+  ou des images : comparer avant / après avec `jeux/tests/outils/sable-chill-generateur.js`, décrire les niveaux identiques dans `PAREIL`, mettre l'ancienne valeur de `REFAIRE` dans
+  `AVANT` et lui en donner une nouvelle. Au premier lancement, les autres perdent coche et étoiles (`oublier`) ; ce qui était ouvert le reste (`sc2-ouvert`), l'accueil affiche
   « N à refaire ». Le calendrier n'est pas touché, et un niveau difficile refait ne redonne pas de création ni d'arc-en-ciel. Le drapeau fait pareil.
   Le même outil avec l'option `sans` refait la table `SAUT` en quelques minutes ; le robot ne joue ensuite qu'un échantillon.
 - Fin de niveau bloquée : si les derniers grains sont hors de portée des blocs restants (ex. un L de 3 cases de haut ne passe pas
   un couloir d'une case), le niveau se termine tout seul, sans pénalité d'étoiles, quand il reste au plus 3 % du sable de départ (au moins 24)
   grains et que rien ne bouge depuis 7 s (anneau doré dès 60 grains restants). Le générateur ne modélise pas la physique du sable, d'où ce filet.
+- **Petits dessins refaits en images (29/12/2026, 2.1.0)**, à la demande d'Élise (« les anciens dessins en un peu plus détaillé », avec une planche de décors peints en
+  exemple). 83 images dans `TABLEAUX` avec `r:1` : `REFAITS` les range par nom, et `variant` prend l'image à la place du dessin calculé `DR(...)` qui porte
+  **exactement** le même nom (niveaux, niveaux 1 à 6, calendrier). Elles ne comptent pas dans `TABS`, donc les tableaux déjà en place n'ont pas bougé. Les dessins `DR`
+  restent dans le code : ils donnent la liste et servent si l'image manque dans `TABLEAUX`. Restent calculés : Vitraux jumeaux et Carreau violet (motifs).
 - Dessins qui arrivent plus tard : `CANDY` (6 bonbons) dès le 151, `SPACE` (6 dessins d'espace) dès le 201, ajoutés au sac des petits dessins (`DP150`, `DP200`).
-  Pour en ajouter : `DR(nom,[5 couleurs],(X,Y,x,y)=>indice)` dans la liste, avant `DPOOL`.
+  Pour en ajouter : `DR(nom,[5 couleurs],(X,Y,x,y)=>indice)` dans la liste, avant `DPOOL`, puis son image (`["fichier","Nom",5,1]` dans `liste.json`, voir `docs/images-flux.md`).
 - Les blocs ont une bouille (endormis tant qu'on ne les a pas touchés, repus, ennuyés…).
 - Génération des niveaux dans un Worker, avec une file (le niveau ouvert passe devant les vignettes), un cache dans le
   `localStorage` (`sable-gen`, effacé tout seul quand le générateur change) et la préparation à l'avance du niveau

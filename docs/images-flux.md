@@ -148,6 +148,101 @@ Ajoutées le 28/12/2026 (20 générées sans refus de quota ; écartées : une c
 - `loutre` (Loutre) : cute brown otter floating on its back in turquoise water holding a pink shell, golden reflections
 - `volcan` (Volcan rose) : volcano erupting glowing pink and orange lava, violet night sky, turquoise lagoon, palm trees
 
+### Petits dessins refaits (83 images, 29/12/2026)
+
+Style ajouté à la fin de chaque prompt (ambiance de la planche d'exemples d'Élise : décors peints, lumière douce, couleurs vives) :
+`cozy mobile game illustration, detailed painterly storybook scene, soft volumetric light, fine textures, rich vivid soft colors, big clear main subject, centered composition, no text`
+
+- Le quota du jour a lâché après 92 images environ. Certains mots sont refusés à tort (« NSFW ») : reformuler.
+- Flux ajoute parfois un cadre, des marges blanches ou une fausse signature en bas : regarder la planche. Le recadrage en hauteur du script enlève presque toutes les signatures.
+- `donut` a été ravivé (couleurs et contraste) depuis sa première version, le quota étant épuisé ; `cupcake2` a été recadré, ravivé et sa signature effacée.
+
+| Fichier | Dessin | Prompt |
+|---|---|---|
+| bateau | Bateau | red and white sailboat on turquoise waves, green island, orange sunset sky, big white clouds |
+| oiseau | Oiseau | little blue bird perched on a branch of pink blossoms, green hills and golden morning sky filling the whole background |
+| maison | Maison | cozy cottage with a red roof, pink flower garden, green hills, bright blue sky, golden path |
+| voiture | Voiture | small red vintage car on a country road, yellow flower fields, blue sky, violet mountains |
+| poisson | Poisson | orange tropical fish among pink corals, deep turquoise sea, golden light rays, green seaweed |
+| arbre | Arbre | big apple tree with red apples on a green hill, blue sky, golden wheat field |
+| fusee2 | Fusée | red and white rocket taking off, orange flames, pink smoke clouds, violet starry sky |
+| montagne | Montagne | wide landscape of violet mountains with snowy peaks, turquoise lake in front, green pine trees, orange sunset sky |
+| glace2 | Glace | giant ice cream cone with pink and mint scoops standing on a sunny beach, turquoise sea, golden sand |
+| papillon2 | Papillon | big violet and pink butterfly on yellow flowers, green meadow, light blue sky |
+| chien | Chien | cute brown puppy sitting in green grass with a red ball, blue sky, yellow flowers |
+| lapin2 | Lapin | cute white rabbit eating an orange carrot in a vegetable garden, green leaves, pink sky |
+| avion | Avion | close view of a big red propeller plane flying among pink clouds, blue sky, golden sun |
+| fleur | Fleur | giant pink flower with golden heart, green leaves, butterflies, turquoise sky |
+| chevalier | Chevalier | cute little knight in silver armor with a red cape in front of a castle, green hill, golden sky |
+| dragon2 | Dragon | cute green dragon sitting on golden treasure, violet cave, orange crystals |
+| soleil | Soleil | big smiling golden sun rising above pink clouds and turquoise sea, orange sky |
+| lune2 | Lune | golden crescent moon above a sleeping village, violet night, blue hills, pink clouds |
+| tortue | Tortue | cute green tortoise with a big brown shell walking on grass, pink flowers, golden light, blue forest behind |
+| escargot | Escargot | cute snail with an orange shell on a big green leaf, pink mushrooms, blue morning light |
+| pomme | Pomme | big shiny red apple on a wooden table by a window, green orchard, blue sky |
+| cerises | Cerises | big red cherries hanging on a branch, green leaves, light blue sky, pink blossoms |
+| pasteque | Pastèque | big slices of red watermelon on a picnic blanket, turquoise pool, green palm leaves, yellow parasol |
+| cupcake2 | Cupcake | pink frosted cupcake in a pastel bakery window, mint wall, golden lights, red cherry |
+| tasse | Tasse | blue cup of hot chocolate with marshmallows by a window, orange autumn leaves, violet blanket, golden candle |
+| parapluie | Parapluie | big red umbrella in a rainy street, blue puddles, golden lamps, violet houses |
+| phare2 | Phare | white and red lighthouse at night with golden beam, violet sky, turquoise sea, green rocks |
+| montgolfiere2 | Montgolfière | three colorful hot air balloons above lavender fields, orange sunrise, blue mountains |
+| cactus | Cactus | green cactuses in a golden desert with dunes, orange sun, pink sky |
+| sapin | Sapin | decorated christmas tree in the snow, golden star, red baubles, blue night, pink northern lights |
+| neige | Bonhomme de neige | smiling snowman with red scarf and black hat in a snowy blue forest, wooden cabin with golden windows behind, violet sky |
+| pingouin | Pingouin | two penguins on white ice floes, turquoise icy sea, blue icebergs, pink sky |
+| hibou2 | Hibou | brown owl on a branch, big golden moon, violet night forest, green leaves |
+| baleine2 | Baleine | big blue whale jumping out of turquoise sea, orange sunset, white foam, pink clouds |
+| coccinelle | Coccinelle | red ladybug on a green leaf with dew drops, yellow flowers, blue background |
+| abeille | Abeille | cute bee near a golden beehive hanging on a branch, pink flowers meadow, green hills, blue sky |
+| grenouille | Grenouille | green frog on a lily pad, pink water lilies, turquoise pond, golden light |
+| renard2 | Renard | orange fox in a snowy blue forest, violet twilight, golden moon |
+| ours | Ours | brown bear cub holding a honey pot, green forest, golden honey, pink flowers |
+| arcenciel | Arc-en-ciel | rainbow above fluffy pink and white clouds, golden stars, blue sky |
+| chateau2 | Château | grey stone castle with red roofs on a green hill, blue lake, orange sunset |
+| tente | Tente | orange tent and campfire under a starry violet sky, green pine trees, blue lake |
+| ananas | Ananas | golden pineapple on a tropical beach, green palm leaves, turquoise sea, pink sky |
+| cadeau | Cadeau | big red gift box with golden ribbon in the snow, green pine branches, blue night |
+| boule | Boule de Noël | shiny red christmas bauble on a green pine branch, golden lights, violet background |
+| perenoel | Père Noël | santa claus sleigh with reindeer flying in front of a big golden moon, blue night, red sleigh, snowy village |
+| chaussette | Chaussette | red christmas stockings hanging on a fireplace, orange fire, green garland, golden lights |
+| sucredorge | Sucre d'orge | giant red and white candy canes in a snowy candy village, mint sky, golden lights |
+| renne | Renne | brown reindeer with red scarf in a blue snowy forest, golden lights, violet sky |
+| bougie | Bougie | three glowing golden candles with green pine branches and red berries, violet night window |
+| flocon | Flocon | giant ornate snowflake sculpture made of turquoise crystal in a frozen winter valley, violet mountains, pink aurora sky |
+| igloo | Igloo | white igloo with golden light inside, green northern lights, violet sky, blue ice |
+| bonnet | Bonnet | red knitted winter hat with pompom on a snowy fence, blue forest, golden sunset |
+| moufle | Moufle | pair of red knitted mittens on a snowy branch, blue mountains, pink sky |
+| tulipes | Tulipes | field of pink, yellow and red tulips, green leaves, blue sky, big white clouds |
+| oeuf | Œuf de Pâques | big decorated easter eggs in green grass, pink and violet and yellow eggs, blue sky, white daisies |
+| arbrefleurs | Arbre en fleurs | big pink cherry tree on a green hill by a turquoise river, golden sky |
+| plage | Plage | tropical beach with red parasol, golden sand, turquoise sea, green palm trees, blue sky |
+| palmier | Palmier | three palm trees on a small sandy island, turquoise lagoon, orange sunset, violet clouds |
+| crabe | Crabe | cute red crab on golden sand, turquoise waves, pink shells, blue sky |
+| coquillage | Coquillage | big pink seashells and orange starfish on golden sand, turquoise water |
+| chateausable | Château de sable | big sandcastle with red flags on a beach, turquoise sea, blue sky, golden sand |
+| ecureuil | Écureuil | orange squirrel holding an acorn, autumn forest with red leaves, green moss, violet mist |
+| citrouille | Citrouille | big orange carved pumpkins, violet night, golden moon, green vines |
+| herisson2 | Hérisson | cute brown hedgehog under a red mushroom, green ferns, golden light, blue forest |
+| glands | Glands | big acorns on an oak branch with orange leaves, green moss, blue sky |
+| sucette | Sucette | giant pink swirl lollipops garden, turquoise river, yellow candy hills, violet sky |
+| bonbon | Bonbon | pile of giant wrapped candies, pink and yellow and turquoise, on violet sugar hills, starry pink sky |
+| donut | Donut | (première version ravivée, prompt perdu) |
+| sucettecoeur | Sucette cœur | red heart lollipops in a pink candy meadow, turquoise sky, yellow sugar path |
+| barbeapapa | Barbe à papa | pink cotton candy at a fairground, ferris wheel, violet sky, golden lights, turquoise tents |
+| bocal | Bocal de bonbons | glass jar full of colorful candies in a candy shop, pink wall, mint shelves, golden light |
+| anneau | Planète à anneau | huge orange planet with a pink ring in deep violet outer space, turquoise nebula clouds, golden stars everywhere |
+| luneetoiles | Lune et étoiles | silver moon and golden stars over blue clouds, violet sky, pink nebula |
+| etoilefilante | Étoile filante | golden shooting star above violet mountains, turquoise lake, pink night sky |
+| galaxie2 | Galaxie | colorful galaxy river with planets, violet and turquoise dust, golden stars, pink clouds |
+| deuxplanetes | Deux planètes | turquoise planet and orange planet above a violet moon landscape, pink sky, golden stars |
+| soucoupe | Soucoupe | cute silver flying saucer with green beam above golden fields, violet night, pink clouds |
+| coeur | Petit cœur | big red heart shaped balloon above pink clouds, turquoise sky, golden sun |
+| champignon | Champignon | giant red mushroom with white dots in a green forest, golden light, blue mist |
+| chatroux | Chat roux | orange cat sitting on a windowsill with green plants, pink curtains, blue sky |
+| erable | Feuille d'érable | big red maple leaves over a golden autumn river, green moss, violet mist |
+| fleursoleil | Fleur au soleil | big red flower with golden heart in a sunny meadow, green leaves, turquoise sky |
+
 ## Timbres cachés (`jeux/img/timbres/`, 21 images, 25/12/2026)
 
 Préparées par `tools/build-timbres-caches.py` (détourage, planche des objets, fausse signature et fausse marque effacées).
