@@ -69,6 +69,8 @@ Page : `jeux/sable.html` · appli installable : `jeux/sable-chill.webmanifest`.
   exemple). 83 images dans `TABLEAUX` avec `r:1` : `REFAITS` les range par nom, et `variant` prend l'image à la place du dessin calculé `DR(...)` qui porte
   **exactement** le même nom (niveaux, niveaux 1 à 6, calendrier). Elles ne comptent pas dans `TABS`, donc les tableaux déjà en place n'ont pas bougé. Les dessins `DR`
   restent dans le code : ils donnent la liste et servent si l'image manque dans `TABLEAUX`. Restent calculés : Vitraux jumeaux et Carreau violet (motifs).
+- Icône refaite le 29/12/2026 (2.1.1) : un tableau qui s'effrite en sable dans deux blocs, fond violet nuit pour aller avec le hub (l'ancienne était « trop blanche, simpliste »).
+  Fabriquée par `tools/build-sable-icone.js`. Pas de sablier : c'est l'icône du Sable de Minuit.
 - Dessins qui arrivent plus tard : `CANDY` (6 bonbons) dès le 151, `SPACE` (6 dessins d'espace) dès le 201, ajoutés au sac des petits dessins (`DP150`, `DP200`).
   Pour en ajouter : `DR(nom,[5 couleurs],(X,Y,x,y)=>indice)` dans la liste, avant `DPOOL`, puis son image (`["fichier","Nom",5,1]` dans `liste.json`, voir `docs/images-flux.md`).
 - Les blocs ont une bouille (endormis tant qu'on ne les a pas touchés, repus, ennuyés…).
