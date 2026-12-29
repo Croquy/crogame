@@ -85,11 +85,11 @@ body.app .nav{margin-top:4px;gap:6px}body.app .nav .lab{display:none}body.app .n
 <link rel="icon" type="image/png" href="../icons/sable-chill-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="jeu-mobile.js"></script>
-<script src="sable-tableaux.js?v=2.0.0"></script>
-<script src="sable-motifs.js?v=2.0.0"></script>
+<script src="sable-tableaux.js?v=2.1.0"></script>
+<script src="sable-motifs.js?v=2.1.0"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 Jeu.antiZoom('button,input,select,textarea,a,label,#inv,#toast');   // double tap : Brave peut zoomer malgré le viewport (jeu-mobile.js)
 </script>
 <script src="../pwa.js"></script>
@@ -310,7 +310,8 @@ function sepPal(p){p=p.slice();const mv=p.map(()=>0),sc=(h,f)=>'#'+[1,3,5].map(k
   for(let it=0;it<80;it++){let w=null,wd=0;for(let i=0;i<p.length;i++)for(let j=0;j<i;j++){if(mv[i]>=6&&mv[j]>=6)continue;const a=lab(p[i])[0],b=lab(p[j])[0],need=(a>78&&b>78)||(a<42&&b<42)?30:24,d=dE(p[i],p[j]);if(need-d>wd){wd=need-d;w=[i,j,a,b]}}
     if(!w)break;const[i,j,La,Lb]=w,hi=La>=Lb?i:j,lo=hi===i?j:i;
     if(La>78&&Lb>78)sh(lo,-.05);else if(La<42&&Lb<42)sh(hi,.05);else{sh(hi,.035);sh(lo,-.035)}}return p}
-function variant(d,v){if(!v)return d;return{n:d.n,p:d.p,f:v%2===1?(x,y,W,H)=>d.f(W-1-x,y,W,H):d.f}}
+// Le dessin d, retourné une fois sur deux aux passages suivants. S'il a été refait en image (TABLEAUX, champ r), c'est l'image qui sert.
+function variant(d,v){const T=REFAITS.get(d.n);if(T)return{n:d.n,p:T.p,f:tabFn(T,v%2===1)};if(!v)return d;return{n:d.n,p:d.p,f:v%2===1?(x,y,W,H)=>d.f(W-1-x,y,W,H):d.f}}
 const SEAS=[
  DR('Cadeau',['#f1faee','#e63946','#ffd166','#2d6a4f','#a8dadc'],(X,Y)=>{if(Y>.38)return 4;if(EL(X,Y,-.11,-.27,.11,.05,0)&&Y<-.2||EL(X,Y,.11,-.27,.11,.05)&&Y<-.2)return 2;if(CI(X,Y,0,-.22,.045))return 2;
    if(RE(X,Y,-.05,.05,-.2,.37))return 2;if(RE(X,Y,-.33,.33,-.2,-.07))return Math.abs(Y+.135)<.02?2:1;if(RE(X,Y,-.28,.28,-.07,.37))return(Math.floor((X+1)/.09)+Math.floor((Y+1)/.09))%2&&!RE(X,Y,-.06,.06,-1,1)?3:1;return 0}),
@@ -372,7 +373,7 @@ const SEASON={12:["Cadeau","Sapin","Boule de Noël","Bonhomme de neige","Chausse
  6:["Plage","Soleil","Glace","Pastèque","Palmier","Crabe","Coquillage","Cerises","Bateau"],7:["Plage","Palmier","Crabe","Château de sable","Glace","Coquillage","Baleine","Tortue","Soleil"],
  8:["Château de sable","Plage","Pastèque","Phare","Poisson","Coquillage","Glace","Montgolfière","Palmier"],9:["Écureuil","Pomme","Glands","Hérisson","Feuille d'érable","Montgolfière","Escargot","Parapluie","Hibou"],
  10:["Citrouille","Feuille d'érable","Écureuil","Hibou","Glands","Hérisson","Parapluie","Renard","Pomme"],11:["Feuille d'érable","Hérisson","Écureuil","Glands","Citrouille","Ours","Renard","Parapluie","Tasse"]};
-function seasonalPic(d){const m=d.getMonth()+1,day=d.getDate();if(m===12&&day>=20&&(day===24||day===25||day===31||day%3===0))return DR_BY['Père Noël'];if(m===10&&day===31)return DR_BY['Citrouille'];
+function seasonalPic(d){const m=d.getMonth()+1,day=d.getDate();if(m===12&&day>=20&&(day===24||day===25||day===31||day%3===0))return variant(DR_BY['Père Noël'],0);if(m===10&&day===31)return variant(DR_BY['Citrouille'],0);
   const L=SEASON[m].map(n=>DR_BY[n]).filter(Boolean),i=(day-1)%L.length;return variant(L[i],Math.floor((day-1)/L.length)+Math.max(0,d.getFullYear()-(m===12?2026:2027))*2)}
 const DR_BY=Object.fromEntries([...DRAW,...SEAS].map(d=>[d.n,d]));
 // Dessins qui arrivent plus tard : bonbons (dès le niveau 151) puis espace (dès le 201), un niveau à dessin sur trois.
@@ -567,7 +568,7 @@ var BEST=null,DOVR=null;function genDay(d){const id=1000000+dIdx(d);if(GC.has(id
 /* Bon tirage de chaque niveau (position = niveau interne), trouvé et joué jusqu'au bout par le robot (jeux/tests/outils/sable-chill-robot.js) :
    le téléphone n'a plus à chercher. Ne vaut que pour ce générateur : à refaire dès qu'il change (voir la fiche).
    Négatif : -(essai)-1, un niveau que le générateur ne garantissait pas mais que le robot a fini. */
-const SAUT=[0,0,0,6,0,3,0,0,2,2,0,17,1,0,3,2,0,2,3,1,61,0,0,2,1,0,10,14,2,72,4,0,0,375,5,2,1,5,5,11,0,1,5,4,28,0,2,36,5,86,0,2,1,11,5,304,2,44,0,4,1,3,22,11,0,6,1,10,112,366,25,2,0,64,22,2,4,2,0,134,9,0,9,102,123,27,35,96,5,101,16,2,249,104,14,8,65,10,136,292,1,21,18,0,131,216,98,98,121,98,0,7,19,8,340,6,18,2,15,16,56,4,0,101,33,52,5,113,0,365,3,8,1,365,190,1,124,20,2,376,10,36,6,182,18,35,91,47,3,374,123,0,333,2,-219,1,3,116,33,57,26,18,7,121,27,109,2,37,66,93,110,4,7,84,35,0,1,2,17,238,3,71,22,102,329,7,78,10,110,96,53,91,422,2,10,58,0,215,11,81,17,3,360,16,146,77,8,53,9,91,123,12,1,298,9,94,1,55,349,108,14,1,1,1,7,113,0,86,147,95,100,64,15,260,7,171,2,7,89,94,150,1,4,174,63,85,8,119,5,358,5,3,406,3,8,169,3,341,6,226,11,15,37,68,54,19,7,89,5,9,98,0,1,5,21,110,20,24,4,237,0,180,8,173,129,97,117,26,4,26,20,8,8,117,8,16,0,50,408,9,106,2,148,15,81,72,20,167,4,261,41,6,118,4,32,3,19,86,2,243,53,30,92,317,64,172,1,56,366,8,36,4,13,0,9,369,1,91,4,180,31,22,17,29,112,33,52,148,8,8,360,0,27,-238,115,59,53,35,-119,117,66,5,-368,0,14,224,2,10,54,103,83,4,235,1,237,36,0,16,368,49];
+const SAUT=[3,0,1,6,0,2,5,0,6,2,15,17,1,0,14,2,0,2,5,1,19,0,0,2,0,0,6,14,43,72,33,0,77,375,9,2,2,5,1,11,21,1,93,4,5,0,3,36,21,86,11,2,2,11,43,304,153,44,53,4,1,119,22,11,0,6,14,10,112,366,25,37,0,64,22,2,24,2,0,134,9,38,9,102,123,27,95,96,5,101,16,151,249,104,14,8,2,10,136,292,1,35,18,0,131,216,45,98,121,98,0,57,19,8,340,6,212,2,15,16,56,88,0,101,33,52,9,113,0,365,3,97,1,365,190,1,13,20,2,376,10,68,6,182,18,35,36,47,3,374,123,47,333,2,-219,1,9,116,33,57,26,18,7,121,27,109,9,37,66,93,110,34,7,84,35,0,10,2,17,238,3,362,22,102,329,7,23,10,110,96,53,147,422,2,10,58,143,215,11,81,17,62,360,16,146,77,28,53,9,91,123,6,1,298,9,94,116,55,349,108,14,301,1,1,7,113,7,86,147,95,100,14,15,260,7,171,4,7,89,94,150,36,4,174,63,85,9,119,5,358,5,27,406,3,8,169,0,341,6,226,11,178,37,68,54,19,130,89,5,9,98,183,1,5,21,110,7,24,4,237,0,339,8,173,129,97,72,26,4,26,20,62,8,117,8,16,202,50,408,9,106,3,148,15,81,72,12,167,4,261,41,11,118,4,32,3,34,86,2,243,53,32,92,317,64,172,16,56,366,8,36,213,13,0,9,369,18,91,4,180,31,53,17,29,112,33,10,148,8,8,360,3,27,-238,115,59,15,35,-119,117,66,0,-368,0,14,224,13,10,54,103,83,5,235,1,237,36,83,16,368,49];
 function gen0x(li,ver){if(!ver&&SAUT[li]<0){const a=-SAUT[li]-1,lv=replay(li,a,1);if(lv)return{lv,a,b:1}}BEST=null;let bA=-1;const strict=li>=LEVELS.length,A0=ver?ver*1000:Math.max(0,SAUT[li]||0),AM=(strict?480:70)+A0;for(let a=A0;a<AM;a++){if(a%1000===39)continue;const pb=BEST,lv=genTry(li,a);if(BEST!==pb)bA=a;if(lv)return{lv,a,b:0};if(strict?(a>=420+A0&&BEST&&BEST.s>.98):(a>=30&&BEST&&BEST.s>.9))return{lv:BEST.lv,a:bA,b:1}}if(BEST)return{lv:BEST.lv,a:bA,b:1};return{lv:genTry(li,39),a:39,b:0}}
 function gen0(li){return gen0x(li).lv}
 function replay(li,a,b){BEST=null;const lv=genTry(li,a);return b?(BEST&&BEST.lv):lv}
@@ -576,11 +577,11 @@ function thumbPx(lv){const pf=lv.pf||(lv.f2?{P:lv.f,Q:lv.f2}:{P:lv.f}),rc={};lv.
   for(const[k,q]of qs){const w=q.c1-q.c0+1,h=q.r1-q.r0+1,W=w*S,H=h*S,f=pf[k];if(!f)continue;for(let py=0;py<h*K;py++)for(let x=0;x<w*K;x++)if(lv.m[q.r0+(py/K|0)][q.c0+(x/K|0)]===k)px[((q.r0-R0)*K+py)*TW+(q.c0-C0)*K+x]=f(Math.floor((x+.5)*S/K),Math.floor((py+.5)*S/K),W,H)}
   return{w:TW,h:TH,px,p:lv.p,tab:Object.values(pf).map(f=>f&&f.tab).find(Boolean)}}
 // Tableaux détaillés (sable-tableaux.js) : la couleur de jeu de chaque grain vient d'une carte compressée, ce qu'on voit vient de l'image.
-const TABS=(typeof TABLEAUX!=='undefined'&&TABLEAUX)||[],MOTS=(typeof MOTIFS!=='undefined'&&MOTIFS)||[],TBW=252,TBH=216,B64='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+const IMGS=(typeof TABLEAUX!=='undefined'&&TABLEAUX)||[],TABS=IMGS.filter(t=>!t.r),REFAITS=new Map(IMGS.filter(t=>t.r).map(t=>[t.n,t])),MOTS=(typeof MOTIFS!=='undefined'&&MOTIFS)||[],TBW=252,TBH=216,B64='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
 const tabMap=t=>{if(t.m)return t.m;const m=t.m=new Uint8Array(TBW*TBH);let o=0;for(let i=0;i<t.d.length;i+=2){const a=B64.indexOf(t.d[i]),n=(a%10)*64+B64.indexOf(t.d[i+1])+1;m.fill((a/10)|0,o,o+n);o+=n}return m};
 // Position dans l'image du grain (x, y) d'un tableau W x H : l'image couvre tout le cadre, sans être déformée.
 const tabAt=(x,y,W,H)=>{const k=Math.min(TBW/W,TBH/H),u=((x+.5-W/2)*k+TBW/2)|0,v=((y+.5-H/2)*k+TBH/2)|0;return Math.min(TBH-1,Math.max(0,v))*TBW+Math.min(TBW-1,Math.max(0,u))};
-const tabFn=t=>{const f=(x,y,W,H)=>tabMap(t)[tabAt(x,y,W,H)];f.tab=t.k;return f};
+const tabFn=(t,mir)=>{const at=mir?(x,y,W,H)=>{const i=tabAt(x,y,W,H);return i+TBW-1-2*(i%TBW)}:tabAt,f=(x,y,W,H)=>tabMap(t)[at(x,y,W,H)];f.tab=t.k;f.at=at;return f};
 /* ── Plan d'un niveau ── Trois choix faits d'avance pour chaque numéro, par tirage « sac » (tout le monde passe avant qu'un seul ne revienne) :
    le dessin (contenu), la disposition du plateau (PLANS) et les blocs spéciaux (systemes). Deux niveaux qui se suivent n'ont donc jamais les mêmes. */
 const melange=(n,g)=>{const R=rng(g),a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -592,6 +593,9 @@ const SUITES=['DMDTDMDTDT','TDTMTTDTMT'],suiteDe=li=>SUITES[li>=1e6||li>=60?1:0]
 const genreDe=li=>{const g=suiteDe(li)[li%10];return g==='T'&&!TABS.length||g==='M'&&!MOTS.length?'D':g};
 const rangDe=li=>{const g=genreDe(li),j=li>=1e6?li-1e6:li,f=s=>[...s].filter(c=>c===g).length;if(li>=1e6||li<60)return Math.floor(j/10)*f(suiteDe(li))+f(suiteDe(li).slice(0,j%10));return 6*f(SUITES[0])+Math.floor((j-60)/10)*f(SUITES[1])+f(SUITES[1].slice(0,j%10))};
 const tabDe=li=>{const g=li<LEVELS.length?'D':genreDe(li);return g==='T'?TABS[sac(TABS.length,rangDe(li),77)]:g==='M'?MOTS[sac(MOTS.length,rangDe(li),55)]:null};
+// Petit dessin d'un niveau D, et image à charger d'avance pour n'importe quel niveau.
+const dessinDe=li=>{if(li<LEVELS.length)return variant(LEVELS[li],0);const n=rangDe(li),P=li<150?DPOOL:li<200?DP150:DP200;return variant(P[sac(P.length,n,33)],Math.floor(n/P.length))};
+const imageDe=li=>{const t=tabDe(li);return t?t.k:dessinDe(li).f.tab};
 /* Blocs spéciaux : deux ou trois sortes par niveau, à forte dose, au lieu d'un peu de tout partout (demandé le 28/12/2026). Numéro = niveau où la sorte arrive. */
 const SORTES=[20,40,60,80,100,160,200,220,240];
 function systemes(li){const V=LVR(li),dispo=SORTES.filter(t=>V>=t),neuf=li<1e6?dispo.filter(t=>li<t+2):[],n=BOSS(li)?5:V>=150?3:2;if(dispo.length<=n)return dispo;
@@ -655,14 +659,13 @@ function unMorceau(g){const Rw=g.length,C=g[0].length,v=new Set();let n=0,q=null
 // Cadre de chaque tableau d'un plan, avec sa forme et le sens de son sable.
 const cadres=(m,fl)=>Object.keys(fl).map(L=>{let r0=99,c0=99,r1=0,c1=0;m.forEach((s,r)=>[...s].forEach((x,c)=>{if(x===L){r0=Math.min(r0,r);c0=Math.min(c0,c);r1=Math.max(r1,r);c1=Math.max(c1,c)}}));return{r:r0,c:c0,w:c1-c0+1,h:r1-r0+1,fl:fl[L],m:m.slice(r0,r1+1).map(s=>[...s.slice(c0,c1+1)].map(x=>x===L?'1':'0').join(''))}});
 // Le tableau q montre la partie de l'image qui tombe dans le cadre V (une image coupée en deux ou trois, ou V = q : l'image entière).
-const vue=(f,q,V)=>{const p=(x,y,W)=>{const s=W/q.w;return[x+(q.c-V.c)*s,y+(q.r-V.r)*s,V.w*s,V.h*s]},g=(x,y,W)=>f(...p(x,y,W));if(f.tab){g.tab=f.tab;g.at=(x,y,W)=>tabAt(...p(x,y,W))}return g};
-function genTry(li,att0){const att=att0%1000,R=rng(li*7919+101+att0*7777),ri=n=>Math.floor(R()*n),k=li-LEVELS.length,TB=tabDe(li);RELAX=att>=360?3:att%120>=45?att%120>=90?2:1:0;TBE=TB?.07:.03;
-  if(k<0){const H0=LEVELS[li],two=!!H0.f2,C=li<3?8:7+ri(3),Rw=11+ri(2),w=(C-2)>>1,q=two?[{r:0,c:0,w,h:5},{r:0,c:C-w,w,h:5}]:li%2?[{r:0,c:li%4===1?0:2,w:C-2,h:5}]:[{r:0,c:0,w:C,h:5}];
+const vue=(f,q,V)=>{const p=(x,y,W)=>{const s=W/q.w;return[x+(q.c-V.c)*s,y+(q.r-V.r)*s,V.w*s,V.h*s]},g=(x,y,W)=>f(...p(x,y,W));if(f.tab){g.tab=f.tab;g.at=(x,y,W)=>f.at(...p(x,y,W))}return g};
+function genTry(li,att0){const att=att0%1000,R=rng(li*7919+101+att0*7777),ri=n=>Math.floor(R()*n),k=li-LEVELS.length,TB=tabDe(li),DE=DOVR||(TB?null:dessinDe(li));RELAX=att>=360?3:att%120>=45?att%120>=90?2:1:0;TBE=TB||DE.f.tab?.07:.03;
+  if(k<0){const H0=DE,two=!!H0.f2,C=li<3?8:7+ri(3),Rw=11+ri(2),w=(C-2)>>1,q=two?[{r:0,c:0,w,h:5},{r:0,c:C-w,w,h:5}]:li%2?[{r:0,c:li%4===1?0:2,w:C-2,h:5}]:[{r:0,c:0,w:C,h:5}];
     return build(R,li,sepPal(H0.p),C,Rw,q,two?[H0.f,H0.f2]:[H0.f],H0.n,att===39,[])}
   const pl=planDe(li,att);let m=pl.m;if(m.length<13&&R()<.3){const l=m.map((s,r)=>/^\.+$/.test(s)?r:-1).filter(r=>r>=0);if(l.length){const r=l[ri(l.length)];m=[...m.slice(0,r),m[r],...m.slice(r)]}}
   m=decoupe(R,m,li);const C=m[0].length,Rw=m.length,rects=cadres(m,pl.fl),holes=[];m.forEach((s,r)=>[...s].forEach((x,c)=>{if(x===' ')holes.push([r,c,' '])}));
-  let pal,name,f;if(DOVR){pal=DOVR.p;name=DOVR.n;f=DOVR.f}else if(TB){pal=TB.p;name=TB.n;f=tabFn(TB)}
-  else{const n=rangDe(li),P=li<150?DPOOL:li<200?DP150:DP200,t=sac(P.length,n,33),d=variant(P[t],Math.floor(n/P.length));pal=d.p;name=d.n;f=d.f}
+  let pal,name,f;if(DE){pal=DE.p;name=DE.n;f=DE.f}else{pal=TB.p;name=TB.n;f=tabFn(TB)}
   const c0=Math.min(...rects.map(q=>q.c)),r0=Math.min(...rects.map(q=>q.r)),V={r:r0,c:c0,w:Math.max(...rects.map(q=>q.c+q.w))-c0,h:Math.max(...rects.map(q=>q.r+q.h))-r0},entier=rects.length>1&&rng(li*17+5)()<.5;
   return build(R,li,sepPal(pal),C,Rw,rects,rects.map(q=>vue(f,q,entier?q:V)),name,att===39,holes)}
 /*GENEND*/
@@ -672,11 +675,11 @@ let WK=null;const INFO=new Map(),wkCb=new Map(),DAYOF=new Map();
 let wq=[],wBusy=false;function wNext(){if(wBusy||!WK||!wq.length)return;const j=wq.shift();wBusy=true;try{WK.postMessage(j)}catch(e){wkFail()}}
 /* Les niveaux déjà calculés sont gardés dans le téléphone (juste le numéro d'essai, pas le niveau entier) : après un rechargement, ils s'ouvrent tout de suite.
    La signature efface ce cache si le générateur change, sinon on rejouerait le mauvais essai. */
-const GSIG=(()=>{const sc=[...document.scripts].find(x=>x.textContent.includes('/*GENEND*/'));if(!sc)return'g0';const t=sc.textContent,g=t.slice(t.indexOf('/*GEN*/'),t.indexOf('/*GENEND*/'));let h=7;for(let i=0;i<g.length;i++)h=(h*31+g.charCodeAt(i))|0;return'g'+TABS.length+'.'+MOTS.length+'.'+TABS.concat(MOTS).reduce((a,t)=>a+t.d.length,0)+'.'+g.length+'.'+(h>>>0).toString(36)})();let GST={};
+const GSIG=(()=>{const sc=[...document.scripts].find(x=>x.textContent.includes('/*GENEND*/'));if(!sc)return'g0';const t=sc.textContent,g=t.slice(t.indexOf('/*GEN*/'),t.indexOf('/*GENEND*/'));let h=7;for(let i=0;i<g.length;i++)h=(h*31+g.charCodeAt(i))|0;return'g'+IMGS.length+'.'+MOTS.length+'.'+IMGS.concat(MOTS).reduce((a,t)=>a+t.d.length,0)+'.'+g.length+'.'+(h>>>0).toString(36)})();let GST={};
 try{const o=JSON.parse(localStorage.getItem('sable-gen')||'null');if(o&&o.sig===GSIG)GST=o.l||{}}catch(e){}
 function keep(d){GST[d.li]=[d.a,d.b,d.n];const k=Object.keys(GST);if(k.length>600)k.slice(0,k.length-600).forEach(x=>delete GST[x]);try{localStorage.setItem('sable-gen',JSON.stringify({sig:GSIG,l:GST}))}catch(e){}}
 function wkFail(){WK=null;wq=[];wBusy=false;for(const[,l]of wkCb)l.forEach(f=>f(null));wkCb.clear()}
-try{const sc=[...document.scripts].find(x=>x.textContent.includes('/*GENEND*/')),t=sc.textContent,src='const TABLEAUX='+JSON.stringify(TABS.map(({k,n,p,d})=>({k,n,p,d})))+',MOTIFS='+JSON.stringify(MOTS.map(({k,n,p,d})=>({k,n,p,d})))+';'+t.slice(t.indexOf('/*GEN*/')+7,t.indexOf('/*GENEND*/'));
+try{const sc=[...document.scripts].find(x=>x.textContent.includes('/*GENEND*/')),t=sc.textContent,src='const TABLEAUX='+JSON.stringify(IMGS.map(({k,n,p,d,r})=>({k,n,p,d,r})))+',MOTIFS='+JSON.stringify(MOTS.map(({k,n,p,d})=>({k,n,p,d})))+';'+t.slice(t.indexOf('/*GEN*/')+7,t.indexOf('/*GENEND*/'));
   WK=new Worker(URL.createObjectURL(new Blob([src+";onmessage=e=>{const{li,day,h,ver}=e.data;try{DOVR=day?seasonalPic(new Date(day[0],day[1],day[2])):null;let r=null;if(h){const lv=replay(li,h[0],h[1]);if(lv)r={lv,a:h[0],b:h[1]}}if(!r)r=gen0x(li,ver);DOVR=null;const t=r.lv?thumbPx(r.lv):null;postMessage({li,a:r.a,b:r.b,n:r.lv?r.lv.n:'',t},t?[t.px.buffer]:[])}catch(err){DOVR=null;postMessage({li,err:String(err)})}}"],{type:'text/javascript'})));
   WK.onmessage=e=>{const d=e.data,ok=!d.err;wBusy=false;if(ok){INFO.set(d.li,d);keep(d)}setTimeout(wNext,0);const l=wkCb.get(d.li)||[];wkCb.delete(d.li);l.forEach(f=>f(ok?d:null))};WK.onerror=wkFail}catch(e){WK=null}
 for(const k in GST){const v=GST[k];INFO.set(+k,{li:+k,a:v[0],b:v[1],n:v[2]})}
@@ -715,9 +718,10 @@ function bump(c=1){bon++;pen+=c;bshow()}function bshow(){rbUI();const e=$('bcnt'
 function lockNav(){const k=!custom&&!passed(li)&&li>=maxOpen();$('sk').disabled=k;$('sk').title=k?'Il faut '+NEED+' ★ pour passer au suivant':''}
 /* Un niveau dont le contenu a changé n'est plus « terminé » : il est à refaire. Ce qui était déjà ouvert reste ouvert (sc2-ouvert). */
 function oublier(l){ouvert=Math.max(ouvert,maxOpen());wrJ('sc2-ouvert',ouvert);for(const i of l){doneSet.delete(i);delete sts[i];delete bst[i]}wrJ('sc2-done',[...doneSet]);wrJ('sc2-stars',sts);wrJ('sc2-bon',bst)}
-/* À chaque fois que des niveaux changent : nouvelle valeur de REFAIRE, et dans PAREILS les niveaux internes restés identiques (outil
-   jeux/tests/outils/sable-chill-generateur.js). Au premier lancement, tous les autres redeviennent à refaire. Le calendrier n'est pas touché. */
-const REFAIRE='2.0.0',PAREILS=new Set([]);
+/* À chaque fois que des niveaux changent : nouvelle valeur de REFAIRE, et PAREIL(i) = vrai pour les niveaux internes restés identiques depuis la
+   version AVANT (outil jeux/tests/outils/sable-chill-generateur.js). Au premier lancement, tous les autres redeviennent à refaire ; quand on vient
+   d'une version encore plus vieille, tous. Le calendrier n'est pas touché. 2.1.0 : seuls les petits dessins ont changé (refaits en images). */
+const REFAIRE='2.1.0',AVANT='2.0.0',PAREIL=i=>i<LEVELS.length?!REFAITS.has(LEVELS[i].n):genreDe(i)!=='D';
 let mine=rdJ('sc2-mine',[]),daily=new Set(rdJ('sc2-daily',[]));
 let doneSet=new Set((()=>{try{return JSON.parse(localStorage.getItem('sc2-done')||'[]')}catch(e){return[]}})()),keys=0,custom=null,TH={},pics,rgb,cnt,tool=null,L,R,Cc,LW,LH,floor,occ,blocks,ropes,parts,total,start,done,drag,finished,shade;
 const rnd=n=>Math.random()*n|0;
@@ -739,7 +743,7 @@ const TIMG=new Map(),tabUrl=k=>'img/sable/'+k+'.webp';
 /* Couleurs réelles d'un tableau, une par grain. null = image introuvable : on joue avec les couleurs unies. */
 function tabLoad(k){if(TIMG.has(k))return TIMG.get(k).p;const e={v:undefined};e.p=new Promise(res=>{const im=new Image(),fin=v=>{if(e.v===undefined){e.v=v;res(v)}};im.onload=()=>{try{const c=document.createElement('canvas');c.width=TBW;c.height=TBH;const x=c.getContext('2d');x.drawImage(im,0,0,TBW,TBH);const d=x.getImageData(0,0,TBW,TBH).data,o=new Uint32Array(TBW*TBH);for(let i=0;i<o.length;i++)o[i]=HI|d[i*4]<<16|d[i*4+1]<<8|d[i*4+2];fin(o)}catch(err){fin(null)}};im.onerror=()=>fin(null);setTimeout(()=>fin(null),6000);im.src=tabUrl(k)});TIMG.set(k,e);return e.p}
 const HI=1<<24,tabOf=lv=>{for(const f of Object.values(lv.pf||{}))if(f&&f.tab)return f.tab;return null},css=(c,s)=>s>=HI?'#'+(s&0xffffff).toString(16).padStart(6,'0'):shade[c][s];
-function load(){if(rbSp&&!finished){rbk+=rbSp;wrJ('sc2-rb',rbk)}rbSp=0;if(!custom&&!GC.has(li)&&!INFO.has(li)&&WK){const want=li;waitUI();ask(li,null,true).then(()=>{if(li===want&&!custom)load()});return}pendSw=[];const NL=custom||gen(li),tk=tabOf(NL);if(tk){tabLoad(tk);if(TIMG.get(tk).v===undefined){const w=custom,wl=li;waitUI();tabLoad(tk).then(()=>{if(custom===w&&li===wl)load()});return}}L=NL;msgInfo='';const TV=tk&&TIMG.get(tk).v;GS=tk?32:S;GK=(GS/S)**2;GD=Math.round(D*GS/S);GR=Math.round(RATE*GK);setTimeout(()=>{ask(li+1).then(()=>{const I=INFO.get(li+1);const t=tabDe(li+1);if(t)tabLoad(t.k)});ask(li+2);if(L.daily){const q=L.daily.split('-').map(Number),n=new Date(q[0],q[1]-1,q[2]+1);if(!isNaN(n))prefetchDay(n)}},300);L.PF=L.pf||(L.f2?{P:L.f,Q:L.f2}:{P:L.f});R=L.m.length;Cc=L.m[0].length;LW=Cc*CS+2*M;LH=R*CS+2*M;
+function load(){if(rbSp&&!finished){rbk+=rbSp;wrJ('sc2-rb',rbk)}rbSp=0;if(!custom&&!GC.has(li)&&!INFO.has(li)&&WK){const want=li;waitUI();ask(li,null,true).then(()=>{if(li===want&&!custom)load()});return}pendSw=[];const NL=custom||gen(li),tk=tabOf(NL);if(tk){tabLoad(tk);if(TIMG.get(tk).v===undefined){const w=custom,wl=li;waitUI();tabLoad(tk).then(()=>{if(custom===w&&li===wl)load()});return}}L=NL;msgInfo='';const TV=tk&&TIMG.get(tk).v;GS=tk?32:S;GK=(GS/S)**2;GD=Math.round(D*GS/S);GR=Math.round(RATE*GK);setTimeout(()=>{ask(li+1).then(()=>{const I=INFO.get(li+1);const t=imageDe(li+1);if(t)tabLoad(t)});ask(li+2);if(L.daily){const q=L.daily.split('-').map(Number),n=new Date(q[0],q[1]-1,q[2]+1);if(!isNaN(n))prefetchDay(n)}},300);L.PF=L.pf||(L.f2?{P:L.f,Q:L.f2}:{P:L.f});R=L.m.length;Cc=L.m[0].length;LW=Cc*CS+2*M;LH=R*CS+2*M;
   cv.width=LW*2;cv.height=LH*2;fit();
   floor=new Uint8Array(R*Cc);occ=new Int32Array(R*Cc);blocks=[];const by={};const rect={};
   for(let r=0;r<R;r++)for(let c=0;c<Cc;c++){const ch=L.m[r][c];if(L.PF[ch]){const q=rect[ch]||(rect[ch]={r0:99,c0:99,r1:-1,c1:-1});q.r0=Math.min(q.r0,r);q.c0=Math.min(q.c0,c);q.r1=Math.max(q.r1,r);q.c1=Math.max(q.c1,c);(q.cells=q.cells||[]).push([r,c]);continue}
@@ -1053,7 +1057,7 @@ $('imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image
 let last=performance.now();/* Seul le dessin est limité (60 images/s, 30 en économie d'énergie) : update() aspire le sable à chaque image, le limiter ralentirait le jeu. */
 const cadence=Jeu.cadence();function loop(now){const dt=Math.min(50,now-last);last=now;if(blocks){update(dt,now);if(cadence(now))draw(now)}requestAnimationFrame(loop)}
 Jeu.boutonEco($('eco'));
-if(rdJ('sc2-refaire','')!==REFAIRE){oublier([...new Set([...doneSet,...Object.keys(sts).map(Number)])].filter(i=>!PAREILS.has(i)));wrJ('sc2-refaire',REFAIRE)}
+if(rdJ('sc2-refaire','')!==REFAIRE){oublier([...new Set([...doneSet,...Object.keys(sts).map(Number)])].filter(i=>rdJ('sc2-refaire','')!==AVANT||!PAREIL(i)));wrJ('sc2-refaire',REFAIRE)}
 load();requestAnimationFrame(loop);openMenu();
 setTimeout(()=>{const t=new Date();prefetchDay(t);const m=new Date(t);m.setDate(m.getDate()+1);prefetchDay(m)},1500);
 }

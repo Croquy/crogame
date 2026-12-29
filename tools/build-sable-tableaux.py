@@ -2,6 +2,7 @@
 """Tableaux détaillés de Sable chill.
 Usage : tools/build-sable-tableaux.py <dossier d'images> [planche.png]
 Le dossier contient des images carrées et une liste `liste.json` : [["fichier","Nom affiché",nb de couleurs], ...] (ordre = ordre dans le jeu).
+Un 4e élément à 1 (["voiture","Voiture",5,1]) : l'image remplace le dessin calculé qui porte exactement ce nom, au lieu d'être un tableau de plus.
 Les tableaux déjà dans le jeu sont gardés tels quels : seuls ceux de la liste sont ajoutés (ou refaits, si le nom de fichier existe déjà).
 Pour chaque image :
  - jeux/img/sable/<fichier>.webp : ce qu'on voit (252 x 216, toutes les nuances) ;
@@ -67,7 +68,7 @@ def familles(rgb, k):
     return np.searchsorted(u, L), len(u)
 
 out, vues = [], []
-for fic, nom, k in json.load(open(src + '/liste.json')):
+for fic, nom, k, *refait in json.load(open(src + '/liste.json')):
     im = Image.open(f'{src}/{fic}.jpg').convert('RGB'); s = im.width; h = round(s * H / W)
     im = im.crop((0, (s - h) // 2, s, (s - h) // 2 + h)).resize((W, H), Image.LANCZOS)
     a = np.asarray(im).astype(float)
@@ -83,7 +84,7 @@ for fic, nom, k in json.load(open(src + '/liste.json')):
         while e < len(v) and v[e] == v[r] and e - r < 640: e += 1
         q = e - r - 1; rle += A[v[r] * 10 + q // 64] + A[q % 64]; r = e
     im.save(f'{root}/img/sable/{fic}.webp', quality=88, method=6)
-    out.append(dict(k=fic, n=nom, p=['#%02x%02x%02x' % tuple(p) for p in pal], d=rle))
+    out.append(dict(k=fic, n=nom, **({'r': 1} if refait and refait[0] else {}), p=['#%02x%02x%02x' % tuple(p) for p in pal], d=rle))
     vues.append((a.astype(np.uint8), np.array(pal, np.uint8)[L]))
     print(nom, n, 'couleurs', len(rle), 'octets', np.bincount(L.ravel()) * 100 // L.size)
 js = open(root + '/sable-tableaux.js').read(); anciens = json.loads(js[js.index('=[') + 1:].rstrip().rstrip(';'))

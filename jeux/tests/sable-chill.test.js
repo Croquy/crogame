@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
 const J = path.join(__dirname, '..'), t = fs.readFileSync(path.join(J, 'sable.html'), 'utf8'), g = t.slice(t.indexOf('/*GEN*/') + 7, t.indexOf('/*GENEND*/')), self = {};
 for (const f of ['sable-tableaux.js', 'sable-motifs.js']) new Function('self', fs.readFileSync(path.join(J, f), 'utf8'))(self);
-const G = new Function('TABLEAUX', 'MOTIFS', 'performance', g + ';return{PLANS1,PLANS3,bandes,unMorceau,planDe,systemes,genreDe,tabDe,gen0x,BOSS,SAUT}')(self.TABLEAUX, self.MOTIFS, performance);
+const G = new Function('TABLEAUX', 'MOTIFS', 'performance', g + ';return{PLANS1,PLANS3,bandes,unMorceau,planDe,systemes,genreDe,tabDe,gen0x,BOSS,SAUT,DRAW,SEAS,CANDY,SPACE,REFAITS,dessinDe}')(self.TABLEAUX, self.MOTIFS, performance);
 const tableaux = m => new Set(m.join('').replace(/[ .]/g, ''));
 
 test('aucune disposition n’a de bande d’une case autour d’un tableau, ni de plateau coupé en deux', () => {
@@ -27,4 +27,9 @@ test('les niveaux fabriqués respectent les règles', () => {
     assert.ok(!G.bandes(m.map(l => [...l])), li + '\n' + m.join('\n'));
     m.forEach((l, r) => [...l].forEach((c, x) => { if (c === ' ') for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) assert.ok(!'PQO'.includes(m[r + a]?.[x + b] || '.'), 'trou contre le tableau, niveau ' + li); }));
   }
+});
+
+test('chaque petit dessin a son image détaillée', () => {
+  for (const d of [...G.DRAW, ...G.SEAS, ...G.CANDY, ...G.SPACE]) assert.ok(G.REFAITS.has(d.n), d.n);
+  for (const t of G.REFAITS.values()) assert.ok(fs.existsSync(path.join(__dirname, '../img/sable', t.k + '.webp')), t.k);
 });
