@@ -2,6 +2,7 @@
 // N = la progression (KR, améliorations, paquets de blagues) ; R = la visite en cours. Tout est du JSON : on l'enregistre tel quel.
 (function () {
   const D = typeof module !== 'undefined' ? require('./skan-dal-donnees.js') : window.SkanDonnees;
+  const AFF = typeof module !== 'undefined' ? require('./skan-dal-affiches.js') : window.SkanAffiches;
   const DIRS = { N: [0, -1], S: [0, 1], O: [-1, 0], E: [1, 0] };
   const TOUR = ['N', 'E', 'S', 'O'];                           // sens des aiguilles d'une montre
   const S = { D, DIRS, hasard: Math.random };
@@ -103,7 +104,14 @@
     else if (s.t === 'caisses') t = D.speciales[S.dansSac(R, 'bouji') ? 'caisses' : 'caissesFermees'];
     else if (D.speciales[s.t]) t = D.speciales[s.t];
     else t = S.hasard() < .3 ? pioche(N, 'partout', D.salles.partout) : pioche(N, b, D.salles[b]);
-    s.titre = t[0]; s.txt = t[1]; s.objets.forEach(o => S.tarifer(N, R, o)); return t;
+    s.titre = t[0]; s.txt = t[1]; 
+    // Jamais deux salles neuves vides d'affilée, cafétérias et pièges compris (Élise : « 6 pièces sans objet »).
+    if (!s.objets.length && R.vide) s.objets.push(objet(de(D.etages[E.num - 1].objets)));
+    R.vide = s.objets.length ? 0 : 1;
+    // Panneau suspendu vers le but. Pas dans une salle qui a déjà un dessin : il passe à la suivante.
+    R.sansPan = (R.sansPan || 0) + 1;
+    if (!AFF[s.titre] && i !== E.sortie && (R.sansPan > D.panneau.max || S.hasard() < D.panneau.part)) { s.pan = 1; R.sansPan = 0; }
+    s.objets.forEach(o => S.tarifer(N, R, o)); return t;
   }
 
   /* ---------- Visite ---------- */
@@ -111,7 +119,7 @@
   const objetDepart = num => objet(de(D.etages[num - 1].objets.filter(id => S.taille(D.objets[id].forme) <= 2 && (D.objets[id].effet || {}).type !== 'manger')));
   S.commencer = (N, etage) => {
     const [w, h] = S.tailleSac(N), R = { depart: etage, pas: S.pasDepart(N), max: S.pasDepart(N), sac: { w, h, objets: [] }, flair: S.niveau(N, 'flair'), suit: 0, thermos: S.niveau(N, 'thermos'), lampe: S.niveau(N, 'lampe'), noir: 0, salles: 0, t: 0 };
-    N.visites++; N.record = Math.max(N.record, etage); S.arriver(N, R, etage); const o = objetDepart(etage); S.salle(R).objets.push(o); S.tarifer(N, R, o); return R;
+    N.visites++; N.record = Math.max(N.record, etage); S.arriver(N, R, etage); const o = objetDepart(etage); S.salle(R).objets.push(o); R.vide = 0; S.tarifer(N, R, o); return R;
   };
   // À l'entrée, on a le dos au mur extérieur.
   S.arriver = (N, R, num) => { const E = R.E = S.genererEtage(N, num); E.face = de(TOUR.filter(d => S.voisine(E, E.ici, S.cote(d, 2)) < 0)); R.suit = 0; decouvre(N, R, E.ici); };
@@ -161,6 +169,11 @@
     return res;
   };
   S.fleche = R => { const c = S.cible(R); return c < 0 || c === R.E.ici ? null : S.routes(R)[c].dir; };
+
+  // Ce que montre le panneau de la salle : la flèche à suivre vers le but, recalculée selon le sens d'arrivée (il ne ment jamais). null : pas de panneau.
+  S.panneau = R => { const P = S.portes(R), d = S.salle(R).pan ? S.fleche(R) : null; return d ? Object.keys(P).find(k => P[k] && P[k].dir === d) : null; };
+  // Le but visible depuis la salle : 'bouji', 'escalier' ou 'caisses' si la flèche y mène directement, sinon ''.
+  S.aCote = (R, i) => R.E.salles[i].objets.some(o => o.id === 'bouji') ? 'bouji' : i === R.E.sortie ? (R.E.num === 6 ? 'caisses' : 'escalier') : '';
 
   /* ---------- Objets : entre le sol de la salle et le cabas ---------- */
   function sortDe(R, o) { for (const l of [S.salle(R).objets, R.sac.objets]) { const i = l.indexOf(o); if (i >= 0) { l.splice(i, 1); return; } } }
