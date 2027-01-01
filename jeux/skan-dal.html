@@ -13,11 +13,11 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.4.0"></script>
-<script src="skan-dal.js?v=0.4.0"></script>
+<script src="skan-dal-donnees.js?v=0.5.0"></script>
+<script src="skan-dal.js?v=0.5.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -125,9 +125,13 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .pc.vole{position:absolute;z-index:40;opacity:.92;pointer-events:none}.pc.cache{opacity:.25}
 .terre{width:100%;flex:none;min-height:104px;border:2px dashed rgba(255,255,255,.55);border-radius:12px;background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;padding:20px 8px 8px;position:relative;touch-action:none}
 .terre>small{position:absolute;left:10px;top:3px;font-weight:700;color:#d6e8fa}.terre .pc{position:relative;flex:none}.terre.vise{background:rgba(255,219,0,.28)}
-.infos{width:100%;flex:1;min-height:0;background:var(--papier);color:var(--encre);border:var(--trait);border-radius:14px;padding:9px 12px;display:flex;flex-direction:column;gap:5px}
-.infos .l1{display:flex;align-items:baseline;gap:8px}.infos .l1 b{font:400 20px/1.1 Lilita,sans-serif}.infos .l1 span{margin-left:auto;font:400 19px/1.1 Lilita,sans-serif;color:var(--bleu);white-space:nowrap}
-.infos p{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;font-size:14px}.infos p em{font-style:normal;color:var(--bleu);font-weight:700}
+/* Liste du contenu : une ligne par objet, celle qu'on touche se déplie (état, blague, boutons). */
+.liste{width:100%;flex:1;min-height:0;background:var(--papier);color:var(--encre);border:var(--trait);border-radius:14px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;position:relative}.liste *{touch-action:pan-y}
+.liste>small{display:block;padding:6px 12px 5px;color:var(--gris);font-size:12.5px;line-height:1.25}
+.lg1{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:3px 12px 3px 8px;text-align:left}.lg1 img{width:38px;height:36px;object-fit:contain;flex:none}
+.lg1 b{font:400 17px/1.1 Lilita,sans-serif;display:block}.lg1 small{font-size:12.5px;line-height:1.15;color:var(--bleu);font-weight:700;display:block}.lg1 .px{margin-left:auto;font:400 18px/1 Lilita,sans-serif;color:var(--bleu);white-space:nowrap}
+.un{border-top:1.5px solid #e2dac0}.un:first-child{border:0}.un.sel{background:#fff3a3}.un.sol1{background:#dbe7f2}
+.un .det2{padding:0 12px 9px 12px;font-size:14px;line-height:1.3}.det2 em{font-style:normal;color:var(--bleu);font-weight:700}.det2 .rang{margin-top:7px}
 .rang{display:flex;gap:8px;flex-wrap:wrap}.rang .btn{flex:1;padding:4px 8px;min-width:88px}
 
 /* ---------- Le parking ---------- */
@@ -277,15 +281,16 @@ function reglages() {
 
 /* ---------- Le magasin ---------- */
 let bouge = false;
+/* Post-it : niveau 1 la position, niveau 2 les salles vues, niveau 3 les objets laissés (progression voulue par Élise). */
 function plan(taille) {
-  const E = R.E, c = Math.floor((taille - 2 * (E.n - 1)) / E.n), ang = { N: 0, E: 90, S: 180, O: 270 }[E.face];
+  const E = R.E, niv = S.niveau(N, 'postit'), c = Math.floor((taille - 2 * (E.n - 1)) / E.n), ang = { N: 0, E: 90, S: 180, O: 270 }[E.face];
   return `<div class="plan" style="grid-template-columns:repeat(${E.n},${c}px);grid-auto-rows:${c}px">` + E.salles.map((s, i) => {
     if (i === E.ici) return `<span class="ici"><svg viewBox="0 0 24 24" style="transform:rotate(${ang}deg)"><path fill="currentColor" d="M12 2 21 21 12 16 3 21Z"/></svg></span>`;
-    if (!s.vue) return '<span></span>';
-    return `<span class="v ${s.t === 'cafe' || s.t === 'piege' ? s.t : s.t === 'escalier' || s.t === 'caisses' ? 'sortie' : ''} ${s.objets.length ? 'o' : ''}">${s.t === 'escalier' ? ic('stairs') : s.t === 'caisses' ? ic('door') : ''}</span>`;
+    if (!s.vue || niv < 2) return '<span></span>';
+    return `<span class="v ${s.t === 'cafe' || s.t === 'piege' ? s.t : s.t === 'escalier' || s.t === 'caisses' ? 'sortie' : ''} ${niv >= 3 && s.objets.length ? 'o' : ''}">${s.t === 'escalier' ? ic('stairs') : s.t === 'caisses' ? ic('door') : ''}</span>`;
   }).join('') + '</div>';
 }
-function grandPlan() { fenetre(`<div class="fen">${croix}<h2>Mes Post-it</h2><div style="align-self:center">${plan(280)}</div><p>La flèche rouge, c'est vous et le sens où vous regardez.<br>Point jaune : un objet est resté là.<br>Vert : café. Rouge clair : piège.</p></div>`); }
+function grandPlan() { fenetre(`<div class="fen">${croix}<h2>Mes Post-it</h2><div style="align-self:center">${plan(280)}</div><p>La flèche rouge, c'est vous et le sens où vous regardez.${S.niveau(N, 'postit') >= 2 ? '<br>Blanc : salle déjà vue. Vert : café. Rouge clair : piège.' : ''}${S.niveau(N, 'postit') >= 3 ? '<br>Point jaune : un objet est resté là.' : ''}</p></div>`); }
 function miniSac() {
   const c = Math.floor(84 / Math.max(R.sac.w, R.sac.h)), m = {}; R.sac.objets.forEach(o => S.cases(o).forEach(([x, y]) => { m[x + ',' + y] = 1; }));
   let h = ''; for (let y = 0; y < R.sac.h; y++) for (let x = 0; x < R.sac.w; x++) h += `<div style="position:absolute;left:${x * c}px;top:${y * c}px;width:${c - 2}px;height:${c - 2}px;border-radius:4px;border:1.5px solid #8aa5bd;background:${m[x + ',' + y] ? '#bcd9f5' : '#eef3f8'}"></div>`;
@@ -310,8 +315,8 @@ const FL = { g: 'M5 50 56 7V29H113V71H56V93Z', d: 'M111 50 60 7V29H3V71H60V93Z',
 function dessine(anim) {
   const E = R.E, e = D.etages[E.num - 1], s = S.salle(R), P = S.portes(R), zero = S.ferme(R), suit = R.suit ? S.fleche(R) : null;
   $('nEtage').textContent = 'Étage ' + E.num; $('nNom').textContent = e.nom;
-  // « Vu », le prix et le gris viennent avec les Post-it : sans eux, toutes les flèches se ressemblent, même à 0 Pas (demande d'Élise).
-  const sait = S.niveau(N, 'postit');
+  // « Vu », le prix et le gris viennent avec les Post-it de niveau 2 : sans eux, toutes les flèches se ressemblent, même à 0 Pas (demande d'Élise).
+  const sait = S.niveau(N, 'postit') >= 2;
   const fleche = k => { const p = P[k]; if (!p) return ''; const cle = { g: 'À gauche', f: 'Tout droit', d: 'À droite' }[k], su = suit === p.dir;
     return `<button class="dir ${k} ${su ? 'suit' : suit ? 'pale' : ''} ${sait && p.vue ? 'vu' : ''} ${sait && zero && !p.vue ? 'ferme' : ''}" aria-label="${cle}${!sait ? '' : p.vue ? ', salle déjà vue, gratuit' : ', 1 Pas'}${su ? ', par ici' : ''}" onclick="ouvre('${p.dir}','${k}')"><svg class="fl" viewBox="0 0 116 100"><path class="bl" d="${FL[k]}"/><path class="co" d="${FL[k]}"/></svg><span>${!sait ? '' : p.vue ? ic('check') + 'Vu' : '−1' + ic('footprints')}</span></button>`; };
   const petit = s.objets.length > (AFFICHES[s.titre] ? 1 : 3) ? 'petit' : '';
@@ -357,7 +362,7 @@ function touche(i) {
 let cartonT; function oteCarton() { clearTimeout(cartonT); $('carton').innerHTML = ''; }
 function carton(o, plus) { const d = D.objets[o.id]; oteCarton(); $('carton').innerHTML = `<div class="prise ${o.q || ''}"><div class="l1"><b>${d.nom}</b><span>${o.id === 'bouji' ? 'Inestimable' : S.revente(N, R.sac, o).prix + ' KR'}</span></div>${o.q ? `<em>${NOMQ(o)}</em>` : ''}<div>${lignes(o.q ? BLAGQ(o) : d.txt)}${plus ? `<br><em>${plus}</em>` : ''}</div></div>`; cartonT = setTimeout(oteCarton, 4500); }
 addEventListener('pointerdown', oteCarton, true);
-function descend() { if (bouge || !R || !S.descendre(N, R)) return; SON.escalator(); save(); dessine(true); flotte('Étage ' + R.E.num, '#ffdb00'); if (S.dansSac(R, 'plant_plastik')) setTimeout(() => dit('La PLÄNT-PLASTIK a poussé : +15 KR'), 700); verifieFin(); }
+function descend() { if (bouge || !R || !S.descendre(N, R)) return; SON.escalator(); save(); dessine(true); flotte('Étage ' + R.E.num, '#ffdb00'); if (S.dansSac(R, 'plant_plastik')) setTimeout(() => dit('La PLÄNT-PLASTIK a poussé : elle vaut plus cher'), 700); verifieFin(); }
 function flaire() { if (S.flairer(R)) { SON.flair(); save(); dessine(); dit(R.E.num === 5 && !S.dansSac(R, 'bouji') ? 'Une odeur de vanille chimique… Suivez la flèche verte' : 'Suivez la flèche verte'); } }
 function boit() { if (S.boireThermos(R)) { SON.cafe(); save(); dessine(); flotte('+' + D.ameliorations.thermos.val + ' Pas', '#9be08a'); } }
 $('scene').addEventListener('pointermove', lueur); $('scene').addEventListener('pointerdown', lueur);
@@ -392,15 +397,19 @@ function ouvreSac(o) { if (bouge || !R) return; sel = o || null; direct = !!o; S
 function fermeSac() { $('sac').hidden = true; sel = null; save(); dessine(); radio(); verifieFin(); }
 const objetsLa = () => S.salle(R).objets;
 function dessineSac() {
-  const sac = R.sac, H = Jeu.hauteurUtile(), L = Math.min(520, $('app').clientWidth); C = Math.floor(Math.min((L - 44) / sac.w, (H - 395) / sac.h, 92));
+  const sac = R.sac, H = Jeu.hauteurUtile(), L = Math.min(520, $('app').clientWidth); C = Math.floor(Math.min((L - 44) / sac.w, (H - 405) / sac.h, 92));
   const c2 = Math.min(34, C), o = sel, dans = o && sac.objets.includes(o); let cases = ''; for (let y = 0; y < sac.h; y++) for (let x = 0; x < sac.w; x++) cases += `<div class="c" style="left:${x * C + 2}px;top:${y * C + 2}px;width:${C - 4}px;height:${C - 4}px"></div>`;
   const rv = o && S.revente(N, sac, o), d = o && D.objets[o.id], mange = d && d.effet && d.effet.type === 'manger';
-  const info = o ? `<div class="l1"><b>${d.nom}</b><span>${o.id === 'bouji' ? 'Inestimable' : rv.prix + ' KR'}</span></div><p>${o.q ? `<em>${NOMQ(o)}.</em><br>` : ''}${lignes(d.txt)}${o.q ? '<br>' + lignes(BLAGQ(o)) : ''} ${rv.bonus.includes('vis') ? '<br><em>Vis fournies : prix doublé.</em>' : ''}${!dans && S.rentreraJamais(sac, o) ? '<br><em>Ne rentrera jamais dans ce cabas.</em>' : !dans && !S.place(sac, o) ? '<br><em>Plus de place : tassez, ou jetez quelque chose.</em>' : ''}</p>
-    <div class="rang">${dans ? `<button class="btn" id="bJet">${ic('trash')}Jeter</button>` : `<button class="btn j" id="bRan">${ic('tote')}Prendre</button>`}<button class="btn" id="bTou">${ic('arrow-clockwise')}Tourner</button>${mange ? `<button class="btn b" id="bMan">${ic('fork-knife')}${d.effet.label}</button>` : ''}</div>`
-    : `<div class="l1"><b>${sac.objets.length ? 'Cabas bleu' : 'Cabas vide'}</b><span>${S.valeurSac(N, sac)} KR</span></div><p>Glissez les objets pour les ranger.<br>Touchez-en un pour le voir, touchez-le encore pour le tourner.<br>Ce qui reste par terre est perdu en changeant d'étage.</p>`;
+  const det = o ? `<div class="det2">${lignes(d.txt)}${o.q ? '<br>' + lignes(BLAGQ(o)) : ''} ${rv.bonus.includes('vis') ? '<br><em>Vis fournies : prix doublé.</em>' : ''}${!dans && S.rentreraJamais(sac, o) ? '<br><em>Ne rentrera jamais dans ce cabas.</em>' : !dans && !S.place(sac, o) ? '<br><em>Plus de place : tassez, ou jetez quelque chose.</em>' : ''}
+    <div class="rang">${dans ? `<button class="btn" id="bJet">${ic('trash')}Jeter</button>` : `<button class="btn j" id="bRan">${ic('tote')}Prendre</button>`}<button class="btn" id="bTou">${ic('arrow-clockwise')}Tourner</button>${mange ? `<button class="btn b" id="bMan">${ic('fork-knife')}${d.effet.label}</button>` : ''}</div></div>` : '';
+  // Contenu du cabas, le plus récent en haut ; l'objet par terre qu'on a choisi passe devant.
+  const haut = $('liste') ? $('liste').scrollTop : 0, ligne = (p, k) => `<div class="un ${p === o ? 'sel' : ''} ${k === 't' ? 'sol1' : ''}"><button class="lg1" data-s="${k}"><img src="${img(p.id)}" alt=""><span><b>${D.objets[p.id].nom}</b>${k === 't' ? '<small>Par terre' + (p.q ? ', ' + NOMQ(p) : '') + '</small>' : p.q ? '<small>' + NOMQ(p) + '</small>' : ''}</span><span class="px">${p.id === 'bouji' ? 'Inestimable' : S.revente(N, sac, p).prix + ' KR'}</span></button>${p === o ? det : ''}</div>`;
+  const liste = (o && !dans ? ligne(o, 't') : '') + sac.objets.map((p, i) => [p, i]).sort((a, b) => (b[0].n || 0) - (a[0].n || 0) || b[1] - a[1]).map(([p, i]) => ligne(p, i)).join('') + (o ? '' : `<small>${sac.objets.length ? '' : 'Cabas vide.<br>'}Glissez un objet pour le ranger, touchez-le deux fois pour le tourner.<br>Ce qui reste par terre est perdu en changeant d'étage.</small>`);
   $('sac').innerHTML = `<div class="top"><div class="t ti" style="text-align:left;padding-left:6px">Le cabas bleu<small>${sac.w} × ${sac.h} cases, ${S.valeurSac(N, sac)} KR dedans</small></div><button class="btn j" id="bFer" style="min-height:40px">${ic('check')}C'est rangé</button></div>
   <div class="corps"><div class="grille" id="gr" style="width:${sac.w * C + 8}px;height:${sac.h * C + 8}px">${cases}${sac.objets.map((p, i) => piece(p, C, 0, { at: `data-s="${i}"`, cls: (p === sel ? 'sel ' : '') + (S.revente(N, sac, p).bonus.includes('vis') ? 'x2' : '') })).join('')}</div>
-  <div class="terre" id="terre"><small>Par terre</small>${objetsLa().map((p, i) => piece(p, c2, 0, { at: `data-t="${i}"`, cls: p === sel ? 'sel' : '' })).join('') || '<span style="color:#d6e8fa">Rien. Glissez ici ce que vous abandonnez.</span>'}</div><div class="infos">${info}</div></div>`;
+  <div class="terre" id="terre"><small>Par terre</small>${objetsLa().map((p, i) => piece(p, c2, 0, { at: `data-t="${i}"`, cls: p === sel ? 'sel' : '' })).join('') || '<span style="color:#d6e8fa">Rien. Glissez ici ce que vous abandonnez.</span>'}</div><div class="liste" id="liste">${liste}</div></div>`;
+  const li = $('liste'), un = li.querySelector('.un.sel'); li.scrollTop = haut; if (un) { const a = un.offsetTop, z = a + un.offsetHeight; if (z > li.scrollTop + li.clientHeight) li.scrollTop = z - li.clientHeight; if (a < li.scrollTop) li.scrollTop = a; }
+  li.querySelectorAll('.lg1').forEach(e => { e.onclick = () => { const x = e.dataset.s === 't' ? sel : sac.objets[+e.dataset.s]; sel = sel === x && e.dataset.s !== 't' ? null : x; dessineSac(); }; });
   $('bFer').onclick = fermeSac; if ($('bJet')) $('bJet').onclick = () => jette(sel); if ($('bRan')) $('bRan').onclick = prend; if ($('bTou')) $('bTou').onclick = () => tourne(sel);
   if ($('bMan')) $('bMan').onclick = () => { const v = S.manger(R, sel); sel = null; SON.manger(); save(); fermeSac(); flotte('+' + v + ' Pas', '#9be08a'); };
 }
@@ -461,7 +470,7 @@ $('sac').addEventListener('contextmenu', e => { e.preventDefault(); if (sel) tou
 let am = 'semelles';
 function effetAm(id) {
   const n = S.niveau(N, id), a = D.ameliorations[id], m = a.prix.length;
-  const v = { semelles: k => D.depart.pas + k + ' Pas', cabas: k => (k ? a.val[k - 1] : D.depart.sac).join('×'), carton: k => '+' + Math.round(k * 15) + ' %', oeil: k => '+' + k * 15 + ' %', flair: k => pl(k, 'charge'), slalom: k => (k ? Math.round(a.val[k - 1] * 100) : 0) + ' %', badge: k => k ? 'étage ' + a.val[k - 1] : 'étage 1' }[id];
+  const v = { semelles: k => D.depart.pas + k + ' Pas', cabas: k => (k ? a.val[k - 1] : D.depart.sac).join('×'), carton: k => '+' + Math.round(k * 15) + ' %', oeil: k => '+' + k * 15 + ' %', flair: k => pl(k, 'charge'), slalom: k => (k ? Math.round(a.val[k - 1] * 100) : 0) + ' %', postit: k => ['rien', 'position', 'salles vues', 'objets laissés'][k], badge: k => k ? 'étage ' + a.val[k - 1] : 'étage 1' }[id];
   return v ? (n < m ? `<br><strong>${v(n)} → ${v(n + 1)}</strong>` : `<br><strong>${v(n)}</strong>`) : '';
 }
 function parking() {

@@ -1,8 +1,10 @@
 // Joue des parties entières de SKÅN-DAL avec un joueur simulé, pour régler la durée et la difficulté. Jamais lancé à la publication.
-//   node jeux/tests/outils/skan-dal-equilibre.js [parties=300] [escalator=valeur à essayer]
+//   node jeux/tests/outils/skan-dal-equilibre.js [parties=300] [escalator=valeur à essayer] [oubli=.5]
 // Le joueur : explore plutôt loin de l'entrée, descend dès qu'il trouve l'escalator, garde le contenu de cabas qui vaut le plus,
+// (avant les Post-it de niveau 2, rien ne montre les salles vues : il prend alors une flèche au hasard une fois sur deux, réglage `oubli`),
 // achète au moins cher avec quelques préférences. Il ne connaît pas le plan. Durées estimées : 7 s par salle, 9 s par objet, 35 s de parking.
 const S = require('../../skan-dal.js'), D = S.D, NB = +process.argv[2] || 300; if (process.argv[3]) D.escalator = +process.argv[3];
+const OUBLI = process.argv[4] === undefined ? .5 : +process.argv[4];
 const ORDRE = { semelles: .8, cabas: .75, postit: .9, thermos: .9, flair: .9, badge: 1, carton: 1.1, oeil: 1.8, annonce: 1, slalom: 1.3, lampe: 1.4 };
 function prend(N, R, o) {
   if (S.ranger(R, o)) return;
@@ -26,6 +28,7 @@ function visite(N) {
     if (R.pas <= 0) { const m = R.sac.objets.find(o => S.manger(R, o)); if (m) continue; break; }
     if (R.flair && !R.suit && (E.num >= 5 || Math.max(...S.departs(N)) < 5)) S.flairer(R);
     let dir = R.suit ? S.fleche(R) : null;
+    if (!dir && S.niveau(N, 'postit') < 2 && Math.random() < OUBLI) { const P = Object.values(S.portes(R)).filter(p => p && (p.vue || R.pas > 0)); if (P.length) dir = P[Math.floor(Math.random() * P.length)].dir; }
     if (!dir) {                                             // la salle inconnue la plus loin de l'entrée parmi les plus proches
       let m = -1e9; const ro = S.routes(R), retour = E.salles[E.sortie].vue && ro[E.sortie].c < 1;
       if (retour && !veut) dir = ro[E.sortie].dir;           // l'escalator est à portée en repassant par des salles vues

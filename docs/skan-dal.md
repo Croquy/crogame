@@ -8,6 +8,8 @@ Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'ex
   de la marche (`E.face`). À l'entrée, le dos est au mur extérieur. La carte garde le nord en haut, la flèche montre le regard.
 - Les Pas ne se rechargent pas d'un étage à l'autre (`escalator: 0`). Cafétéria +2, BOULÈT +2, HØT-DOG +3, thermos +3.
 - À 0 Pas : plus de salle neuve, mais on peut finir de ranger, repasser par des salles vues, descendre, manger. S'il ne reste rien à faire, les néons s'éteignent tout seuls. Tout le cabas est vendu, quelle que soit la fin.
+- **Jamais deux objets au même prix** (Élise : « sinon pourquoi choisir ? ») : `S.tarifer` fixe le prix à la découverte, à 12 % près, et l'écarte de ceux du cabas et des salles vues de l'étage. Seule la boîte de vis peut recréer une égalité, puisqu'elle dépend du rangement.
+- Un meuble abîmé de 4 cases ou plus vaut 50 % et non 35 % (`gros`), sinon il ne valait jamais sa place.
 - La toute première salle d'une visite contient toujours un objet de 2 cases au plus, jamais à manger (`objetDepart`, demande d'Élise).
 - Cabas de 2×2 à 4×4, rotation par quart de tour. Ce qui reste par terre est perdu en changeant d'étage.
 - Un état doit avoir du sens pour l'objet (Élise : « un mug a pas de vis ») : `abime` donne à chaque objet sans vis son nom et sa blague (Bord Ébréché, Décousu…), `expo` remplace la blague du feutre. Même prix pour tous.
@@ -21,11 +23,12 @@ Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'ex
 - Décor : un seul par étage, mais recadré et parfois retourné au hasard dans chaque salle (`cadre`, `miroir`).
 
 ## Équilibrage
-`node jeux/tests/outils/skan-dal-equilibre.js 300 [escalator]` joue 300 parties complètes (moins d'une minute). Au 01/01/2027 : victoire à la 27e visite (24 à 30), environ 1 h 30 ; étage 3 vers la 9e visite, étage 5 vers la 21e.
+`node jeux/tests/outils/skan-dal-equilibre.js 300 [escalator]` joue 300 parties complètes (moins d'une minute). Au 01/01/2027 : victoire à la 28e visite (25 à 31), environ 1 h 35 ; étage 3 vers la 10e visite, étage 5 vers la 22e.
 Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera sans doute un peu plus long. Pour raccourcir, monter `escalator` (Pas rendus à chaque étage) : +1 donne 24 visites, +2 en donne 20.
 
 ## Affichage
-- Sans les Post-it, toutes les flèches sont jaunes et vides, même à 0 Pas : rien ne dit quelle salle est déjà vue (Élise : « c'est pas une amélioration de fin ça ? »). Avec les Post-it :
+- Post-it en 3 niveaux (15, 40, 110 KR), car « la minimap aide trop » (Élise, 01/01/2027) : 1 = la grille et sa position, 2 = les salles déjà vues et « Vu » sur les flèches, 3 = les objets laissés. Un Post-it acheté avant la 0.5.0 vaut le niveau 1.
+- Avant les Post-it de niveau 2, toutes les flèches sont jaunes et vides, même à 0 Pas : rien ne dit quelle salle est déjà vue (Élise : « c'est pas une amélioration de fin ça ? »). À partir du niveau 2 :
 - Flèches : jaune avec le prix = salle neuve, bleu pâle « Vu » = déjà visitée et gratuite, verte = celle du flair (les autres pâlissent), grise = plus de Pas. Double contour, ombre et léger mouvement, car le décor de l'étage 1 a déjà des flèches jaunes au sol.
 - La flèche « tout droit » est collée sous le compteur de Pas (demande d'Élise, 01/01/2027) : elle est dans `.hudh`, celles de côté dans `.vue`.
 - **Une blague qui parle d'une chose à lire ou à voir doit la montrer** (Élise : « y'a pas de plan, faudrait un genre de plan gribouillé pour que la blague marche »). `AFFICHES` dans la page : titre de la salle → dessin SVG,
@@ -35,6 +38,7 @@ Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera s
 - D'après la maquette « Cartoon Catalogue » d'Élise. Palette bleu, jaune, traits noirs : voulue pour ce jeu, à la place de la charte.
 - Toucher un objet le range tout seul (en le tournant s'il le faut, sans déplacer les autres) ; le cabas ne s'ouvre que s'il n'y a plus de place (règle d'Élise, 01/01/2027). Une petite fiche (`carton()`) montre son nom, son état, son prix
   et sa blague pendant 4,5 s, sans bloquer. Un objet trop gros même pour un cabas vide n'ouvre rien, la fiche le dit.
+- Écran du cabas : sous la grille, la liste du contenu (dessin, nom, état, prix), le plus récent en haut (`o.n`), défilante ; la ligne touchée se déplie avec la blague et les boutons (demande d'Élise, à la place du grand cadre vide).
 - Toucher le mini cabas l'ouvre en plein écran : glisser pour ranger, toucher une deuxième fois (ou « Tourner », ou R) pour tourner, glisser sur « Par terre » pour jeter. « Prendre » trouve une place tout seul.
 - Le zoom du mode « site pour ordinateur » est compensé dans le glisser-déposer par `ech()`.
 - Bruitages, musique et vibration : trois réglages séparés, coupés par défaut.
