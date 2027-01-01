@@ -207,24 +207,26 @@
     fermeture: 'Le magasin SKÅN-DAL est fermé. Veuillez abandonner vos rêves et rejoindre le parking.',
     victoire: 'BIP. « Article inconnu en zone d\'emballage. » Vous forcez le passage avec votre bougie à 1,99 €.',
     // Améliorations du parking. requiert : [id, niveau]
+    // Découpage voulu par Élise (01/01/2027) : chaque colonne se débloque de haut en bas.
     branches: [
-      { nom: 'Cardio', couleur: '#0058a3', txt: 'Pour courir plus longtemps dans les rayons sans faire d\'infarctus.', ids: ['semelles', 'cabas', 'thermos'] },
-      { nom: 'Orientation', couleur: '#c79a00', txt: 'Pour arrêter de tourner en rond devant les mêmes lampadaires.', ids: ['postit', 'flair', 'badge'] },
-      { nom: 'Brocante', couleur: '#2e7d32', txt: 'Pour revendre des bouts de carton au prix de l\'or massif.', ids: ['carton', 'oeil', 'annonce'] },
-      { nom: 'Survie', couleur: '#d32f2f', txt: 'Pour esquiver les poussettes, les pièges et le noir total.', ids: ['slalom', 'lampe'] }
+      { nom: 'Sportif', couleur: '#0058a3', ids: ['semelles', 'slalom', 'badge'] },
+      { nom: 'Dénicheur', couleur: '#c79a00', ids: ['postit', 'oeil', 'flair'] },
+      { nom: 'Négociateur', couleur: '#2e7d32', ids: ['cabas', 'carton', 'annonce'] },
+      { nom: 'Outils', couleur: '#d32f2f', ids: ['plan', 'lampe', 'thermos'] }
     ],
     ameliorations: {
       semelles: { nom: 'Semelles en Mousse', court: 'Semelles', ic: 'sneaker', prix: [10, 20, 35, 60, 100, 160, 250, 380, 550, 800, 1100, 1500], txt: '+1 Pas au départ par niveau.', blague: 'Conçues pour survivre au béton ciré des allées.' },
-      cabas: { nom: 'Sac Cabas Bleu Renforcé', court: 'Cabas', ic: 'tote', requiert: ['semelles', 1], prix: [25, 90, 280, 750], val: [[3, 2], [3, 3], [4, 3], [4, 4]], txt: 'Agrandit la grille du cabas.', blague: 'Garanti indéchirable jusqu\'à 4 tonnes de bois aggloméré.' },
-      thermos: { nom: 'Thermos de Café Nordique', court: 'Thermos', ic: 'coffee', requiert: ['semelles', 4], prix: [120], val: 3, txt: 'Un bouton, une fois par visite, pour regagner 3 Pas.', blague: 'Un goût de pneu brûlé qui réveille instantanément.' },
-      postit: { nom: 'Bloc de Post-it Jaunes', court: 'Post-it', ic: 'note', prix: [15, 40, 110], txt: 'Une mini-carte de l\'étage. D\'abord votre position, puis les salles déjà vues (et « Vu » sur les flèches), puis les objets laissés derrière vous.', blague: 'Tu laisses une trace collante derrière toi.' },
-      flair: { nom: 'Flair du Client Habitué', court: 'Flair', ic: 'compass', requiert: ['postit', 1], prix: [50, 180, 500], txt: 'Une charge par niveau et par visite : une flèche verte mène à l\'escalator, à la BOUJÏ ou aux caisses.', blague: 'Tu sais enfin lire les flèches peintes au sol.' },
-      badge: { nom: 'Badge d\'Ascenseur de Service', court: 'Ascenseur', ic: 'elevator', requiert: ['flair', 1], prix: [220, 850], val: [3, 5], txt: 'Commencer directement à l\'étage 3, puis à l\'étage 5.', blague: 'Réservé au personnel et aux clients désespérés.' },
-      carton: { nom: 'Carton d\'Origine', court: 'Carton', ic: 'package', prix: [15, 40, 90, 180, 320, 550, 900, 1400], pas: .15, txt: '+15 % à la revente par niveau.', blague: 'C\'est fou ce que les gens paient quand il y a un code-barres dessus.' },
-      oeil: { nom: 'Œil de Brocanteur', court: 'Œil', ic: 'eye', requiert: ['carton', 1], prix: [45, 130, 350, 800], pas: .15, txt: '+15 % de chance par niveau de trouver 2 objets dans une salle.', blague: 'Tu fouilles même sous les coussins des canapés d\'expo.' },
+      cabas: { nom: 'Sac Cabas Bleu Renforcé', court: 'Cabas', ic: 'tote', prix: [25, 90, 280, 750], val: [[3, 2], [3, 3], [4, 3], [4, 4]], txt: 'Agrandit la grille du cabas.', blague: 'Garanti indéchirable jusqu\'à 4 tonnes de bois aggloméré.' },
+      thermos: { nom: 'Thermos de Café Nordique', court: 'Thermos', ic: 'coffee', requiert: ['lampe', 1], prix: [300], val: 3, txt: 'Un bouton, une fois par visite, pour regagner 3 Pas.', blague: 'Un goût de pneu brûlé qui réveille instantanément.' },
+      postit: { nom: 'Bloc de Post-it Jaunes', court: 'Post-it', ic: 'note', prix: [20], txt: 'Un post-it se colle sur la flèche quand il reste un objet dans la salle d\'à côté. Et sur le plan, si vous l\'avez.', blague: 'Tu laisses une trace collante derrière toi.' },
+      plan: { nom: 'Plan Plié en Huit', court: 'Plan', ic: 'map-trifold', prix: [15, 40], txt: 'Une mini-carte de l\'étage. D\'abord votre position, puis les salles déjà vues, avec « Vu » sur les flèches.', blague: 'Impossible à replier. Tu le portes ouvert.' },
+      flair: { nom: 'Flair du Client Habitué', court: 'Flair', ic: 'compass', requiert: ['oeil', 1], prix: [50, 180, 500], txt: 'Une charge par niveau et par visite : une flèche verte mène à l\'escalator, à la BOUJÏ ou aux caisses.', blague: 'Tu sais enfin lire les flèches peintes au sol.' },
+      badge: { nom: 'Badge d\'Ascenseur de Service', court: 'Ascenseur', ic: 'elevator', requiert: ['slalom', 1], prix: [220, 850], val: [3, 5], txt: 'Commencer directement à l\'étage 3, puis à l\'étage 5.', blague: 'Réservé au personnel et aux clients désespérés.' },
+      carton: { nom: 'Fausse Remise', court: 'Remise', ic: 'tag', requiert: ['cabas', 1], prix: [15, 40, 90, 180, 320, 550, 900, 1400], pas: .15, txt: '+15 % à la revente par niveau.', blague: 'Tu gonfles le prix, puis tu le barres. Les gens adorent.' },
+      oeil: { nom: 'Œil de Brocanteur', court: 'Œil', ic: 'eye', requiert: ['postit', 1], prix: [45, 130, 350, 800], pas: .15, txt: '+15 % de chance par niveau de trouver 2 objets dans une salle.', blague: 'Tu fouilles même sous les coussins des canapés d\'expo.' },
       annonce: { nom: 'Annonce « Comme Neuf »', court: 'Annonce', ic: 'seal-check', requiert: ['carton', 4], prix: [400], min: 4, txt: 'Double le prix des meubles de 4 cases ou plus.', blague: 'Tu jures sur l\'honneur que la notice est à l\'intérieur.' },
-      slalom: { nom: 'Slalom Anti-Poussettes', court: 'Slalom', ic: 'baby-carriage', prix: [60, 200, 500], val: [.33, .66, 1], txt: 'Chance d\'éviter les pièges : 33 %, 66 %, puis 100 %.', blague: 'Une agilité développée un samedi après-midi pluvieux.' },
-      lampe: { nom: 'Lampe Torche Porte-Clés', court: 'Lampe', ic: 'flashlight', requiert: ['slalom', 2], prix: [300], txt: 'À 0 Pas, quand tout s\'éteint, un ultime Pas dans le noir.', blague: 'La pile clignote, mais ça suffit pour franchir les caisses.' }
+      slalom: { nom: 'Slalom Anti-Poussettes', court: 'Slalom', ic: 'baby-carriage', requiert: ['semelles', 5], prix: [60, 200, 500], val: [.33, .66, 1], txt: 'Chance d\'éviter les pièges : 33 %, 66 %, puis 100 %.', blague: 'Une agilité développée un samedi après-midi pluvieux.' },
+      lampe: { nom: 'Lampe Torche Porte-Clés', court: 'Lampe', ic: 'flashlight', requiert: ['plan', 1], prix: [120], txt: 'À 0 Pas, quand tout s\'éteint, un ultime Pas dans le noir.', blague: 'La pile clignote, mais ça suffit pour franchir les caisses.' }
     }
   };
   if (typeof window !== 'undefined') window.SkanDonnees = D;

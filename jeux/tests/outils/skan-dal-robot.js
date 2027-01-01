@@ -13,7 +13,7 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
     if (e.deborde) err.push('la page déborde');
     const tape = async (s, i) => { const l = p.locator(s); await l.nth(i || 0).tap({ timeout: 4000 }); await p.waitForTimeout(60); };
     if (e.fen) { await p.waitForTimeout(150); await tape('#fen .btn.j'); continue; }
-    if (!e.visite) { fini++; await p.waitForTimeout(50); for (const id of ['semelles', 'cabas', 'postit', 'carton', 'flair', 'thermos']) { const ok = await p.evaluate(id => { const k = S.achetable(N, id); if (k) { am = id; parking(); } return k; }, id); if (ok) await tape('#bAch'); } if (fini < visites) { await tape('#bEnt'); } continue; }
+    if (!e.visite) { fini++; await p.waitForTimeout(50); for (const id of ['semelles', 'cabas', 'plan', 'postit', 'carton', 'flair', 'lampe', 'thermos']) { const ok = await p.evaluate(id => { const k = S.achetable(N, id); if (k) { am = id; parking(); } return k; }, id); if (ok) await tape('#bAch'); } if (fini < visites) { await tape('#bEnt'); } continue; }
     if (e.n === 2 && !recharge) { recharge = true; const a = await p.evaluate(() => { save(); return JSON.stringify([R.pas, R.E.ici, R.sac]); }); await p.reload(); await p.waitForTimeout(400); const z = await p.evaluate(() => JSON.stringify([R.pas, R.E.ici, R.sac])); if (a !== z) err.push('visite perdue au rechargement'); continue; }
     if (e.sac) { if (Math.random() < .3) await tape('#bTou').catch(() => {}); if (await p.locator('#bRan').count()) await tape('#bRan'); if (await p.evaluate(() => !$('sac').hidden)) await tape('#bFer'); continue; }
     const fait = await p.evaluate(() => S.salle(R).vu2 || (S.salle(R).vu2 = 1, 0));

@@ -13,12 +13,12 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.6.0"></script>
-<script src="skan-dal-affiches.js?v=0.6.0"></script>
-<script src="skan-dal.js?v=0.6.0"></script>
+<script src="skan-dal-donnees.js?v=0.7.0"></script>
+<script src="skan-dal-affiches.js?v=0.7.0"></script>
+<script src="skan-dal.js?v=0.7.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -78,6 +78,8 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .dir.suit .co{fill:#5fe07a}.dir.suit .bl{stroke:#fff6a8;stroke-width:22}.dir.suit .fl{animation-duration:.45s}.dir.pale{opacity:.55}.dir.pale .fl{animation:none}
 .dir.ferme{filter:grayscale(1) brightness(.6)}.dir.ferme .fl{animation:none}
 .soir~.hudh .dir,.soir~.hudh .affiche{filter:brightness(.5)}.soir~.hudh .dir.ferme{filter:grayscale(1) brightness(.32)}
+.dir .colle{position:absolute;width:42px;height:42px;background:#fff6a8;border:2px solid var(--encre);border-radius:2px 2px 10px 2px;box-shadow:2px 3px 3px rgba(0,0,0,.35);transform:rotate(7deg);display:flex;align-items:center;justify-content:center}.dir .colle img{width:34px;height:34px;object-fit:contain}
+.dir.g .colle{right:-9px;top:-9px}.dir.d .colle{left:-9px;top:-9px}.dir.f .colle{right:-17px;bottom:2px}
 .dir:active{transform:scale(.9)}
 /* Gribouillis accroché dans la salle (AFFICHES) : il prend la place libre, les flèches de côté et les objets lui en laissent. */
 .affiche{flex:0 1 230px;min-height:0;width:min(100%,400px);filter:drop-shadow(4px 5px 2px rgba(0,0,0,.35));overflow:visible}
@@ -214,7 +216,7 @@ addEventListener('resize', () => requestAnimationFrame(() => { cale(); if (!$('s
 
 /* ---------- Sauvegarde ---------- */
 let N = S.nouvelle(), R = null, depart = 0;
-try { const s = JSON.parse(localStorage.getItem('skanDal')); if (s && s.N && s.N.v === 1) { N = Object.assign(S.nouvelle(), s.N); R = s.R || null; } } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('skanDal')); if (s && s.N && s.N.v === 1) { N = S.migrer(s.N); R = s.R || null; } } catch (e) {}
 function save() { try { localStorage.setItem('skanDal', JSON.stringify({ N, R })); } catch (e) {} }
 for (const k of ['Son', 'Vibration', 'Musique']) if (localStorage.getItem('skanDal' + k) === null) Jeu.reglage('skanDal' + k, false).set(false);   // Élise joue sans son ni vibration
 const regl = Jeu.reglagesSonVibration('skanDal'), musiqueR = Jeu.reglage('skanDalMusique', false);
@@ -282,16 +284,16 @@ function reglages() {
 
 /* ---------- Le magasin ---------- */
 let bouge = false;
-/* Post-it : niveau 1 la position, niveau 2 les salles vues, niveau 3 les objets laissés (progression voulue par Élise). */
+/* Plan : niveau 1 la position, niveau 2 les salles vues. Post-it : les objets laissés, sur la carte et sur les flèches (progression voulue par Élise). */
 function plan(taille) {
-  const E = R.E, niv = S.niveau(N, 'postit'), c = Math.floor((taille - 2 * (E.n - 1)) / E.n), ang = { N: 0, E: 90, S: 180, O: 270 }[E.face];
+  const E = R.E, niv = S.niveau(N, 'plan'), colle = S.niveau(N, 'postit'), c = Math.floor((taille - 2 * (E.n - 1)) / E.n), ang = { N: 0, E: 90, S: 180, O: 270 }[E.face];
   return `<div class="plan" style="grid-template-columns:repeat(${E.n},${c}px);grid-auto-rows:${c}px">` + E.salles.map((s, i) => {
     if (i === E.ici) return `<span class="ici"><svg viewBox="0 0 24 24" style="transform:rotate(${ang}deg)"><path fill="currentColor" d="M12 2 21 21 12 16 3 21Z"/></svg></span>`;
-    if (!s.vue || niv < 2) return '<span></span>';
-    return `<span class="v ${s.t === 'cafe' || s.t === 'piege' ? s.t : s.t === 'escalier' || s.t === 'caisses' ? 'sortie' : ''} ${niv >= 3 && s.objets.length ? 'o' : ''}">${s.t === 'escalier' ? ic('stairs') : s.t === 'caisses' ? ic('door') : ''}</span>`;
+    const reste = s.vue && colle && s.objets.length ? 'o' : ''; if (!s.vue || niv < 2) return `<span class="${reste}"></span>`;
+    return `<span class="v ${s.t === 'cafe' || s.t === 'piege' ? s.t : s.t === 'escalier' || s.t === 'caisses' ? 'sortie' : ''} ${reste}">${s.t === 'escalier' ? ic('stairs') : s.t === 'caisses' ? ic('door') : ''}</span>`;
   }).join('') + '</div>';
 }
-function grandPlan() { fenetre(`<div class="fen">${croix}<h2>Mes Post-it</h2><div style="align-self:center">${plan(280)}</div><p>La flèche rouge, c'est vous et le sens où vous regardez.${S.niveau(N, 'postit') >= 2 ? '<br>Blanc : salle déjà vue. Vert : café. Rouge clair : piège.' : ''}${S.niveau(N, 'postit') >= 3 ? '<br>Point jaune : un objet est resté là.' : ''}</p></div>`); }
+function grandPlan() { fenetre(`<div class="fen">${croix}<h2>Plan de l'étage</h2><div style="align-self:center">${plan(280)}</div><p>La flèche rouge, c'est vous et le sens où vous regardez.${S.niveau(N, 'plan') >= 2 ? '<br>Blanc : salle déjà vue. Vert : café. Rouge clair : piège.' : ''}${S.niveau(N, 'postit') ? '<br>Point jaune : un objet est resté là.' : ''}</p></div>`); }
 function miniSac() {
   const c = Math.floor(84 / Math.max(R.sac.w, R.sac.h)), m = {}; R.sac.objets.forEach(o => S.cases(o).forEach(([x, y]) => { m[x + ',' + y] = 1; }));
   let h = ''; for (let y = 0; y < R.sac.h; y++) for (let x = 0; x < R.sac.w; x++) h += `<div style="position:absolute;left:${x * c}px;top:${y * c}px;width:${c - 2}px;height:${c - 2}px;border-radius:4px;border:1.5px solid #8aa5bd;background:${m[x + ',' + y] ? '#bcd9f5' : '#eef3f8'}"></div>`;
@@ -302,10 +304,10 @@ const FL = { g: 'M5 50 56 7V29H113V71H56V93Z', d: 'M111 50 60 7V29H3V71H60V93Z',
 function dessine(anim) {
   const E = R.E, e = D.etages[E.num - 1], s = S.salle(R), P = S.portes(R), zero = S.ferme(R), suit = R.suit ? S.fleche(R) : null;
   $('nEtage').textContent = 'Étage ' + E.num; $('nNom').textContent = e.nom;
-  // « Vu », le prix et le gris viennent avec les Post-it de niveau 2 : sans eux, toutes les flèches se ressemblent, même à 0 Pas (demande d'Élise).
-  const sait = S.niveau(N, 'postit') >= 2;
-  const fleche = k => { const p = P[k]; if (!p) return ''; const cle = { g: 'À gauche', f: 'Tout droit', d: 'À droite' }[k], su = suit === p.dir;
-    return `<button class="dir ${k} ${su ? 'suit' : suit ? 'pale' : ''} ${sait && p.vue ? 'vu' : ''} ${sait && zero && !p.vue ? 'ferme' : ''}" aria-label="${cle}${!sait ? '' : p.vue ? ', salle déjà vue, gratuit' : ', 1 Pas'}${su ? ', par ici' : ''}" onclick="ouvre('${p.dir}','${k}')"><svg class="fl" viewBox="0 0 116 100"><path class="bl" d="${FL[k]}"/><path class="co" d="${FL[k]}"/></svg><span>${!sait ? '' : p.vue ? ic('check') + 'Vu' : '−1' + ic('footprints')}</span></button>`; };
+  // « Vu », le prix et le gris viennent avec le Plan de niveau 2 : sans eux, toutes les flèches se ressemblent, même à 0 Pas (demande d'Élise).
+  const sait = S.niveau(N, 'plan') >= 2, colle = S.niveau(N, 'postit');
+  const fleche = k => { const p = P[k]; if (!p) return ''; const cle = { g: 'À gauche', f: 'Tout droit', d: 'À droite' }[k], su = suit === p.dir, reste = colle && p.vue && E.salles[p.i].objets[0];
+    return `<button class="dir ${k} ${su ? 'suit' : suit ? 'pale' : ''} ${sait && p.vue ? 'vu' : ''} ${sait && zero && !p.vue ? 'ferme' : ''}" aria-label="${cle}${!sait ? '' : p.vue ? ', salle déjà vue, gratuit' : ', 1 Pas'}${reste ? ', un objet y est resté' : ''}${su ? ', par ici' : ''}" onclick="ouvre('${p.dir}','${k}')"><svg class="fl" viewBox="0 0 116 100"><path class="bl" d="${FL[k]}"/><path class="co" d="${FL[k]}"/></svg><span>${!sait ? '' : p.vue ? ic('check') + 'Vu' : '−1' + ic('footprints')}</span>${reste ? `<i class="colle"><img src="${img(reste.id)}" alt=""></i>` : ''}</button>`; };
   const petit = s.objets.length > (AFFICHES[s.titre] ? 1 : 3) ? 'petit' : '';
   const special = s.t === 'escalier' ? `<button class="btn j special" onclick="descend()">${ic('stairs')}Descendre à l'étage ${E.num + 1}${E.num === 5 && !S.dansSac(R, 'bouji') ? '<br>sans la BOUJÏ ?!' : ''}</button>` : S.peutSortir(R) ? `<button class="btn j special" onclick="sortir()">${ic('flame')}Passer la BOUJÏ en caisse</button>` : '';
   const effet = s.t === 'piege' ? (s.evite ? 'Piège évité de justesse !' : s.perte ? `−${s.perte} Pas` : '') : '';
@@ -315,7 +317,7 @@ function dessine(anim) {
     ${zero ? '<div class="soir"></div>' : R.noir ? '<div class="noir"></div>' : ''}
     <div class="hudh"><div class="bulle ${s.t}"><b>${s.titre}</b>${lignes(s.txt)}${effet ? '<br><u>' + effet + '</u>' : ''}</div>
     ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>`}${fleche('f')}${affiche}</div>
-    ${S.niveau(N, 'postit') ? `<button class="coin carte" aria-label="Agrandir la carte" onclick="grandPlan()">${plan(92)}</button>` : ''}
+    ${S.niveau(N, 'plan') ? `<button class="coin carte" aria-label="Agrandir la carte" onclick="grandPlan()">${plan(92)}</button>` : ''}
     <div class="coin outils">${S.niveau(N, 'flair') ? `<button class="outil" ${!R.flair || R.suit || S.cible(R) === E.ici ? 'disabled' : ''} onclick="flaire()">${ic('compass')}Flair<em>${R.flair}</em></button>` : ''}${S.niveau(N, 'thermos') ? `<button class="outil" ${R.thermos ? '' : 'disabled'} onclick="boit()">${ic('coffee')}Thermos</button>` : ''}</div>
     <button class="coin mini" aria-label="Ouvrir le cabas" onclick="ouvreSac()">${miniSac()}<span class="lg">${ic('tote')}${S.valeurSac(N, R.sac)} KR</span></button>
     ${S.dansSac(R, 'radio_magasin') ? '<span class="note">' + ic('music-note') + '</span>' : ''}`;
@@ -457,7 +459,7 @@ $('sac').addEventListener('contextmenu', e => { e.preventDefault(); if (sel) tou
 let am = 'semelles';
 function effetAm(id) {
   const n = S.niveau(N, id), a = D.ameliorations[id], m = a.prix.length;
-  const v = { semelles: k => D.depart.pas + k + ' Pas', cabas: k => (k ? a.val[k - 1] : D.depart.sac).join('×'), carton: k => '+' + Math.round(k * 15) + ' %', oeil: k => '+' + k * 15 + ' %', flair: k => pl(k, 'charge'), slalom: k => (k ? Math.round(a.val[k - 1] * 100) : 0) + ' %', postit: k => ['rien', 'position', 'salles vues', 'objets laissés'][k], badge: k => k ? 'étage ' + a.val[k - 1] : 'étage 1' }[id];
+  const v = { semelles: k => D.depart.pas + k + ' Pas', cabas: k => (k ? a.val[k - 1] : D.depart.sac).join('×'), carton: k => '+' + Math.round(k * 15) + ' %', oeil: k => '+' + k * 15 + ' %', flair: k => pl(k, 'charge'), slalom: k => (k ? Math.round(a.val[k - 1] * 100) : 0) + ' %', plan: k => ['rien', 'position', 'salles vues'][k], badge: k => k ? 'étage ' + a.val[k - 1] : 'étage 1' }[id];
   return v ? (n < m ? `<br><strong>${v(n)} → ${v(n + 1)}</strong>` : `<br><strong>${v(n)}</strong>`) : '';
 }
 function parking() {

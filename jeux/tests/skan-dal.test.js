@@ -50,7 +50,7 @@ test('pièges, radio, lampe, thermos, boulette, plante', () => {
   R.E.ici = R.E.sortie; assert.ok(S.descendre(N, R)); assert.strictEqual(S.prixBase(p), 35); assert.strictEqual(R.E.num, 5);
 });
 test('parking : achats, prérequis, vente, victoire seulement avec la bougie', () => {
-  const N = progres(); N.kr = 30; assert.ok(!S.acheter(N, 'cabas')); assert.ok(S.acheter(N, 'semelles')); assert.ok(!S.acheter(N, 'cabas')); N.kr = 25; assert.ok(S.acheter(N, 'cabas')); assert.deepStrictEqual(S.tailleSac(N), [3, 2]); assert.strictEqual(N.kr, 0);
+  const N = progres(); N.kr = 40; assert.ok(!S.acheter(N, 'carton')); assert.ok(S.acheter(N, 'cabas')); assert.ok(S.acheter(N, 'carton')); N.am.carton = 0; assert.deepStrictEqual(S.tailleSac(N), [3, 2]); assert.strictEqual(N.kr, 0);
   const R = S.commencer(N, 6); R.E.ici = R.E.sortie; assert.ok(!S.peutSortir(R)); R.sac.objets.push({ id: 'bouji', rot: 0, x: 0, y: 0 }, { id: 'mugg', rot: 0, x: 1, y: 0 }); assert.ok(S.peutSortir(R));
   const s = JSON.parse(JSON.stringify({ N, R })); assert.strictEqual(S.terminer(s.N, s.R, true).total, 7); assert.strictEqual(s.N.kr, 7); assert.strictEqual(s.N.gagne, 1);
 });
@@ -86,4 +86,11 @@ test('prix : jamais deux objets connus au même prix, et il ne bouge plus ; list
 
 test('dessins des blagues : chacun correspond à une salle', () => {
   const titres = Object.values(D.salles).flat().map(s => s[0]); for (const t of Object.keys(require('../skan-dal-affiches.js'))) assert.ok(titres.includes(t), t);
+});
+
+test('arbre : les achats d\'avant le nouveau découpage sont gardés', () => {
+  const vieux = am => { const s = S.nouvelle(); delete s.arbre; s.am = am; s.kr = 12; return S.migrer(JSON.parse(JSON.stringify(s))); };
+  assert.deepEqual(vieux({ postit: 1, flair: 2, thermos: 1 }).am, { flair: 2, thermos: 1, plan: 1 }); assert.deepEqual(vieux({ postit: 2 }).am, { plan: 2 });
+  const N = vieux({ postit: 3, badge: 1 }); assert.deepEqual(N.am, { badge: 1, plan: 2, postit: 1 }); assert.equal(N.kr, 12); assert.deepEqual(S.migrer(N).am, N.am);
+  N.kr = 9999; assert.ok(S.acheter(N, 'badge'), 'une amélioration déjà commencée continue sans son prérequis');
 });
