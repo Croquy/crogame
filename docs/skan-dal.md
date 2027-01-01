@@ -37,7 +37,10 @@ Planches et décors fournis par Élise. `tools/build-skan-dal.py` (mode d'emploi
 - 20 petits fichiers Opus, tous CC0, pris sur OpenGameArt : `202-more-sound-effects` (OwlishMedia), `100-cc0-sfx` et `100-cc0-sfx-2` (rubberduck), `door-open-door-close-set` (qubodup), `purchasing-sound-effect` (Spring Spring).
   Liens, découpe et niveaux dans `tools/build-skan-dal-sons.sh`. Choisis sur mesures (durée, hauteur), pas à l'oreille.
 - Chaque objet a une matière (`son` dans les données : bois, metal, tissu, plastique, vaisselle, papier, manger). Bips, annonce et victoire : notes de synthèse.
-- Chargés au premier toucher, seulement si les bruitages sont activés. Musique de fond : au choix d'Élise, rien en ligne avant.
+- Chargés au premier toucher, seulement si les bruitages sont activés. 
+- Musique de fond (essai du 01/01/2027, Élise hésitait entre les deux) : `musique-rayons.ogg` = « Lofi hip hop » d'omfgdude (CC0), `musique-parking.ogg` = « House In a Forest » de HorrorPen
+  (**CC-BY 3.0, crédit obligatoire** : il est dans les réglages, ne pas l'enlever). `ambiance()` choisit le morceau ; pour n'en garder qu'un, changer la ligne `veut`. Silence à l'extinction des feux, et pendant que la RÄDIO-SKÅN joue.
+  « Lofi hip hop » n'était pas une boucle : raccord calé sur la mesure, voir le script.
 
 ## Sauvegarde
 `localStorage`, clé `skanDal` : `{ N, R }` (progression, visite en cours ou null). Réglages : `skanDalSon` (bruitages), `skanDalMusique`, `skanDalVibration`.
