@@ -13,11 +13,12 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.5.0"></script>
-<script src="skan-dal.js?v=0.5.0"></script>
+<script src="skan-dal-donnees.js?v=0.6.0"></script>
+<script src="skan-dal-affiches.js?v=0.6.0"></script>
+<script src="skan-dal.js?v=0.6.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -296,21 +297,7 @@ function miniSac() {
   let h = ''; for (let y = 0; y < R.sac.h; y++) for (let x = 0; x < R.sac.w; x++) h += `<div style="position:absolute;left:${x * c}px;top:${y * c}px;width:${c - 2}px;height:${c - 2}px;border-radius:4px;border:1.5px solid #8aa5bd;background:${m[x + ',' + y] ? '#bcd9f5' : '#eef3f8'}"></div>`;
   return `<div style="position:relative;width:${R.sac.w * c}px;height:${R.sac.h * c}px">${h}${R.sac.objets.map(o => piece(o, c, 1)).join('')}</div>`;
 }
-/* Blagues qui ne marchent que si on voit la chose : titre de la salle → dessin. */
-const AFFICHES = {
-  'Plan du Magasin': `<svg class="affiche" viewBox="0 0 330 224" role="img" aria-label="Plan du magasin gribouillé : vous êtes ici, pour toujours" style="transform:rotate(-1.5deg)">
-  <path d="M6 9 324 4 327 217 4 220Z" fill="#fffdf2" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M130 0 198 -3 200 13 132 15Z" fill="#ffdb00" opacity=".85"/>
-  <g fill="none" stroke="#2b3a55" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M19 42Q90 38 162 41T310 38Q314 90 311 130T312 205Q230 209 160 206T18 207Q15 150 19 110T19 42M17 45Q100 43 170 43"/>
-  <path d="M84 41Q82 62 85 92M19 124Q50 121 84 125M84 125 85 160M150 206Q153 180 150 158M150 158Q180 155 212 159M212 42Q215 62 211 84M211 84Q250 87 282 83M240 206Q238 185 241 160M262 121Q290 118 311 122M118 78Q140 75 170 79"/>
-  <path d="M30 56 62 54 63 72 31 74ZM36 54 37 73M240 52 262 51 263 66 241 67ZM30 178 52 177 53 194 31 196ZM268 176 296 174 297 192 269 194ZM98 176Q108 166 118 176T98 176" stroke-width="1.8"/></g>
-  <path d="M34 101C60 90 62 112 72 108S96 104 102 100 108 60 128 58 190 52 194 70 184 100 176 102 128 92 122 108 104 140 110 146 130 150 136 142 186 138 198 142 226 142 228 124 224 104 236 102 296 92 298 104 262 104 250 112 246 140 254 146 300 138 300 152 280 164 262 160 226 150 222 168 222 188 210 190 176 192 172 178 184 168 176 168 160 172 160 186" fill="none" stroke="#2272bd" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>
-  <g fill="#2b3a55" font-family="Patrick,cursive" font-size="15"><text x="24" y="33" font-size="19" fill="#0058a3">PLAN DU MAGASIN</text><text x="27" y="92">canapés</text><text x="218" y="80">lampes</text><text x="26" y="145">encore</text><text x="26" y="160">canapés</text><text x="247" y="201">SORTIE</text></g>
-  <path d="M241 203 298 190M243 189 297 204" stroke="#d32f2f" stroke-width="2.4" stroke-linecap="round"/>
-  <circle cx="150" cy="121" r="10" fill="#d32f2f" stroke="#111" stroke-width="2.5"/><path d="M168 108Q154 101 140 107 130 116 134 129 143 139 158 136 170 129 167 113" fill="none" stroke="#d32f2f" stroke-width="2.5" stroke-linecap="round"/>
-  <g transform="rotate(-2 200 100)"><rect x="174" y="90" width="118" height="24" rx="5" fill="#d32f2f" stroke="#111" stroke-width="2.2"/><text x="233" y="107.5" text-anchor="middle" font-family="Lilita,sans-serif" font-size="15.5" fill="#fff">VOUS ÊTES ICI</text></g>
-  <g transform="rotate(-5 190 145)"><text x="98" y="152" font-family="Patrick,cursive" font-size="33" fill="#111" stroke="#111" stroke-width="1.3" textLength="196" lengthAdjust="spacingAndGlyphs">POUR TOUJOURS</text><path d="M98 161Q190 155 294 160M118 167Q200 161 270 165" fill="none" stroke="#111" stroke-width="3.4" stroke-linecap="round"/></g></svg>`
-};
+const AFFICHES = window.SkanAffiches;                          // dessins des blagues, skan-dal-affiches.js
 const FL = { g: 'M5 50 56 7V29H113V71H56V93Z', d: 'M111 50 60 7V29H3V71H60V93Z', f: 'M58 3 110 50H85V97H31V50H6Z' };
 function dessine(anim) {
   const E = R.E, e = D.etages[E.num - 1], s = S.salle(R), P = S.portes(R), zero = S.ferme(R), suit = R.suit ? S.fleche(R) : null;
