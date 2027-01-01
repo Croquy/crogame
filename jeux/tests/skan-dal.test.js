@@ -59,3 +59,12 @@ test('blagues : aucune ne revient avant que le paquet soit vide', () => {
   for (let i = 1; i < vues.length; i++) assert.notStrictEqual(vues[i], vues[i - 1]);
   const propres = vues.filter(v => D.salles.showroom.some(s => s[0] + s[1] === v)); assert.strictEqual(new Set(propres.slice(0, D.salles.showroom.length)).size, D.salles.showroom.length);
 });
+
+test('départ : toujours un petit objet à ramasser, qui tient dans le cabas de départ', () => {
+  for (const etage of [1, 3, 5]) for (let i = 0; i < 60; i++) { const N = S.nouvelle(), R = S.commencer(N, etage), o = S.salle(R).objets; assert.equal(o.length, 1); assert.ok(S.ranger(R, o[0])); }
+});
+
+test('états : « Vis Manquantes » seulement sur ce qui a des vis', () => {
+  const avecVis = Object.keys(D.objets).filter(id => D.objets[id].q !== 0 && !D.objets[id].abime);
+  assert.deepEqual(avecVis.sort(), ['armoir_kazie', 'buro_angle', 'kofr_joue', 'kuisin_kit']);
+});
