@@ -13,15 +13,17 @@
       { nom: 'L\'Entrepôt Géant', fond: 'entrepot', biome: 'entrepot', n: 6, piege: .25, cafe: .10, objets: ['palet_bois', 'frigo', 'kanape_lit', 'kuisin_kit', 'boit_vis'] },
       { nom: 'Les Caisses', fond: 'caisses', biome: 'caisses', n: 6, piege: .25, cafe: .05, objets: ['panier_rouge', 'barre_suivant', 'hot_dog', 'caisse_enreg'] }
     ],
+    ecart: .12,            // chaque exemplaire vaut son prix à 12 % près, et jamais le même prix qu'un autre (S.tarifer)
     partObjets: .7,        // part des salles ordinaires qui contiennent un objet (environ 60 % de toutes les salles)
     partDouble: .1,        // chance d'en trouver un deuxième, avant l'Œil de Brocanteur
     qualites: {
       normal: { poids: 60, mult: 1, nom: '', blague: '' },
       expo: { poids: 20, mult: .6, nom: 'Modèle d\'Expo', blague: 'Un enfant a dessiné dessus au feutre indélébile.' },
-      incomplet: { poids: 15, mult: .35, nom: 'Vis Manquantes', blague: 'Il manque 3 vis sur 4. Bonne chance.' },
+      incomplet: { poids: 15, mult: .35, gros: .5, nom: 'Vis Manquantes', blague: 'Il manque 3 vis sur 4. Bonne chance.' },
       or: { poids: 5, mult: 2.5, nom: 'Édition Dorée', blague: 'Signée de la main du grand designer Sven Svensson.' }
     },
     // abime = nom et blague de l'état « incomplet » quand l'objet n'a pas de vis ; expo = blague du Modèle d'Expo si le coup de feutre ne lui va pas.
+    // gros = multiplicateur pour les objets de 4 cases ou plus : un grand meuble abîmé garde un intérêt malgré la place qu'il prend.
     // q:0 = pas d'étiquette de qualité ; son = bruit quand on le range (jeux/son/skan-dal/) ; sac:1 = image redressée à part pour le cabas (<id>-sac.webp)
     objets: {
       krayon: { nom: 'KRAYON', prix: 3, son: 'bois', forme: [[O]], abime: ['Sans Mine', 'Plus de mine du tout. Techniquement, c\'est un bâton.'], expo: 'Des milliers de clients ont écrit « test » avec.', txt: 'Volé dans un distributeur en carton. Mine déjà cassée.' },
@@ -34,7 +36,7 @@
       poubel: { nom: 'POUBÈL', prix: 24, son: 'metal', forme: [[O, O], [O, O]], abime: ['Sans Fond', 'On jette, ça ressort. Pratique pour relire ses factures.'], expo: 'Des clients s\'en sont servis. Pour de vrai.', txt: 'Corbeille en filet métallique. Tout ce qui est liquide passe à travers.' },
       rideau_douch: { nom: 'RIDEAU-DOUCH', prix: 28, son: 'tissu', forme: [[O], [O], [O]], sac: 1, abime: ['Anneaux Perdus', 'Il en reste deux sur douze. Il pend comme un reproche.'], expo: 'Trois enfants se sont cachés derrière. On en a retrouvé deux.', txt: 'Colle aux mollets dès que vous allumez l\'eau chaude.' },
       evier_inox: { nom: 'ÉVIÉR-INØX', prix: 38, son: 'metal', forme: [[O, 0], [O, O]], abime: ['Sans Bonde', 'Il se vide plus vite qu\'il ne se remplit.'], expo: 'Quelqu\'un s\'est lavé les mains dedans. Sans eau, sans regret.', txt: 'Fait un bruit de gong assourdissant à chaque goutte d\'eau.' },
-      boulet: { nom: 'BOULÈT', prix: 15, son: 'manger', forme: [[O]], q: 0, effet: { type: 'manger', val: 2, label: 'Manger (+2 Pas)' }, txt: 'Boulette de viande tiède à la sauce mystère. Consommable.' },
+      boulet: { nom: 'BOULÈT', prix: 13, son: 'manger', forme: [[O]], q: 0, effet: { type: 'manger', val: 2, label: 'Manger (+2 Pas)' }, txt: 'Boulette de viande tiède à la sauce mystère. Consommable.' },
       rekin: { nom: 'REKÏN', prix: 42, son: 'tissu', forme: [[O, O, O]], sac: 1, abime: ['Décousu', 'Il perd sa mousse par l\'aileron. Ça explique son moral.'], expo: 'Câliné par 4 000 enfants. Il colle un peu.', txt: 'Peluche de squale dépressif. Star des réseaux sociaux.' },
       lamp_champignon: { nom: 'LÄMP-BIZAR', prix: 52, son: 'vaisselle', forme: [[0, O, 0], [O, O, O]], abime: ['Sans Fil', '« Sans fil », dit l\'étiquette. Il a été arraché.'], expo: 'Un enfant l\'a coiffée d\'une chaussette. Elle est restée.', txt: 'Éclaire uniquement le plafond. Ampoule non fournie.' },
       kofr_joue: { nom: 'KOFR-À-JOUÉ', prix: 48, son: 'bois', forme: [[O, O], [O, O]], txt: 'Couvercle conçu pour pincer les doigts avec précision.' },
@@ -51,9 +53,9 @@
       bouji: { nom: 'BOUJÏ', prix: 0, son: 'vaisselle', forme: [[O], [O]], q: 0, effet: { type: 'quete' }, txt: 'Senteur « Vanille Chimique ». L\'objet de votre quête. Foncez aux caisses !' },
       panier_rouge: { nom: 'PANIER-ROUG', prix: 60, son: 'plastique', forme: [[O, O]], q: 0, txt: 'Volé à la supérette d\'en face. Roulette cassée.' },
       barre_suivant: { nom: 'BARR-KLIENT', prix: 90, son: 'plastique', forme: [[O, O, O]], q: 0, sac: 1, txt: 'Séparateur « Client Suivant ». L\'arme ultime des caisses.' },
-      hot_dog: { nom: 'HØT-DOG-1€', prix: 20, son: 'manger', forme: [[O]], q: 0, effet: { type: 'manger', val: 3, label: 'Dévorer (+3 Pas)' }, txt: 'Saucisse tiède dans un pain mou. Redonne une énergie folle.' },
+      hot_dog: { nom: 'HØT-DOG-1€', prix: 22, son: 'manger', forme: [[O]], q: 0, effet: { type: 'manger', val: 3, label: 'Dévorer (+3 Pas)' }, txt: 'Saucisse tiède dans un pain mou. Redonne une énergie folle.' },
       caisse_enreg: { nom: 'BIP-KAISS', prix: 290, son: 'metal', forme: [[O, O], [O, O]], q: 0, txt: 'Répète « Article inconnu en zone d\'emballage » en boucle.' },
-      boit_vis: { nom: 'BOÎT-DE-VIS', prix: 15, son: 'metal', forme: [[O]], q: 0, effet: { type: 'vis', min: 4 }, txt: 'Collée à un gros meuble (4 cases ou plus) dans le cabas, elle double son prix.' },
+      boit_vis: { nom: 'BOÎT-DE-VIS', prix: 16, son: 'metal', forme: [[O]], q: 0, effet: { type: 'vis', min: 4 }, txt: 'Collée à un gros meuble (4 cases ou plus) dans le cabas, elle double son prix.' },
       plant_plastik: { nom: 'PLÄNT-PLASTIK', prix: 20, son: 'plastique', forme: [[O], [O]], q: 0, effet: { type: 'pousse', val: 15 }, txt: 'Prend 15 KR à chaque changement d\'étage. Elle « pousse ».' },
       radio_magasin: { nom: 'RÄDIO-SKÅN', prix: 80, son: 'plastique', forme: [[O, O]], q: 0, effet: { type: 'radio', val: 1 }, txt: 'Musique d\'ascenseur en boucle. Chaque piège coûte 1 Pas de plus.' }
     },
@@ -215,7 +217,7 @@
       semelles: { nom: 'Semelles en Mousse', court: 'Semelles', ic: 'sneaker', prix: [10, 20, 35, 60, 100, 160, 250, 380, 550, 800, 1100, 1500], txt: '+1 Pas au départ par niveau.', blague: 'Conçues pour survivre au béton ciré des allées.' },
       cabas: { nom: 'Sac Cabas Bleu Renforcé', court: 'Cabas', ic: 'tote', requiert: ['semelles', 1], prix: [25, 90, 280, 750], val: [[3, 2], [3, 3], [4, 3], [4, 4]], txt: 'Agrandit la grille du cabas.', blague: 'Garanti indéchirable jusqu\'à 4 tonnes de bois aggloméré.' },
       thermos: { nom: 'Thermos de Café Nordique', court: 'Thermos', ic: 'coffee', requiert: ['semelles', 4], prix: [120], val: 3, txt: 'Un bouton, une fois par visite, pour regagner 3 Pas.', blague: 'Un goût de pneu brûlé qui réveille instantanément.' },
-      postit: { nom: 'Bloc de Post-it Jaunes', court: 'Post-it', ic: 'note', prix: [15], txt: 'Affiche la mini-carte et marque « Vu » sur les flèches des salles déjà explorées.', blague: 'Tu laisses une trace collante derrière toi.' },
+      postit: { nom: 'Bloc de Post-it Jaunes', court: 'Post-it', ic: 'note', prix: [15, 40, 110], txt: 'Une mini-carte de l\'étage. D\'abord votre position, puis les salles déjà vues (et « Vu » sur les flèches), puis les objets laissés derrière vous.', blague: 'Tu laisses une trace collante derrière toi.' },
       flair: { nom: 'Flair du Client Habitué', court: 'Flair', ic: 'compass', requiert: ['postit', 1], prix: [50, 180, 500], txt: 'Une charge par niveau et par visite : une flèche verte mène à l\'escalator, à la BOUJÏ ou aux caisses.', blague: 'Tu sais enfin lire les flèches peintes au sol.' },
       badge: { nom: 'Badge d\'Ascenseur de Service', court: 'Ascenseur', ic: 'elevator', requiert: ['flair', 1], prix: [220, 850], val: [3, 5], txt: 'Commencer directement à l\'étage 3, puis à l\'étage 5.', blague: 'Réservé au personnel et aux clients désespérés.' },
       carton: { nom: 'Carton d\'Origine', court: 'Carton', ic: 'package', prix: [15, 40, 90, 180, 320, 550, 900, 1400], pas: .15, txt: '+15 % à la revente par niveau.', blague: 'C\'est fou ce que les gens paient quand il y a un code-barres dessus.' },

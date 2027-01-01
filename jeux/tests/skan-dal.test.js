@@ -68,3 +68,18 @@ test('états : « Vis Manquantes » seulement sur ce qui a des vis', () => {
   const avecVis = Object.keys(D.objets).filter(id => D.objets[id].q !== 0 && !D.objets[id].abime);
   assert.deepEqual(avecVis.sort(), ['armoir_kazie', 'buro_angle', 'kofr_joue', 'kuisin_kit']);
 });
+
+test('prix : jamais deux objets connus au même prix, et il ne bouge plus ; liste du cabas dans l\'ordre d\'acquisition', () => {
+  const prix = Object.keys(D.objets).map(id => D.objets[id].prix); assert.equal(new Set(prix).size, prix.length, 'deux prix de base identiques');
+  for (let k = 0; k < 150; k++) {
+    const N = progres({ semelles: 12, cabas: 4, carton: k % 9, annonce: k % 2, oeil: 4 }), R = S.commencer(N, 1 + k % 6); R.pas = 99;
+    for (let i = 0; i < 40; i++) {
+      const P = Object.values(S.portes(R)).filter(Boolean); S.aller(N, R, P[i % P.length].dir); R.pas = 99;
+      if (i % 2) S.salle(R).objets.slice().forEach(o => S.ranger(R, o));
+      if (i % 5 === 4 && R.E.num < 6 && S.peutDescendre(R)) S.descendre(N, R);
+      const l = R.sac.objets.concat(...R.E.salles.filter(s => s.vue).map(s => s.objets)).filter(o => o.id !== 'bouji').map(o => S.affiche(N, o));
+      assert.equal(new Set(l).size, l.length, 'prix en double : ' + l); assert.ok(l.every(p => p >= 1));
+    }
+  }
+  const N = S.nouvelle(), R = S.commencer(N, 1), a = { id: 'mugg', rot: 0 }, b = { id: 'krayon', rot: 0 }; S.salle(R).objets = [a, b]; S.ranger(R, a); S.ranger(R, b); const n = a.n; S.poser(R, a, 1, 1); assert.equal(a.n, n); assert.ok(b.n > a.n);
+});

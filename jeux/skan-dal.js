@@ -44,7 +44,18 @@
   S.dansSac = (R, id) => R.sac.objets.some(o => o.id === id);
 
   /* ---------- Prix ---------- */
-  S.prixBase = o => Math.round(D.objets[o.id].prix * D.qualites[o.q || 'normal'].mult) + (o.plus || 0);
+  const mult = o => { const q = D.qualites[o.q || 'normal']; return q.gros && S.taille(D.objets[o.id].forme) >= 4 ? q.gros : q.mult; };
+  S.prixBase = o => (o.val || Math.round(D.objets[o.id].prix * mult(o))) + (o.plus || 0);
+  // Jamais deux objets au même prix (règle d'Élise : « sinon pourquoi choisir ? »). Le prix est fixé quand on découvre l'objet, puis ne bouge plus.
+  // Comparé au cabas et à toutes les salles déjà vues de l'étage, sur le prix affiché (sans la boîte de vis, qui dépend du rangement).
+  S.affiche = (N, o) => S.revente(N, { w: 0, h: 0, objets: [] }, o).prix;
+  const connus = R => R.sac.objets.concat(...R.E.salles.filter(s => s.vue).map(s => s.objets)).filter(o => o.id !== 'bouji');
+  const libre = (N, R, o) => { const p = S.affiche(N, o); return !connus(R).some(a => a !== o && S.affiche(N, a) === p); };
+  S.tarifer = (N, R, o) => {
+    if (o.val || o.id === 'bouji') return;
+    const v = Math.max(1, Math.round(D.objets[o.id].prix * mult(o) * (1 + (S.hasard() * 2 - 1) * D.ecart)));
+    for (let d = 0; d < 400; d++) { o.val = v + (d % 2 ? (d + 1) / 2 : -d / 2); if (o.val >= 1 && libre(N, R, o)) return; }
+  };
   // Prix de revente d'un objet et ce qui le fait monter.
   S.revente = (N, sac, o) => {
     const n = S.taille(D.objets[o.id].forme), dans = sac.objets.includes(o); let p = S.prixBase(o); const bonus = [];
@@ -89,7 +100,7 @@
     else if (s.t === 'caisses') t = D.speciales[S.dansSac(R, 'bouji') ? 'caisses' : 'caissesFermees'];
     else if (D.speciales[s.t]) t = D.speciales[s.t];
     else t = S.hasard() < .3 ? pioche(N, 'partout', D.salles.partout) : pioche(N, b, D.salles[b]);
-    s.titre = t[0]; s.txt = t[1]; return t;
+    s.titre = t[0]; s.txt = t[1]; s.objets.forEach(o => S.tarifer(N, R, o)); return t;
   }
 
   /* ---------- Visite ---------- */
@@ -97,7 +108,7 @@
   const objetDepart = num => objet(de(D.etages[num - 1].objets.filter(id => S.taille(D.objets[id].forme) <= 2 && (D.objets[id].effet || {}).type !== 'manger')));
   S.commencer = (N, etage) => {
     const [w, h] = S.tailleSac(N), R = { depart: etage, pas: S.pasDepart(N), max: S.pasDepart(N), sac: { w, h, objets: [] }, flair: S.niveau(N, 'flair'), suit: 0, thermos: S.niveau(N, 'thermos'), lampe: S.niveau(N, 'lampe'), noir: 0, salles: 0, t: 0 };
-    N.visites++; N.record = Math.max(N.record, etage); S.arriver(N, R, etage); S.salle(R).objets.push(objetDepart(etage)); return R;
+    N.visites++; N.record = Math.max(N.record, etage); S.arriver(N, R, etage); const o = objetDepart(etage); S.salle(R).objets.push(o); S.tarifer(N, R, o); return R;
   };
   // À l'entrée, on a le dos au mur extérieur.
   S.arriver = (N, R, num) => { const E = R.E = S.genererEtage(N, num); E.face = de(TOUR.filter(d => S.voisine(E, E.ici, S.cote(d, 2)) < 0)); R.suit = 0; decouvre(N, R, E.ici); };
@@ -126,7 +137,7 @@
   S.peutDescendre = R => S.salle(R).t === 'escalier';
   S.descendre = (N, R) => {
     if (!S.peutDescendre(R)) return false;
-    R.sac.objets.forEach(o => { const e = D.objets[o.id].effet; if (e && e.type === 'pousse') o.plus = (o.plus || 0) + e.val; });
+    R.sac.objets.forEach(o => { const e = D.objets[o.id].effet; if (e && e.type === 'pousse') { o.plus = (o.plus || 0) + e.val; while (!libre(N, R, o)) o.plus++; } });
     R.pas += D.escalator; S.arriver(N, R, R.E.num + 1); N.record = Math.max(N.record, R.E.num); return true;
   };
   S.peutSortir = R => S.salle(R).t === 'caisses' && S.dansSac(R, 'bouji');
@@ -152,6 +163,7 @@
   function sortDe(R, o) { for (const l of [S.salle(R).objets, R.sac.objets]) { const i = l.indexOf(o); if (i >= 0) { l.splice(i, 1); return; } } }
   S.poser = (R, o, x, y) => {
     if (!S.tient(R.sac, o, x, y)) return false;
+    if (!R.sac.objets.includes(o)) o.n = R.pris = (R.pris || 0) + 1;      // ordre d'acquisition, pour la liste du cabas
     sortDe(R, o); o.x = x; o.y = y; R.sac.objets.push(o);
     if (o.id === 'bouji') R.suit = 0;                          // la flèche menait à la bougie : elle a fini son travail
     return true;
