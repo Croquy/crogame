@@ -7,6 +7,7 @@ const S = require('../../skan-dal.js'), D = S.D, NB = +process.argv[2] || 300; i
 if (process.env.SANS) D.ameliorations[process.env.SANS].prix = [];                // SANS=flair : partie sans cette amélioration, pour juger ce qu'elle vaut
 const OUBLI = process.argv[4] === undefined ? .5 : +process.argv[4];
 const ORDRE = { semelles: .8, cabas: .75, plan: .9, postit: 1.1, thermos: .9, flair: .9, badge: 1, carton: 1.1, oeil: 1.8, annonce: 1, slalom: 1.3, lampe: 1.4 };
+let fus = 0;
 function prend(N, R, o) {
   if (S.ranger(R, o)) return;
   const tous = R.sac.objets.concat([o]), val = a => a.id === 'bouji' ? 1e6 : S.revente(N, R.sac, a).prix; let mieux = null;
@@ -16,6 +17,10 @@ function prend(N, R, o) {
     for (const a of tous.slice().sort((p, q) => f(p) - f(q))) { const b = Object.assign({}, a), p = S.place(sac, b); if (p) { Object.assign(b, p); sac.objets.push(b); } }
     v = S.valeurSac(N, sac) + (sac.objets.some(a => a.id === 'bouji') ? 1e6 : 0); if (!mieux || v > mieux.v) mieux = { v, sac };
   }
+  // Fusion : avec un objet identique déjà dans le cabas, ou de deux objets du cabas pour faire de la place.
+  const jum = S.jumeau(R, o), px = a => S.revente(N, R.sac, a).prix, vf = jum && !process.env.SANSFUSION ? avant + Math.min(px(o), px(jum)) * D.fusion : 0;
+  if (vf > avant && vf >= mieux.v) { S.fusionner(N, R, o, jum); fus++; return; }
+  if (!process.env.SANSFUSION) for (const a of R.sac.objets) { const b = S.jumeau(R, a); if (!b) continue; const bas = Math.min(px(a), px(b)), v = avant - bas * (1 - D.fusion) + px(o); if (v <= Math.max(avant, mieux.v)) continue; const essai = { w: R.sac.w, h: R.sac.h, objets: R.sac.objets.filter(c => c !== a) }; if (!S.place(essai, o)) continue; S.fusionner(N, R, a, b); S.ranger(R, o); fus++; return; }
   if (mieux.v > avant) { S.salle(R).objets.splice(S.salle(R).objets.indexOf(o), 1); R.sac.objets = mieux.sac.objets; }
 }
 function visite(N) {
@@ -49,6 +54,6 @@ for (let p = 0; p < NB; p++) {
   if (!ok) jamais++;
 }
 const q = (a, p) => a.sort((x, y) => x - y)[Math.floor(a.length * p)];
-console.log('escalator +' + D.escalator + ' | victoire : visite', q(runs, .1), med(runs), q(runs, .9), '| minutes', q(temps, .1).toFixed(0), med(temps).toFixed(0), q(temps, .9).toFixed(0), '| jamais', jamais, '| semelles', med(semelles));
+console.log('escalator +' + D.escalator + ' | victoire : visite', q(runs, .1), med(runs), q(runs, .9), '| minutes', q(temps, .1).toFixed(0), med(temps).toFixed(0), q(temps, .9).toFixed(0), '| jamais', jamais, '| semelles', med(semelles), '| fusions par partie', (fus / NB).toFixed(1));
 console.log('étage atteint à la visite :', Object.keys(atteint).map(e => e + ' → ' + med(atteint[e])).join(', '));
 console.log('gain médian par visite :', [1, 3, 5, 8, 12, 16, 20, 25, 30, 35, 40].filter(r => gains[r] && gains[r].length > NB / 5).map(r => r + ':' + med(gains[r])).join('  '));

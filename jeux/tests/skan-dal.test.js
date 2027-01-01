@@ -112,3 +112,20 @@ test('salles neuves : jamais deux vides d\'affilée ; panneaux justes, environ u
   }
   assert.ok(pans / neuves > .26 && pans / neuves < .42, 'panneaux : ' + pans / neuves);
 });
+
+test('cabas : poser dessus remplace, échange ou fusionne, sans jamais rien perdre', () => {
+  const N = progres({ cabas: 4 }), R = S.commencer(N, 1), sol = S.salle(R).objets; sol.length = 0;
+  const mis = (id, x, y, val, rot) => { const o = { id, rot: rot || 0, val }; sol.push(o); assert.ok(S.poser(R, o, x, y)); return o; };
+  const mug = mis('mugg', 0, 0, 7), tapis = mis('tapis', 1, 0, 11), cray = { id: 'krayon', rot: 0, val: 3 }; sol.push(cray);
+  let p = S.prevoir(R, cray, 0, 0); assert.equal(p.t, 'remplace'); assert.deepEqual(p.partent, [mug]); S.remplacer(R, cray, 0, 0, p); assert.ok(sol.includes(mug) && R.sac.objets.includes(cray));
+  p = S.prevoir(R, tapis, 0, 0); assert.deepEqual(p.partent, []); assert.equal(p.bougent[0].p, cray); S.remplacer(R, tapis, 0, 0, p); assert.equal(tapis.x, 0); assert.ok(R.sac.objets.includes(cray));
+  assert.equal(S.prevoir(R, tapis, 3, 0).t, 'non'); assert.equal(S.prevoir(R, mug, 3, 3).t, 'ok');
+  // le creux d'un L reste libre
+  const L = mis('buro_angle', 0, 1, 110), dans = { id: 'notiss', rot: 1, val: 45 }; sol.push(dans); assert.equal(S.prevoir(R, dans, 1, 1).t, 'ok'); assert.ok(R.sac.objets.includes(L));
+  // fusion : le plus cher + la moitié du moins cher, l'état du plus cher, et ça s'enchaîne
+  const a = { id: 'mugg', rot: 0, val: 20, q: 'or' }; sol.push(a); S.ranger(R, mug); const ou = [mug.x, mug.y]; p = S.prevoir(R, a, ...ou); assert.equal(p.t, 'fusion');
+  let g = S.fusionner(N, R, a, p.avec); assert.equal(g, a); assert.ok(g.val >= 24 && g.val <= 27); assert.equal(g.f, 1); assert.deepEqual([g.x, g.y], ou); assert.ok(!R.sac.objets.includes(mug) && !sol.includes(mug));
+  const b = { id: 'mugg', rot: 0, val: 6 }; sol.push(b); g = S.fusionner(N, R, b, g); assert.equal(g.f, 2); assert.equal(g.q, 'or');
+  assert.ok(!S.fusionnables({ id: 'bouji' }, { id: 'bouji' }) && !S.fusionnables({ id: 'boulet' }, { id: 'boulet' }) && !S.fusionnables(a, cray));
+  const c = {}; R.sac.objets.forEach(o => S.cases(o).forEach(k => { assert.ok(!c[k], 'chevauchement'); c[k] = 1; }));
+});

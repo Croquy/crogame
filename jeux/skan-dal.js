@@ -186,11 +186,33 @@
   };
   S.ranger = (R, o) => { const p = S.place(R.sac, o); if (!p) return false; o.rot = p.rot; return S.poser(R, o, p.x, p.y); };
   S.jeter = (R, o) => { sortDe(R, o); delete o.x; delete o.y; S.salle(R).objets.push(o); if (o.id === 'bouji') R.suit = 0; };
+  /* Fusion (idée d'Élise) : deux objets identiques n'en font plus qu'un, « +1 », qui garde l'état du plus cher. Ni la BOUJÏ ni la nourriture ; les effets ne se cumulent pas. */
+  S.fusionnables = (a, b) => a !== b && a.id === b.id && a.id !== 'bouji' && (D.objets[a.id].effet || {}).type !== 'manger';
+  S.jumeau = (R, o) => R.sac.objets.filter(p => S.fusionnables(o, p)).sort((a, b) => S.prixBase(b) - S.prixBase(a))[0];
+  S.valeurFusion = (a, b) => { const x = S.prixBase(a), y = S.prixBase(b); return Math.round(Math.max(x, y) + Math.min(x, y) * D.fusion); };
+  S.fusionner = (N, R, o, cible) => {                          // `cible` est dans le cabas ; l'objet obtenu prend sa place. Le rend.
+    const g = S.prixBase(o) > S.prixBase(cible) ? o : cible, p = g === o ? cible : o, v = S.valeurFusion(o, cible), { x, y, rot } = cible;
+    const n = Math.max(o.n || 0, cible.n || 0); sortDe(R, o); sortDe(R, cible);
+    g.val = v - (g.plus || 0); g.f = (g.f || 0) + (p.f || 0) + 1; g.x = x; g.y = y; g.rot = rot; g.n = n; R.sac.objets.push(g); while (!libre(N, R, g)) g.val++;
+    return g;
+  };
+  /* Ce qui se passerait en lâchant `o` en (x, y) : ok, fusion (avec), remplace (partent par terre, bougent ailleurs dans le cabas) ou non (ça dépasse).
+     Un objet qui arrive du sol prend la place des autres ; un objet déjà dans le cabas échange d'abord sa place avec eux. */
+  S.prevoir = (R, o, x, y) => {
+    const sac = R.sac, c = S.cases(Object.assign({}, o, { x, y })); if (!c.every(([a, b]) => a >= 0 && b >= 0 && a < sac.w && b < sac.h)) return { t: 'non' };
+    const m = occupe(sac, o), sous = new Map(); c.forEach(([a, b]) => { const p = m[a + ',' + b]; if (p) sous.set(p, (sous.get(p) || 0) + 1); });
+    if (!sous.size) return { t: 'ok' };
+    for (const [p, n] of sous) if (S.fusionnables(o, p) && n * 2 >= S.taille(D.objets[p.id].forme)) return { t: 'fusion', avec: p };
+    const reste = { w: sac.w, h: sac.h, objets: sac.objets.filter(p => p !== o && !sous.has(p)).concat(Object.assign({}, o, { x, y })) }, partent = [], bougent = [], dedans = sac.objets.includes(o);
+    [...sous.keys()].sort((a, b) => S.taille(D.objets[b.id].forme) - S.taille(D.objets[a.id].forme)).forEach(p => { const q = dedans && S.place(reste, p); if (q) { bougent.push({ p, q }); reste.objets.push(Object.assign({}, p, q)); } else partent.push(p); });
+    return { t: 'remplace', partent, bougent };
+  };
+  S.remplacer = (R, o, x, y, r) => { r.partent.forEach(p => S.jeter(R, p)); r.bougent.forEach(({ p, q }) => Object.assign(p, q)); return S.poser(R, o, x, y); };
   S.manger = (R, o) => { const e = D.objets[o.id].effet; if (!e || e.type !== 'manger') return 0; sortDe(R, o); R.pas += e.val; return e.val; };
 
   /* ---------- Parking ---------- */
   S.terminer = (N, R, gagne) => {
-    const lignes = R.sac.objets.map(o => Object.assign({ id: o.id, q: o.q }, S.revente(N, R.sac, o))), total = lignes.reduce((t, l) => t + l.prix, 0);
+    const lignes = R.sac.objets.map(o => Object.assign({ id: o.id, q: o.q, f: o.f }, S.revente(N, R.sac, o))), total = lignes.reduce((t, l) => t + l.prix, 0);
     N.kr += total; N.total += total; N.temps += R.t || 0; if (gagne) { N.gagne++; if (!N.premiere) N.premiere = { visites: N.visites, temps: Math.round(N.temps) }; }
     return { lignes, total, etage: R.E.num, salles: R.salles, gagne: !!gagne };
   };
