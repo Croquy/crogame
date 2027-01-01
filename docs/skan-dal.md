@@ -66,7 +66,7 @@ Planches et décors fournis par Élise. `tools/build-skan-dal.py` (mode d'emploi
   « Lofi hip hop » n'était pas une boucle : raccord calé sur la mesure, voir le script.
 
 ## Sauvegarde
-`localStorage`, clé `skanDal` : `{ N, R }` (progression, visite en cours ou null). Réglages : `skanDalSon` (bruitages), `skanDalMusique`, `skanDalVibration`.
+`localStorage`, clé `skanDal` : `{ N, R }` (progression, visite en cours ou null). « Réinitialiser » (réglages, avec confirmation) ne remet à zéro que `skanDal`. Réglages : `skanDalSon` (bruitages), `skanDalMusique`, `skanDalVibration`.
 
 ## Tests
 - `jeux/tests/skan-dal.test.js` (lancé à la publication).
