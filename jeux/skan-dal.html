@@ -13,12 +13,12 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.7.0"></script>
-<script src="skan-dal-affiches.js?v=0.7.0"></script>
-<script src="skan-dal.js?v=0.7.0"></script>
+<script src="skan-dal-donnees.js?v=0.8.0"></script>
+<script src="skan-dal-affiches.js?v=0.8.0"></script>
+<script src="skan-dal.js?v=0.8.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -62,6 +62,9 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .bulle.piege{background:#ffd9d2;box-shadow:4px 4px 0 var(--rouge)}.bulle.cafe{background:#dff6d8;box-shadow:4px 4px 0 var(--vert)}
 .pas{pointer-events:auto;background:#fff;border:var(--trait);border-radius:12px;padding:2px 14px;font:400 21px/1.3 Lilita,sans-serif;display:flex;align-items:center;gap:7px}
 .pas svg{width:22px;height:22px;color:var(--bleu)}.pas.peu{background:#ffd9d2}.pas.zero{background:var(--encre);color:var(--jaune)}.pas.zero svg{color:var(--jaune)}
+.lpas{display:flex;align-items:center;justify-content:center;gap:9px}
+.finir{pointer-events:auto;min-height:42px;padding:3px 11px;border:var(--trait);border-radius:12px;background:var(--bleu);color:#fff;box-shadow:0 3px 0 var(--encre);display:flex;align-items:center;gap:6px;font:400 16px/1.1 Lilita,sans-serif;animation:saut .4s}.finir svg{width:22px;height:22px;flex:none}.finir:active{transform:translateY(3px);box-shadow:none}
+.ib.part{width:50px;flex-direction:column;font:700 11px/1 Quicksand,sans-serif;gap:1px;color:#fff}.ib.part svg{width:21px;height:21px}
 .pas.saut{animation:saut .4s}@keyframes saut{40%{transform:scale(1.28)}}
 .flot{position:absolute;left:50%;top:150px;z-index:9;font:400 34px/1 Lilita,sans-serif;color:#fff;-webkit-text-stroke:7px var(--encre);paint-order:stroke fill;transform:translateX(-50%);white-space:nowrap;animation:flot 1.3s forwards;pointer-events:none}
 @keyframes flot{from{opacity:0;transform:translate(-50%,24px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}75%{opacity:1}to{opacity:0;transform:translate(-50%,-44px)}}
@@ -278,7 +281,7 @@ function aide() {
 function reglages() {
   const b = (id, t, v) => `<button class="btn" id="${id}">${t} : ${v ? 'oui' : 'non'}</button>`;
   fenetre(`<div class="fen">${croix}<h2>Réglages</h2>${b('rSon', 'Bruitages', regl.son.val)}${b('rMus', 'Musique', musiqueR.val)}${b('rVib', 'Vibration', regl.vibration.val)}<button class="btn" id="rEco"></button>
-  ${R ? `<button class="btn b" onclick="terminer()">${ic('car-profile')}Rentrer au parking maintenant</button>` : ''}<p style="color:var(--gris);font-size:12px;text-align:center">Musique du parking : « House In a Forest » de HorrorPen, <a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener" style="color:var(--bleu)">CC BY 3.0</a>, volume ajusté. Dans les rayons : « Lofi hip hop » d'omfgdude.<br>SKÅN-DAL ${VERSION} (prototype)</p></div>`);
+  ${R ? `<button class="btn b" onclick="finir()">${ic('car-profile')}Finir la visite</button>` : ''}<p style="color:var(--gris);font-size:12px;text-align:center">Musique du parking : « House In a Forest » de HorrorPen, <a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener" style="color:var(--bleu)">CC BY 3.0</a>, volume ajusté. Dans les rayons : « Lofi hip hop » d'omfgdude.<br>SKÅN-DAL ${VERSION} (prototype)</p></div>`);
   $('rSon').onclick = () => { regl.son.bascule(); prepareSons(); reglages(); SON.bip(); }; $('rMus').onclick = () => { musiqueR.bascule(); radio(); reglages(); }; $('rVib').onclick = () => { regl.vibration.bascule(); Jeu.vibre(20); reglages(); }; Jeu.boutonEco($('rEco'));
 }
 
@@ -316,7 +319,7 @@ function dessine(anim) {
     <div class="sol ${S.niveau(N, 'flair') || S.niveau(N, 'thermos') ? 'haut' : ''}">${s.objets.map((o, i) => `<button class="obj ${petit}" style="animation-delay:${i * .07}s" onclick="touche(${i})"><img src="${img(o.id)}" alt=""><span class="et ${o.q || ''}">${D.objets[o.id].nom}<small>${o.q ? NOMQ(o) + ' · ' : ''}${o.id === 'bouji' ? '1,99 €' : S.revente(N, R.sac, o).prix + ' KR'}</small></span></button>`).join('')}${special}</div></div>
     ${zero ? '<div class="soir"></div>' : R.noir ? '<div class="noir"></div>' : ''}
     <div class="hudh"><div class="bulle ${s.t}"><b>${s.titre}</b>${lignes(s.txt)}${effet ? '<br><u>' + effet + '</u>' : ''}</div>
-    ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>`}${fleche('f')}${affiche}</div>
+    ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="lpas"><div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>${S.plein(R.sac) ? `<button class="finir" id="bFin" onclick="finir()">${ic('car-profile')}Finir la visite</button>` : ''}</div>`}${fleche('f')}${affiche}</div>
     ${S.niveau(N, 'plan') ? `<button class="coin carte" aria-label="Agrandir la carte" onclick="grandPlan()">${plan(92)}</button>` : ''}
     <div class="coin outils">${S.niveau(N, 'flair') ? `<button class="outil" ${!R.flair || R.suit || S.cible(R) === E.ici ? 'disabled' : ''} onclick="flaire()">${ic('compass')}Flair<em>${R.flair}</em></button>` : ''}${S.niveau(N, 'thermos') ? `<button class="outil" ${R.thermos ? '' : 'disabled'} onclick="boit()">${ic('coffee')}Thermos</button>` : ''}</div>
     <button class="coin mini" aria-label="Ouvrir le cabas" onclick="ouvreSac()">${miniSac()}<span class="lg">${ic('tote')}${S.valeurSac(N, R.sac)} KR</span></button>
@@ -361,6 +364,12 @@ function nuit() {
   fenetre(`${ic('megaphone')}<p>${lignes(D.fermeture)}</p><button class="btn j" onclick="terminer()">${ic('car-profile')}Rejoindre le parking</button>${resteAFaire() ? '<button class="btn" onclick="ferme()">Encore deux secondes</button>' : ''}`, 'nuit');
   ambiance();
 }
+// Partir avant la fin des Pas (demande d'Élise) : proposé quand le cabas est plein, toujours possible depuis le cabas et les réglages.
+function finir() {
+  const v = S.valeurSac(N, R.sac);
+  fenetre(`<div class="fen">${croix}<h2>Finir la visite ?</h2><p>${v ? `Le cabas part à la vente pour <strong>${v} KR</strong>.` : 'Le cabas ne contient rien à vendre.'}${R.pas > 0 ? `<br>Il vous reste ${R.pas} Pas, ils seront perdus.` : ''}</p>${S.dansSac(R, 'bouji') ? '<p style="color:var(--rouge);font-weight:700">Vous avez la BOUJÏ !<br>Sans passer par les caisses, elle est perdue.</p>' : ''}
+  <button class="btn j" onclick="terminer()">${ic('car-profile')}Rejoindre le parking</button><button class="btn" onclick="ferme()">Continuer la visite</button></div>`);
+}
 function terminer() { const b = S.terminer(N, R, false); R = null; finVisite(); ticket(b); }
 function sortir() {
   const b = S.terminer(N, R, true); R = null; finVisite(); SON.bip(); setTimeout(SON.gagne, 300);
@@ -394,7 +403,7 @@ function dessineSac() {
   // Contenu du cabas, le plus récent en haut ; l'objet par terre qu'on a choisi passe devant.
   const haut = $('liste') ? $('liste').scrollTop : 0, ligne = (p, k) => `<div class="un ${p === o ? 'sel' : ''} ${k === 't' ? 'sol1' : ''}"><button class="lg1" data-s="${k}"><img src="${img(p.id)}" alt=""><span><b>${D.objets[p.id].nom}</b>${k === 't' ? '<small>Par terre' + (p.q ? ', ' + NOMQ(p) : '') + '</small>' : p.q ? '<small>' + NOMQ(p) + '</small>' : ''}</span><span class="px">${p.id === 'bouji' ? 'Inestimable' : S.revente(N, sac, p).prix + ' KR'}</span></button>${p === o ? det : ''}</div>`;
   const liste = (o && !dans ? ligne(o, 't') : '') + sac.objets.map((p, i) => [p, i]).sort((a, b) => (b[0].n || 0) - (a[0].n || 0) || b[1] - a[1]).map(([p, i]) => ligne(p, i)).join('') + (o ? '' : `<small>${sac.objets.length ? '' : 'Cabas vide.<br>'}Glissez un objet pour le ranger, touchez-le deux fois pour le tourner.<br>Ce qui reste par terre est perdu en changeant d'étage.</small>`);
-  $('sac').innerHTML = `<div class="top"><div class="t ti" style="text-align:left;padding-left:6px">Le cabas bleu<small>${sac.w} × ${sac.h} cases, ${S.valeurSac(N, sac)} KR dedans</small></div><button class="btn j" id="bFer" style="min-height:40px">${ic('check')}C'est rangé</button></div>
+  $('sac').innerHTML = `<div class="top"><div class="t ti" style="text-align:left;padding-left:6px">Le cabas bleu<small>${sac.w} × ${sac.h} cases, ${S.valeurSac(N, sac)} KR</small></div><button class="ib part" aria-label="Finir la visite" onclick="finir()">${ic('car-profile')}Finir</button><button class="btn j" id="bFer" style="min-height:40px">${ic('check')}C'est rangé</button></div>
   <div class="corps"><div class="grille" id="gr" style="width:${sac.w * C + 8}px;height:${sac.h * C + 8}px">${cases}${sac.objets.map((p, i) => piece(p, C, 0, { at: `data-s="${i}"`, cls: (p === sel ? 'sel ' : '') + (S.revente(N, sac, p).bonus.includes('vis') ? 'x2' : '') })).join('')}</div>
   <div class="terre" id="terre"><small>Par terre</small>${objetsLa().map((p, i) => piece(p, c2, 0, { at: `data-t="${i}"`, cls: p === sel ? 'sel' : '' })).join('') || '<span style="color:#d6e8fa">Rien. Glissez ici ce que vous abandonnez.</span>'}</div><div class="liste" id="liste">${liste}</div></div>`;
   const li = $('liste'), un = li.querySelector('.un.sel'); li.scrollTop = haut; if (un) { const a = un.offsetTop, z = a + un.offsetHeight; if (z > li.scrollTop + li.clientHeight) li.scrollTop = z - li.clientHeight; if (a < li.scrollTop) li.scrollTop = a; }
