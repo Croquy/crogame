@@ -4,10 +4,10 @@ Page : `jeux/skan-dal.html` (affichage) · règles : `jeux/skan-dal.js` (sans af
 Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'exploration et de rangement : trouver la BOUJÏ à l'étage 5 d'un magasin de meubles sans fin, puis passer les caisses de l'étage 6.
 
 ## Règles
-- Une porte neuve coûte 1 Pas, une salle déjà vue rien. **La porte par où l'on arrive est dans le dos, on ne la reprend jamais** (décidé par Élise) : trois portes au plus (gauche, en face, à droite), relatives au sens
+- On avance avec des flèches (les portes du document ont été retirées, Élise n'aimait pas). Une salle neuve coûte 1 Pas, une salle déjà vue rien. **La salle d'où l'on vient est dans le dos, on n'y retourne jamais directement** (décidé par Élise) : trois flèches au plus (gauche, tout droit, droite), relatives au sens
   de la marche (`E.face`). À l'entrée, le dos est au mur extérieur. La carte garde le nord en haut, la flèche montre le regard.
 - Les Pas ne se rechargent pas d'un étage à l'autre (`escalator: 0`). Cafétéria +2, BOULÈT +2, HØT-DOG +3, thermos +3.
-- À 0 Pas : plus de porte neuve, mais on peut finir de ranger, repasser par des salles vues, descendre, manger. S'il ne reste rien à faire, les néons s'éteignent tout seuls. Tout le cabas est vendu, quelle que soit la fin.
+- À 0 Pas : plus de salle neuve, mais on peut finir de ranger, repasser par des salles vues, descendre, manger. S'il ne reste rien à faire, les néons s'éteignent tout seuls. Tout le cabas est vendu, quelle que soit la fin.
 - Cabas de 2×2 à 4×4, rotation par quart de tour. Ce qui reste par terre est perdu en changeant d'étage.
 - Qualités (Expo, Vis Manquantes, Dorée), BOÎT-DE-VIS (×2 sur un meuble de 4 cases ou plus qui la touche par un côté, une seule fois par meuble), PLÄNT (+15 KR par étage), RÄDIO (+1 Pas par piège).
 - « Comme Neuf » double les 4 cases et plus. Une charge de flair tient jusqu'au but en cours (escalator, BOUJÏ ou caisses) : trois charges = exactement le rush final.
@@ -23,6 +23,7 @@ Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'ex
 Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera sans doute un peu plus long. Pour raccourcir, monter `escalator` (Pas rendus à chaque étage) : +1 donne 24 visites, +2 en donne 20.
 
 ## Affichage
+- Flèches : jaune avec le prix = salle neuve, bleu pâle « Vu » = déjà visitée et gratuite, verte = celle du flair (les autres pâlissent), grise = plus de Pas. Double contour, ombre et léger mouvement, car le décor de l'étage 1 a déjà des flèches jaunes au sol.
 - D'après la maquette « Cartoon Catalogue » d'Élise. Palette bleu, jaune, traits noirs : voulue pour ce jeu, à la place de la charte.
 - Toucher un objet ou le mini cabas ouvre le cabas en plein écran : glisser pour ranger, toucher une deuxième fois (ou « Tourner », ou R) pour tourner, glisser sur « Par terre » pour jeter. « Prendre » trouve une place tout seul.
 - Le zoom du mode « site pour ordinateur » est compensé dans le glisser-déposer par `ech()`.
