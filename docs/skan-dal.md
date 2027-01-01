@@ -11,6 +11,7 @@ Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'ex
 - **Jamais deux objets au même prix** (Élise : « sinon pourquoi choisir ? ») : `S.tarifer` fixe le prix à la découverte, à 12 % près, et l'écarte de ceux du cabas et des salles vues de l'étage. Seule la boîte de vis peut recréer une égalité, puisqu'elle dépend du rangement.
 - Un meuble abîmé de 4 cases ou plus vaut 50 % et non 35 % (`gros`), sinon il ne valait jamais sa place.
 - La toute première salle d'une visite contient toujours un objet de 2 cases au plus, jamais à manger (`objetDepart`, demande d'Élise).
+- « Finir la visite » (demande d'Élise) : à côté du compteur de Pas dès que toutes les cases sont prises, et toujours dans l'écran du cabas et les réglages. Confirmation, avec avertissement si la BOUJÏ serait perdue.
 - Cabas de 2×2 à 4×4, rotation par quart de tour. Ce qui reste par terre est perdu en changeant d'étage.
 - Un état doit avoir du sens pour l'objet (Élise : « un mug a pas de vis ») : `abime` donne à chaque objet sans vis son nom et sa blague (Bord Ébréché, Décousu…), `expo` remplace la blague du feutre. Même prix pour tous.
 - Qualités (Expo, Vis Manquantes, Dorée), BOÎT-DE-VIS (×2 sur un meuble de 4 cases ou plus qui la touche par un côté, une seule fois par meuble), PLÄNT (+15 KR par étage), RÄDIO (+1 Pas par piège).

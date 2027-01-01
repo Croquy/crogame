@@ -94,3 +94,7 @@ test('arbre : les achats d\'avant le nouveau découpage sont gardés', () => {
   const N = vieux({ postit: 3, badge: 1 }); assert.deepEqual(N.am, { badge: 1, plan: 2, postit: 1 }); assert.equal(N.kr, 12); assert.deepEqual(S.migrer(N).am, N.am);
   N.kr = 9999; assert.ok(S.acheter(N, 'badge'), 'une amélioration déjà commencée continue sans son prérequis');
 });
+
+test('cabas plein : toutes les cases prises, pas une de moins', () => {
+  const s = { w: 2, h: 2, objets: [{ id: 'tapis', rot: 0, x: 0, y: 0 }, { id: 'mugg', rot: 0, x: 0, y: 1 }] }; assert.ok(!S.plein(s)); s.objets.push({ id: 'krayon', rot: 0, x: 1, y: 1 }); assert.ok(S.plein(s));
+});

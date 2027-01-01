@@ -43,6 +43,7 @@
     return null;
   };
   S.rentreraJamais = (sac, o) => !S.place({ w: sac.w, h: sac.h, objets: [] }, o);
+  S.plein = sac => sac.objets.reduce((n, o) => n + S.cases(o).length, 0) >= sac.w * sac.h;
   S.dansSac = (R, id) => R.sac.objets.some(o => o.id === id);
 
   /* ---------- Prix ---------- */
