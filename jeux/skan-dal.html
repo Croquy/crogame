@@ -13,12 +13,12 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.11.0"></script>
-<script src="skan-dal-affiches.js?v=0.11.0"></script>
-<script src="skan-dal.js?v=0.11.0"></script>
+<script src="skan-dal-donnees.js?v=0.12.0"></script>
+<script src="skan-dal-affiches.js?v=0.12.0"></script>
+<script src="skan-dal.js?v=0.12.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -294,8 +294,16 @@ function aide() {
 function reglages() {
   const b = (id, t, v) => `<button class="btn" id="${id}">${t} : ${v ? 'oui' : 'non'}</button>`;
   fenetre(`<div class="fen">${croix}<h2>Réglages</h2>${b('rSon', 'Bruitages', regl.son.val)}${b('rMus', 'Musique', musiqueR.val)}${b('rVib', 'Vibration', regl.vibration.val)}<button class="btn" id="rEco"></button>
-  ${R ? `<button class="btn b" onclick="finir()">${ic('car-profile')}Finir la visite</button>` : ''}<p style="color:var(--gris);font-size:12px;text-align:center">Musique du parking : « House In a Forest » de HorrorPen, <a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener" style="color:var(--bleu)">CC BY 3.0</a>, volume ajusté. Dans les rayons : « Lofi hip hop » d'omfgdude.<br>SKÅN-DAL ${VERSION} (prototype)</p></div>`);
+  ${R ? `<button class="btn b" onclick="finir()">${ic('car-profile')}Finir la visite</button>` : ''}<button class="btn" id="rZero" style="color:var(--rouge)" onclick="remiseAZero()">${ic('trash')}Réinitialiser</button><p style="color:var(--gris);font-size:12px;text-align:center">Musique du parking : « House In a Forest » de HorrorPen, <a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener" style="color:var(--bleu)">CC BY 3.0</a>, volume ajusté. Dans les rayons : « Lofi hip hop » d'omfgdude.<br>SKÅN-DAL ${VERSION} (prototype)</p></div>`);
   $('rSon').onclick = () => { regl.son.bascule(); prepareSons(); reglages(); SON.bip(); }; $('rMus').onclick = () => { musiqueR.bascule(); radio(); reglages(); }; $('rVib').onclick = () => { regl.vibration.bascule(); Jeu.vibre(20); reglages(); }; Jeu.boutonEco($('rEco'));
+}
+
+// Recommencer de zéro (demande d'Élise). Le stockage est partagé avec les autres jeux et My Tools : on ne réécrit que la clé `skanDal`, les réglages restent.
+function remiseAZero() {
+  const n = Object.values(N.am).reduce((a, b) => a + b, 0);
+  fenetre(`<div class="fen">${croix}<h2>Tout recommencer ?</h2><p>Vous perdez définitivement :<br><strong>${N.kr} KR</strong>, ${n ? `<strong>${pl(n, 'niveau')}</strong> d'améliorations` : 'aucune amélioration'}${N.visites ? ` et ${pl(N.visites, 'visite')} au compteur` : ''}.${R ? '<br>La visite en cours et son cabas aussi.' : ''}</p><p>Vos réglages de son, de musique et de vibration sont gardés.</p>
+  <button class="btn j" onclick="reglages()">Non, je garde ma partie</button><button class="btn" id="rOui" style="background:var(--rouge);color:#fff">${ic('trash')}Oui, tout effacer</button></div>`);
+  $('rOui').onclick = () => { N = S.nouvelle(); R = null; depart = 0; am = 'semelles'; sel = null; finVisite(); ferme(); dit('Nouvelle partie. Bon courage.'); };
 }
 
 /* ---------- Le magasin ---------- */
