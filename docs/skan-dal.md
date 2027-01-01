@@ -40,6 +40,7 @@ Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera s
 - D'après la maquette « Cartoon Catalogue » d'Élise. Palette bleu, jaune, traits noirs : voulue pour ce jeu, à la place de la charte.
 - Toucher un objet le range tout seul (en le tournant s'il le faut, sans déplacer les autres) ; le cabas ne s'ouvre que s'il n'y a plus de place (règle d'Élise, 01/01/2027). Une petite fiche (`carton()`) montre son nom, son état, son prix
   et sa blague pendant 4,5 s, sans bloquer. Un objet trop gros même pour un cabas vide n'ouvre rien, la fiche le dit.
+- Couleur de valeur, la même partout (variables `--q-*` : étiquette au sol, grille, liste, fiche) : or vif = Dorée, bleu = normal, gris = Expo, rouge corail = abîmé, rose = BOUJÏ. La sélection est un contour blanc, jamais un changement de fond. Le prix réel est écrit sur chaque objet de la grille (demandes d'Élise).
 - Écran du cabas : sous la grille, la liste du contenu (dessin, nom, état, prix), le plus récent en haut (`o.n`), défilante ; la ligne touchée se déplie avec la blague et les boutons (demande d'Élise, à la place du grand cadre vide).
 - Toucher le mini cabas l'ouvre en plein écran : glisser pour ranger, toucher une deuxième fois (ou « Tourner », ou R) pour tourner, glisser sur « Par terre » pour jeter. « Prendre » trouve une place tout seul.
 - Le zoom du mode « site pour ordinateur » est compensé dans le glisser-déposer par `ech()`.
