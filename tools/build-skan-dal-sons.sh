@@ -25,3 +25,14 @@ fait jette $C/slam_03.ogg 0.5 -6;  fait tourne $C/switch_01.ogg 0.2 -12;  fait m
 fait piege $C/spring_01.ogg 1.1 -5;  fait cafe $C/dishes_04.ogg 0.6 -7;  fait neon $C/switch_02.ogg 0.3 -6
 fait achat $M/Money/Money_24.wav 0.5 -6 6;  fait cloche $C/bell_02.ogg 0.5 -9;  fait vente snd_purchase_0.wav 2 -6 9
 ls -l "$OUT"
+
+# Musiques (facultatif : seulement si les deux originaux sont dans le dossier). Stéréo, même niveau sonore.
+#   lofihiphop.ogg         https://opengameart.org/content/lofi-hip-hop (omfgdude, CC0)
+#   house-in-a-forest.ogg  https://opengameart.org/content/loop-house-in-a-forest (HorrorPen, CC-BY 3.0 : crédit affiché dans les réglages du jeu)
+# « Lofi hip hop » n'est pas une boucle : mesures de 4 s, premier temps à 0,29 s, dernière note à 142,2 s. On reprend au temps fort suivant (144,01 s) et on pose la fin de la dernière note sur le début.
+if [ -f "$S/lofihiphop.ogg" ] && [ -f "$S/house-in-a-forest.ogg" ]; then
+  P=144.01
+  ffmpeg -v error -y -i "$S/lofihiphop.ogg" -filter_complex "[0:a]aresample=48000,asplit[a][b];[a]atrim=0:$P,asetpts=N/SR/TB[x];[b]atrim=$P,asetpts=N/SR/TB[y];[x][y]amix=inputs=2:duration=first:normalize=0,volume=2.9dB,alimiter=limit=0.9:level=0" -ac 2 -map_metadata -1 -c:a libopus -b:a 64k "$OUT/musique-rayons.ogg"
+  N="$(ffmpeg -hide_banner -i "$S/house-in-a-forest.ogg" -af ebur128 -f null - 2>&1 | grep -E '^ +I:' | tail -1 | grep -oE '\-[0-9.]+')"
+  ffmpeg -v error -y -i "$S/house-in-a-forest.ogg" -map 0:a -af "aresample=48000,volume=$(python3 -c "print(-20-($N))")dB,alimiter=limit=0.9:level=0" -ac 2 -map_metadata -1 -c:a libopus -b:a 64k "$OUT/musique-parking.ogg"
+fi

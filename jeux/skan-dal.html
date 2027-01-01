@@ -13,11 +13,11 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.2.0"></script>
-<script src="skan-dal.js?v=0.2.0"></script>
+<script src="skan-dal-donnees.js?v=0.3.0"></script>
+<script src="skan-dal.js?v=0.3.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -217,13 +217,25 @@ const SON = {
   gagne: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => bip(f, .22, 'triangle', i * .13))
 };
 const AIR = [392, 0, 494, 587, 0, 494, 440, 0, 392, 0, 330, 392, 440, 0, 0, 0, 349, 0, 440, 523, 0, 440, 392, 0, 349, 0, 294, 349, 392, 0, 0, 0];   // bossa d'ascenseur de la RÄDIO-SKÅN
-function radio() { const on = R && musiqueR.val && S.dansSac(R, 'radio_magasin') && !document.hidden; if (on && !radioT) radioT = setInterval(() => { if (document.hidden) return; const f = AIR[radioN++ % AIR.length]; if (f) bip(f, .3, 'sine', 0, .035, 1); if (radioN % 4 === 1) bip(98, .2, 'sine', 0, .05, 1); }, 210); else if (!on && radioT) { clearInterval(radioT); radioT = 0; } }
+// Musique de fond : un morceau dans les rayons, un autre sur le parking, en fondu. Silence quand les néons s'éteignent, et la RÄDIO-SKÅN prend la place.
+const morceaux = {}; let fond = null;
+function ambiance() {
+  const veut = !musiqueR.val || document.hidden || document.querySelector('#fen .nuit') || radioT ? null : R ? 'rayons' : 'parking';
+  if (fond && fond.n !== veut) { const f = fond, t = ac.currentTime; fond = null; f.g.gain.cancelScheduledValues(t); f.g.gain.setValueAtTime(f.g.gain.value, t); f.g.gain.linearRampToValueAtTime(0, t + .7); f.s.stop(t + .75); }
+  if (!veut || fond || !navigator.userActivation || !navigator.userActivation.hasBeenActive || !audio()) return;
+  const b = morceaux[veut];
+  if (!b) { morceaux[veut] = 'charge'; fetch('son/skan-dal/musique-' + veut + '.ogg').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(x => ac.decodeAudioData(x)).then(x => { morceaux[veut] = x; ambiance(); }).catch(() => { delete morceaux[veut]; }); return; }
+  if (b === 'charge') return;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(.45, ac.currentTime + 1); s.connect(g).connect(ac.destination); s.start(); fond = { n: veut, s, g };
+}
+addEventListener('click', () => { if (!fond) ambiance(); });
+function radio() { const on = R && musiqueR.val && S.dansSac(R, 'radio_magasin') && !document.hidden; if (on && !radioT) radioT = setInterval(() => { if (document.hidden) return; const f = AIR[radioN++ % AIR.length]; if (f) bip(f, .3, 'sine', 0, .035, 1); if (radioN % 4 === 1) bip(98, .2, 'sine', 0, .05, 1); }, 210); else if (!on && radioT) { clearInterval(radioT); radioT = 0; } ambiance(); }
 
 /* ---------- Petits messages ---------- */
 let toastT; function dit(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1900); }
 function flotte(t, c) { const e = document.createElement('div'); e.className = 'flot'; e.textContent = t; if (c) e.style.color = c; $('scene').appendChild(e); setTimeout(() => e.remove(), 1300); }
 function fenetre(html, cls) { $('fen').innerHTML = `<div class="voile ${cls || ''}">${html}</div>`; }
-const ferme = () => { $('fen').innerHTML = ''; };
+const ferme = () => { $('fen').innerHTML = ''; ambiance(); };
 const croix = `<button class="croix" aria-label="Fermer" onclick="ferme()">${ic('x')}</button>`;
 function aide() {
   N.vus.aide = 1; save();
@@ -236,8 +248,8 @@ function aide() {
 }
 function reglages() {
   const b = (id, t, v) => `<button class="btn" id="${id}">${t} : ${v ? 'oui' : 'non'}</button>`;
-  fenetre(`<div class="fen">${croix}<h2>Réglages</h2>${b('rSon', 'Bruitages', regl.son.val)}${b('rMus', 'Musique (la RÄDIO-SKÅN)', musiqueR.val)}${b('rVib', 'Vibration', regl.vibration.val)}<button class="btn" id="rEco"></button>
-  ${R ? `<button class="btn b" onclick="terminer()">${ic('car-profile')}Rentrer au parking maintenant</button>` : ''}<p style="color:var(--gris);font-size:12px;text-align:center">SKÅN-DAL ${VERSION} (prototype)</p></div>`);
+  fenetre(`<div class="fen">${croix}<h2>Réglages</h2>${b('rSon', 'Bruitages', regl.son.val)}${b('rMus', 'Musique', musiqueR.val)}${b('rVib', 'Vibration', regl.vibration.val)}<button class="btn" id="rEco"></button>
+  ${R ? `<button class="btn b" onclick="terminer()">${ic('car-profile')}Rentrer au parking maintenant</button>` : ''}<p style="color:var(--gris);font-size:12px;text-align:center">Musique du parking : « House In a Forest » de HorrorPen, <a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener" style="color:var(--bleu)">CC BY 3.0</a>, volume ajusté. Dans les rayons : « Lofi hip hop » d'omfgdude.<br>SKÅN-DAL ${VERSION} (prototype)</p></div>`);
   $('rSon').onclick = () => { regl.son.bascule(); prepareSons(); reglages(); SON.bip(); }; $('rMus').onclick = () => { musiqueR.bascule(); radio(); reglages(); }; $('rVib').onclick = () => { regl.vibration.bascule(); Jeu.vibre(20); reglages(); }; Jeu.boutonEco($('rEco'));
 }
 
@@ -303,6 +315,7 @@ function lueur(e) { if (!R || !R.noir) return; const r = $('scene').getBoundingC
 function nuit() {
   SON.neon(); SON.annonce();
   fenetre(`${ic('megaphone')}<p>« ${D.fermeture} »</p><button class="btn j" onclick="terminer()">${ic('car-profile')}Rejoindre le parking</button>${resteAFaire() ? '<button class="btn" onclick="ferme()">Encore deux secondes</button>' : ''}`, 'nuit');
+  ambiance();
 }
 function terminer() { const b = S.terminer(N, R, false); R = null; finVisite(); ticket(b); }
 function sortir() {
@@ -416,7 +429,7 @@ function parking() {
   if ($('bAch')) $('bAch').onclick = () => { if (S.acheter(N, am)) { if (am === 'badge') depart = S.departs(N).pop(); SON.achat(); Jeu.vibre(12); save(); parking(); } };
   $('bEnt').onclick = () => { R = S.commencer(N, depart); SON.escalator(); save(); montre(); if (!N.vus.aide) aide(); };
 }
-function montre() { $('parking').hidden = !!R; $('magasin').hidden = !R; if (R) { dessine(true); verifieFin(); } else parking(); }
+function montre() { $('parking').hidden = !!R; $('magasin').hidden = !R; if (R) { dessine(true); verifieFin(); } else parking(); radio(); }
 document.addEventListener('visibilitychange', radio);
 /* Les dessins de l'étage et du cabas sont chargés d'avance, pour qu'aucune salle n'ouvre sur un fond vide. */
 addEventListener('load', () => D.etages.forEach(e => { new Image().src = 'img/skan-dal/fond-' + e.fond + '.webp'; }));
