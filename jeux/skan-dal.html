@@ -13,12 +13,12 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.8.0"></script>
-<script src="skan-dal-affiches.js?v=0.8.0"></script>
-<script src="skan-dal.js?v=0.8.0"></script>
+<script src="skan-dal-donnees.js?v=0.9.0"></script>
+<script src="skan-dal-affiches.js?v=0.9.0"></script>
+<script src="skan-dal.js?v=0.9.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -26,7 +26,7 @@ Jeu.antiZoom('button');
 @font-face{font-family:Patrick;src:url(../fonts/patrick-hand-latin-400-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
-:root{--bleu:#0058a3;--bleu2:#2272bd;--nuit:#0b2140;--jaune:#ffdb00;--encre:#111;--papier:#fffdf4;--gris:#5c6470;--rouge:#d32f2f;--vert:#2e7d32;--trait:3px solid var(--encre)}
+:root{--bleu:#0058a3;--bleu2:#2272bd;--nuit:#0b2140;--jaune:#ffdb00;--encre:#111;--papier:#fffdf4;--gris:#5c6470;--rouge:#d32f2f;--vert:#2e7d32;--q-normal:#c4e2ff;--q-expo:#98a5b3;--q-incomplet:#ff8f70;--q-or:#ffc800;--q-quete:#ff9fd6;--trait:3px solid var(--encre)}
 *{box-sizing:border-box;margin:0;min-width:0;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--nuit);overflow:hidden;color:var(--encre);font:600 14px/1.35 Quicksand,'Segoe UI',system-ui,sans-serif}
 h1,h2,h3,.ti{font-family:Lilita,Quicksand,sans-serif;font-weight:400;letter-spacing:.02em}
@@ -92,8 +92,8 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .obj{pointer-events:auto;position:relative;display:flex;flex-direction:column;align-items:center;min-width:86px;animation:pose .35s backwards}
 @keyframes pose{from{transform:translateY(-26px) scale(.8);opacity:0}}
 .obj img{height:96px;max-width:138px;object-fit:contain;filter:drop-shadow(0 5px 2px rgba(0,0,0,.35))}
-.obj .et{margin-top:-9px;background:var(--jaune);border:2.5px solid var(--encre);border-radius:6px;padding:2px 8px 3px;font:400 14px/1.1 Lilita,sans-serif;transform:rotate(-3deg);text-align:center}
-.obj .et small{display:block;font:700 12px/1.1 Quicksand,sans-serif}.obj .et.or{background:#fff3a3;box-shadow:0 0 0 3px #e0a800}.obj .et.expo{background:#dbe7f2}.obj .et.incomplet{background:#fff;border-style:dashed}
+.obj .et{margin-top:-9px;background:var(--q-normal);border:2.5px solid var(--encre);border-radius:6px;padding:2px 8px 3px;font:400 14px/1.1 Lilita,sans-serif;transform:rotate(-3deg);text-align:center}
+.obj .et small{display:block;font:700 12px/1.1 Quicksand,sans-serif}.obj .et.or{background:var(--q-or);box-shadow:0 0 0 3px #fff,0 0 12px 5px var(--q-or)}.obj .et.expo{background:var(--q-expo)}.obj .et.incomplet{background:var(--q-incomplet)}.obj .et.quete{background:var(--q-quete)}
 .obj.petit img{height:66px;max-width:84px}.obj.petit{min-width:74px}.obj.petit .et{font-size:12px;padding:1px 6px 2px}
 .special{pointer-events:auto;font-size:17px;min-height:54px;margin-bottom:6px}
 .coin{position:absolute;bottom:max(8px,env(safe-area-inset-bottom));z-index:4}
@@ -114,7 +114,7 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .note{position:absolute;z-index:6;bottom:104px;right:30px;color:#fff;font-size:20px;pointer-events:none;animation:note 2.4s infinite linear;filter:drop-shadow(0 0 2px #000)}@keyframes note{from{opacity:0;transform:none}20%{opacity:1}to{opacity:0;transform:translate(-26px,-70px) rotate(-18deg)}}
 
 .prise{position:absolute;z-index:8;left:8px;right:118px;bottom:max(8px,env(safe-area-inset-bottom));background:var(--papier);border:var(--trait);border-radius:14px;box-shadow:4px 4px 0 var(--bleu);padding:7px 11px 8px;pointer-events:none;font-size:13.5px;line-height:1.28;animation:entre .2s}
-.prise .l1{display:flex;gap:8px;align-items:baseline}.prise b{font:400 18px/1.15 Lilita,sans-serif}.prise .l1 span{margin-left:auto;font:400 17px/1.15 Lilita,sans-serif;color:var(--bleu);white-space:nowrap}.prise em{font-style:normal;font-weight:700;color:var(--bleu)}.prise.or{background:#fff3a3}
+.prise .l1{display:flex;gap:8px;align-items:baseline}.prise b{font:400 18px/1.15 Lilita,sans-serif}.prise .l1 span{margin-left:auto;font:400 17px/1.15 Lilita,sans-serif;color:var(--bleu);white-space:nowrap}.prise em{font-style:normal;font-weight:700;color:var(--bleu)}.prise:before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;border-radius:10px 0 0 10px;background:var(--q-normal);border-right:2px solid var(--encre)}.prise{padding-left:20px}.prise.or:before{background:var(--q-or)}.prise.expo:before{background:var(--q-expo)}.prise.incomplet:before{background:var(--q-incomplet)}.prise.quete:before{background:var(--q-quete)}
 
 /* ---------- Le cabas en grand ---------- */
 .sac{z-index:20;background:linear-gradient(#0a65b6,#004a8a);color:#fff}
@@ -123,20 +123,22 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .grille .c{position:absolute;border:1.5px dashed rgba(255,255,255,.28);border-radius:8px}
 .grille .ok{position:absolute;background:rgba(120,235,120,.65);border-radius:6px;pointer-events:none}.grille .non{position:absolute;background:rgba(255,90,70,.6);border-radius:6px;pointer-events:none}
 .pc{position:absolute;touch-action:none}.pc *{touch-action:none}
-.pc .k{position:absolute;background:#dcebfa;border:0 solid var(--encre)}
-.pc.expo .k{background:#c3ccd6}.pc.incomplet .k{background:#f3ead9}.pc.or .k{background:#ffe27a}.pc.quete .k{background:#ffe0ef}
+.pc .k{position:absolute;background:var(--q-normal);border:0 solid var(--encre)}
+.pc.expo .k{background:var(--q-expo)}.pc.incomplet .k{background:var(--q-incomplet)}.pc.or .k{background:var(--q-or)}.pc.quete .k{background:var(--q-quete)}
+.pc .prix{position:absolute;transform:translate(-100%,-100%);background:#fff;border:2px solid var(--encre);border-radius:7px;padding:0 4px 1px;font:400 13px/1.15 Lilita,sans-serif;white-space:nowrap;color:var(--encre)}.terre .pc .prix{left:50%!important;top:100%!important;transform:translate(-50%,-35%);font-size:12.5px}
 .pc img{position:absolute;object-fit:contain;padding:5px;filter:drop-shadow(0 2px 1px rgba(0,0,0,.3))}
-.pc.sel{z-index:3;filter:drop-shadow(0 0 0 #fff) drop-shadow(0 0 6px var(--jaune))}.pc.sel .k{background:#fff8c4}
-.pc.x2:after{content:"×2";position:absolute;right:3px;top:3px;background:var(--rouge);color:#fff;border:2px solid var(--encre);border-radius:8px;padding:0 5px;font:400 13px/1.3 Lilita,sans-serif}
+/* Choisi : contour blanc épais qui suit la forme, le fond garde sa couleur de valeur. */
+.pc.sel{z-index:3;transform:scale(1.05);filter:drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 4px 5px rgba(0,0,0,.6))}
+.pc .dessin{position:absolute;pointer-events:none}.pc .fois{position:absolute;top:3px;transform:translateX(-100%);background:var(--rouge);color:#fff;border:2px solid var(--encre);border-radius:8px;padding:0 5px;font:400 13px/1.3 Lilita,sans-serif}
 .pc.vole{position:absolute;z-index:40;opacity:.92;pointer-events:none}.pc.cache{opacity:.25}
 .terre{width:100%;flex:none;min-height:104px;border:2px dashed rgba(255,255,255,.55);border-radius:12px;background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;padding:20px 8px 8px;position:relative;touch-action:none}
 .terre>small{position:absolute;left:10px;top:3px;font-weight:700;color:#d6e8fa}.terre .pc{position:relative;flex:none}.terre.vise{background:rgba(255,219,0,.28)}
 /* Liste du contenu : une ligne par objet, celle qu'on touche se déplie (état, blague, boutons). */
 .liste{width:100%;flex:1;min-height:0;background:var(--papier);color:var(--encre);border:var(--trait);border-radius:14px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;position:relative}.liste *{touch-action:pan-y}
 .liste>small{display:block;padding:6px 12px 5px;color:var(--gris);font-size:12.5px;line-height:1.25}
-.lg1{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:3px 12px 3px 8px;text-align:left}.lg1 img{width:38px;height:36px;object-fit:contain;flex:none}
+.lg1{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:3px 12px 3px 8px;text-align:left}.lg1 img{width:40px;height:36px;object-fit:contain;flex:none;padding:2px;border:2px solid var(--encre);border-radius:8px;background:var(--q-normal)}.lg1 img.expo{background:var(--q-expo)}.lg1 img.incomplet{background:var(--q-incomplet)}.lg1 img.or{background:var(--q-or)}.lg1 img.quete{background:var(--q-quete)}
 .lg1 b{font:400 17px/1.1 Lilita,sans-serif;display:block}.lg1 small{font-size:12.5px;line-height:1.15;color:var(--bleu);font-weight:700;display:block}.lg1 .px{margin-left:auto;font:400 18px/1 Lilita,sans-serif;color:var(--bleu);white-space:nowrap}
-.un{border-top:1.5px solid #e2dac0}.un:first-child{border:0}.un.sel{background:#fff3a3}.un.sol1{background:#dbe7f2}
+.un{border-top:1.5px solid #e2dac0}.un:first-child{border:0}.un.sel{background:#fff;box-shadow:inset 6px 0 0 var(--bleu)}.un.sol1{background:#dbe7f2}
 .un .det2{padding:0 12px 9px 12px;font-size:14px;line-height:1.3}.det2 em{font-style:normal;color:var(--bleu);font-weight:700}.det2 .rang{margin-top:7px}
 .rang{display:flex;gap:8px;flex-wrap:wrap}.rang .btn{flex:1;padding:4px 8px;min-width:88px}
 
@@ -166,6 +168,7 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .fen{position:relative;width:100%;max-width:370px;max-height:100%;overflow-y:auto;touch-action:pan-y;background:var(--papier);border:var(--trait);border-radius:18px;box-shadow:6px 6px 0 var(--bleu);padding:18px;display:flex;flex-direction:column;gap:11px;animation:entre .2s}
 .fen *{touch-action:pan-y}.fen h2{font-size:23px;line-height:1.1;padding-right:34px}.fen .croix{position:absolute;right:8px;top:8px;width:42px;height:42px;display:flex;align-items:center;justify-content:center}.croix svg{width:22px;height:22px}
 .fen ul{padding-left:0;list-style:none;display:flex;flex-direction:column;gap:9px}.fen li{display:flex;gap:10px;align-items:flex-start}.fen li svg{width:24px;height:24px;color:var(--bleu);flex:none}
+.pu{display:inline-block;border:2px solid var(--encre);border-radius:7px;padding:0 6px;margin:2px 0;font-size:13px;line-height:1.35}
 .ticket{font-weight:700;font-size:14px}.ticket div{display:flex;gap:8px;padding:5px 0;border-bottom:1.5px dashed #b9b29a}.ticket div span:last-child{margin-left:auto;white-space:nowrap}.ticket small{display:block;color:var(--gris);font-weight:600}.ticket .tot{font:400 23px/1.2 Lilita,sans-serif;border:0;padding-top:9px}
 .nuit{background:#000;flex-direction:column;gap:22px;color:#fff;text-align:center;padding:28px;animation:eteint 1.5s}
 @keyframes eteint{0%{background:rgba(0,0,0,.1)}12%{background:#000}20%{background:rgba(0,0,0,.2)}34%{background:#000}42%{background:rgba(0,0,0,.35)}60%{background:#000}}
@@ -274,6 +277,7 @@ function aide() {
   fenetre(`<div class="fen">${croix}<h2>Trouver une bougie. Sortir.</h2><ul>
   <li>${ic('footprints')}<span>Suivez les flèches.<br>Une salle neuve coûte 1 Pas, une salle déjà vue est gratuite.<br>On ne fait jamais demi-tour : la salle d'où vous venez est dans votre dos.</span></li>
   <li>${ic('tote')}<span>Touchez un objet : il se range tout seul.<br>S'il n'y a plus de place, le cabas s'ouvre pour tasser.<br>Touchez le cabas quand vous voulez, pour ranger ou manger.</span></li>
+  <li>${ic('tag')}<span>La couleur dit l'état : <b class="pu" style="background:var(--q-or)">Édition Dorée</b> <b class="pu" style="background:var(--q-normal)">normal</b> <b class="pu" style="background:var(--q-expo)">Modèle d'Expo</b> <b class="pu" style="background:var(--q-incomplet)">abîmé</b></span></li>
   <li>${ic('coins')}<span>À 0 Pas, le magasin ferme.<br>Tout le cabas est revendu sur le parking, et les couronnes paient des améliorations.</span></li>
   <li>${ic('flame')}<span>La BOUJÏ est à l'étage 5.<br>Les caisses sont à l'étage 6.</span></li></ul>
   <button class="btn j" onclick="ferme()">Compris</button></div>`);
@@ -316,7 +320,7 @@ function dessine(anim) {
   const effet = s.t === 'piege' ? (s.evite ? 'Piège évité de justesse !' : s.perte ? `−${s.perte} Pas` : '') : '';
   const affiche = AFFICHES[s.titre] || ''; $('scene').classList.toggle('avec', !!affiche);
   $('scene').innerHTML = `<div class="vue ${anim ? 'entre' : ''}" id="vue"><img class="fond" src="img/skan-dal/fond-${e.fond}.webp" alt="" style="object-position:${s.cadre}% 50%;${s.miroir ? 'transform:scaleX(-1)' : ''}">${fleche('g')}${fleche('d')}
-    <div class="sol ${S.niveau(N, 'flair') || S.niveau(N, 'thermos') ? 'haut' : ''}">${s.objets.map((o, i) => `<button class="obj ${petit}" style="animation-delay:${i * .07}s" onclick="touche(${i})"><img src="${img(o.id)}" alt=""><span class="et ${o.q || ''}">${D.objets[o.id].nom}<small>${o.q ? NOMQ(o) + ' · ' : ''}${o.id === 'bouji' ? '1,99 €' : S.revente(N, R.sac, o).prix + ' KR'}</small></span></button>`).join('')}${special}</div></div>
+    <div class="sol ${S.niveau(N, 'flair') || S.niveau(N, 'thermos') ? 'haut' : ''}">${s.objets.map((o, i) => `<button class="obj ${petit}" style="animation-delay:${i * .07}s" onclick="touche(${i})"><img src="${img(o.id)}" alt=""><span class="et ${o.id === 'bouji' ? 'quete' : o.q || ''}">${D.objets[o.id].nom}<small>${o.q ? NOMQ(o) + ' · ' : ''}${o.id === 'bouji' ? '1,99 €' : S.revente(N, R.sac, o).prix + ' KR'}</small></span></button>`).join('')}${special}</div></div>
     ${zero ? '<div class="soir"></div>' : R.noir ? '<div class="noir"></div>' : ''}
     <div class="hudh"><div class="bulle ${s.t}"><b>${s.titre}</b>${lignes(s.txt)}${effet ? '<br><u>' + effet + '</u>' : ''}</div>
     ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="lpas"><div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>${S.plein(R.sac) ? `<button class="finir" id="bFin" onclick="finir()">${ic('car-profile')}Finir la visite</button>` : ''}</div>`}${fleche('f')}${affiche}</div>
@@ -352,7 +356,7 @@ function touche(i) {
 }
 /* Petite fiche de l'objet ramassé. Elle ne bloque rien : les touchers passent à travers, et le premier l'enlève. */
 let cartonT; function oteCarton() { clearTimeout(cartonT); $('carton').innerHTML = ''; }
-function carton(o, plus) { const d = D.objets[o.id]; oteCarton(); $('carton').innerHTML = `<div class="prise ${o.q || ''}"><div class="l1"><b>${d.nom}</b><span>${o.id === 'bouji' ? 'Inestimable' : S.revente(N, R.sac, o).prix + ' KR'}</span></div>${o.q ? `<em>${NOMQ(o)}</em>` : ''}<div>${lignes(o.q ? BLAGQ(o) : d.txt)}${plus ? `<br><em>${plus}</em>` : ''}</div></div>`; cartonT = setTimeout(oteCarton, 4500); }
+function carton(o, plus) { const d = D.objets[o.id]; oteCarton(); $('carton').innerHTML = `<div class="prise ${o.id === 'bouji' ? 'quete' : o.q || ''}"><div class="l1"><b>${d.nom}</b><span>${o.id === 'bouji' ? 'Inestimable' : S.revente(N, R.sac, o).prix + ' KR'}</span></div>${o.q ? `<em>${NOMQ(o)}</em>` : ''}<div>${lignes(o.q ? BLAGQ(o) : d.txt)}${plus ? `<br><em>${plus}</em>` : ''}</div></div>`; cartonT = setTimeout(oteCarton, 4500); }
 addEventListener('pointerdown', oteCarton, true);
 function descend() { if (bouge || !R || !S.descendre(N, R)) return; SON.escalator(); save(); dessine(true); flotte('Étage ' + R.E.num, '#ffdb00'); if (S.dansSac(R, 'plant_plastik')) setTimeout(() => dit('La PLÄNT-PLASTIK a poussé : elle vaut plus cher'), 700); verifieFin(); }
 function flaire() { if (S.flairer(R)) { SON.flair(); save(); dessine(); dit(R.E.num === 5 && !S.dansSac(R, 'bouji') ? 'Une odeur de vanille chimique… Suivez la flèche verte' : 'Suivez la flèche verte'); } }
@@ -384,12 +388,14 @@ function ticket(b) {
 
 /* ---------- Le cabas en grand ---------- */
 let sel = null, direct = false, C = 80;                        // objet choisi ; ouvert depuis un objet au sol ; taille d'une case
+// Le plus grand rectangle plein d'une forme [x, y, l, h] : le dessin d'un objet en L ou en T s'y tient, sans couvrir ses voisins.
+function cadre(f) { let m = [0, 0, 0, 0]; f.forEach((_, y) => f[0].forEach((_, x) => { for (let h = 1; y + h <= f.length; h++) for (let l = 1; x + l <= f[0].length; l++) if ((l * h > m[2] * m[3] || (l * h === m[2] * m[3] && l > m[2])) && f.slice(y, y + h).every(r => r.slice(x, x + l).every(Boolean))) m = [x, y, l, h]; })); return m; }
 // Une pièce : ses cases, puis l'image par-dessus, tournée avec elle.
 function piece(o, c, mini, sup) {
-  const f = S.forme(o), w = f[0].length, h = f.length, f0 = D.objets[o.id].forme, w0 = f0[0].length, h0 = f0.length, a = (x, y) => f[y] && f[y][x], b = mini ? 1 : 3, r = mini ? 3 : 9; let k = '';
+  const f = S.forme(o), w = f[0].length, h = f.length, f0 = D.objets[o.id].forme, q = cadre(f0), w0 = f0[0].length, h0 = f0.length, a = (x, y) => f[y] && f[y][x], b = mini ? 1 : 3, r = mini ? 3 : 9; let k = '';
   f.forEach((l, y) => l.forEach((v, x) => { if (!v) return; const H = a(x, y - 1), B = a(x, y + 1), G = a(x - 1, y), Dr = a(x + 1, y);
     k += `<span class="k" style="left:${x * c}px;top:${y * c}px;width:${c + (Dr ? 1 : 0)}px;height:${c + (B ? 1 : 0)}px;border-width:${H ? 0 : b}px ${Dr ? 0 : b}px ${B ? 0 : b}px ${G ? 0 : b}px;border-radius:${H || G ? 0 : r}px ${H || Dr ? 0 : r}px ${B || Dr ? 0 : r}px ${B || G ? 0 : r}px"></span>`; }));
-  return `<div class="pc ${o.q || ''} ${o.id === 'bouji' ? 'quete' : ''} ${(sup && sup.cls) || ''}" ${sup && sup.at || ''} style="width:${w * c}px;height:${h * c}px;${o.x === undefined ? '' : `left:${o.x * c}px;top:${o.y * c}px`}">${k}<img src="${img(o.id, D.objets[o.id].sac)}" alt="" style="width:${w0 * c}px;height:${h0 * c}px;left:${(w - w0) * c / 2}px;top:${(h - h0) * c / 2}px;transform:rotate(${(o.rot || 0) * 90}deg);${mini ? 'padding:1px' : ''}"></div>`;
+  return `<div class="pc ${o.q || ''} ${o.id === 'bouji' ? 'quete' : ''} ${(sup && sup.cls) || ''}" ${sup && sup.at || ''} style="width:${w * c}px;height:${h * c}px;${o.x === undefined ? '' : `left:${o.x * c}px;top:${o.y * c}px`}">${k}<span class="dessin" style="width:${w0 * c}px;height:${h0 * c}px;left:${(w - w0) * c / 2}px;top:${(h - h0) * c / 2}px;transform:rotate(${(o.rot || 0) * 90}deg)"><img src="${img(o.id, D.objets[o.id].sac)}" alt="" style="left:${q[0] * c}px;top:${q[1] * c}px;width:${q[2] * c}px;height:${q[3] * c}px;${mini ? 'padding:1px' : ''}"></span>${sup && sup.x2 ? `<span class="fois" style="left:${(f[0].lastIndexOf(1) + 1) * c - 4}px">×2</span>` : ''}${mini || o.id === 'bouji' ? '' : `<span class="prix" style="left:${(f[h - 1].lastIndexOf(1) + 1) * c - 4}px;top:${h * c - 4}px">${S.revente(N, R.sac, (sup && sup.o) || o).prix} KR</span>`}</div>`;
 }
 function ouvreSac(o) { if (bouge || !R) return; sel = o || null; direct = !!o; SON.sac(); $('sac').hidden = false; dessineSac(); }
 function fermeSac() { $('sac').hidden = true; sel = null; save(); dessine(); radio(); verifieFin(); }
@@ -401,10 +407,10 @@ function dessineSac() {
   const det = o ? `<div class="det2">${lignes(d.txt)}${o.q ? '<br>' + lignes(BLAGQ(o)) : ''} ${rv.bonus.includes('vis') ? '<br><em>Vis fournies : prix doublé.</em>' : ''}${!dans && S.rentreraJamais(sac, o) ? '<br><em>Ne rentrera jamais dans ce cabas.</em>' : !dans && !S.place(sac, o) ? '<br><em>Plus de place : tassez, ou jetez quelque chose.</em>' : ''}
     <div class="rang">${dans ? `<button class="btn" id="bJet">${ic('trash')}Jeter</button>` : `<button class="btn j" id="bRan">${ic('tote')}Prendre</button>`}<button class="btn" id="bTou">${ic('arrow-clockwise')}Tourner</button>${mange ? `<button class="btn b" id="bMan">${ic('fork-knife')}${d.effet.label}</button>` : ''}</div></div>` : '';
   // Contenu du cabas, le plus récent en haut ; l'objet par terre qu'on a choisi passe devant.
-  const haut = $('liste') ? $('liste').scrollTop : 0, ligne = (p, k) => `<div class="un ${p === o ? 'sel' : ''} ${k === 't' ? 'sol1' : ''}"><button class="lg1" data-s="${k}"><img src="${img(p.id)}" alt=""><span><b>${D.objets[p.id].nom}</b>${k === 't' ? '<small>Par terre' + (p.q ? ', ' + NOMQ(p) : '') + '</small>' : p.q ? '<small>' + NOMQ(p) + '</small>' : ''}</span><span class="px">${p.id === 'bouji' ? 'Inestimable' : S.revente(N, sac, p).prix + ' KR'}</span></button>${p === o ? det : ''}</div>`;
+  const haut = $('liste') ? $('liste').scrollTop : 0, ligne = (p, k) => `<div class="un ${p === o ? 'sel' : ''} ${k === 't' ? 'sol1' : ''}"><button class="lg1" data-s="${k}"><img class="${p.id === 'bouji' ? 'quete' : p.q || ''}" src="${img(p.id)}" alt=""><span><b>${D.objets[p.id].nom}</b>${k === 't' ? '<small>Par terre' + (p.q ? ', ' + NOMQ(p) : '') + '</small>' : p.q ? '<small>' + NOMQ(p) + '</small>' : ''}</span><span class="px">${p.id === 'bouji' ? 'Inestimable' : S.revente(N, sac, p).prix + ' KR'}</span></button>${p === o ? det : ''}</div>`;
   const liste = (o && !dans ? ligne(o, 't') : '') + sac.objets.map((p, i) => [p, i]).sort((a, b) => (b[0].n || 0) - (a[0].n || 0) || b[1] - a[1]).map(([p, i]) => ligne(p, i)).join('') + (o ? '' : `<small>${sac.objets.length ? '' : 'Cabas vide.<br>'}Glissez un objet pour le ranger, touchez-le deux fois pour le tourner.<br>Ce qui reste par terre est perdu en changeant d'étage.</small>`);
   $('sac').innerHTML = `<div class="top"><div class="t ti" style="text-align:left;padding-left:6px">Le cabas bleu<small>${sac.w} × ${sac.h} cases, ${S.valeurSac(N, sac)} KR</small></div><button class="ib part" aria-label="Finir la visite" onclick="finir()">${ic('car-profile')}Finir</button><button class="btn j" id="bFer" style="min-height:40px">${ic('check')}C'est rangé</button></div>
-  <div class="corps"><div class="grille" id="gr" style="width:${sac.w * C + 8}px;height:${sac.h * C + 8}px">${cases}${sac.objets.map((p, i) => piece(p, C, 0, { at: `data-s="${i}"`, cls: (p === sel ? 'sel ' : '') + (S.revente(N, sac, p).bonus.includes('vis') ? 'x2' : '') })).join('')}</div>
+  <div class="corps"><div class="grille" id="gr" style="width:${sac.w * C + 8}px;height:${sac.h * C + 8}px">${cases}${sac.objets.map((p, i) => piece(p, C, 0, { at: `data-s="${i}"`, cls: p === sel ? 'sel' : '', x2: S.revente(N, sac, p).bonus.includes('vis') })).join('')}</div>
   <div class="terre" id="terre"><small>Par terre</small>${objetsLa().map((p, i) => piece(p, c2, 0, { at: `data-t="${i}"`, cls: p === sel ? 'sel' : '' })).join('') || '<span style="color:#d6e8fa">Rien. Glissez ici ce que vous abandonnez.</span>'}</div><div class="liste" id="liste">${liste}</div></div>`;
   const li = $('liste'), un = li.querySelector('.un.sel'); li.scrollTop = haut; if (un) { const a = un.offsetTop, z = a + un.offsetHeight; if (z > li.scrollTop + li.clientHeight) li.scrollTop = z - li.clientHeight; if (a < li.scrollTop) li.scrollTop = a; }
   li.querySelectorAll('.lg1').forEach(e => { e.onclick = () => { const x = e.dataset.s === 't' ? sel : sac.objets[+e.dataset.s]; sel = sel === x && e.dataset.s !== 't' ? null : x; dessineSac(); }; });
@@ -437,7 +443,7 @@ addEventListener('pointermove', e => {
   if (!dr || e.pointerId !== dr.id) return; const z = ech();
   if (!dr.vole) {
     if (Math.hypot(e.clientX - dr.x0, e.clientY - dr.y0) < 8 * z) return;
-    sel = dr.o; const d = document.createElement('div'); d.innerHTML = piece(Object.assign({}, dr.o, { x: 0, y: 0 }), C, 0, { cls: 'vole' }); dr.vole = $('sac').appendChild(d.firstChild); dr.el.classList.add('cache');
+    sel = dr.o; const d = document.createElement('div'); d.innerHTML = piece(Object.assign({}, dr.o, { x: 0, y: 0 }), C, 0, { cls: 'vole', o: dr.o }); dr.vole = $('sac').appendChild(d.firstChild); dr.el.classList.add('cache');
   }
   const a = $('sac').getBoundingClientRect(), g = $('gr').getBoundingClientRect(), v = dr.vole;
   const x = (e.clientX - a.left) / z - dr.fx * v.offsetWidth, y = (e.clientY - a.top) / z - dr.fy * v.offsetHeight - dr.doigt; v.style.left = x + 'px'; v.style.top = y + 'px';
