@@ -1,4 +1,4 @@
-// Joue à SKÅN-DAL dans la vraie page, en touchant l'écran au hasard (portes, objets, cabas, achats). Jamais lancé à la publication.
+// Joue à SKÅN-DAL dans la vraie page, en touchant l'écran au hasard (flèches, objets, cabas, achats). Jamais lancé à la publication.
 //   node jeux/tests/outils/skan-dal-robot.js [visites=6]      ORDI=1 : mode « site pour ordinateur » de Brave. Il faut Playwright.
 // Vérifie : aucune erreur, rien ne déborde, aucune visite qui se fige, la partie survit à un rechargement.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), racine = path.join(__dirname, '../../..');
@@ -20,7 +20,7 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
     if (e.obj && !fait) { await p.waitForTimeout(250); await tape('.obj'); continue; }
     if (await p.locator('.special').count()) { await tape('.special'); await p.waitForTimeout(250); continue; }
     if (e.pas <= 0) { if (await p.locator('.pas.zero').count()) await tape('.pas.zero').catch(() => {}); await p.waitForTimeout(300); continue; }
-    const n = await p.locator('.porte').count(); await tape('.porte', Math.floor(Math.random() * n)); await p.waitForTimeout(260);
+    const n = await p.locator('.dir').count(); await tape('.dir', Math.floor(Math.random() * n)); await p.waitForTimeout(260);
   }
   console.log(process.env.ORDI ? 'mode ordinateur' : 'téléphone', '|', fini, 'visites,', coups, 'gestes |', await p.evaluate(() => `KR ${N.kr}, total ${N.total}, record étage ${N.record}`), '|', err.length ? 'ERREURS : ' + [...new Set(err)].join(' ; ') : 'aucune erreur');
   await b.close(); srv.close(); if (err.length || fini < visites) process.exitCode = 1;
