@@ -23,12 +23,13 @@ Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'ex
 - Décor : un seul par étage, mais recadré et parfois retourné au hasard dans chaque salle (`cadre`, `miroir`).
 
 ## Équilibrage
-`node jeux/tests/outils/skan-dal-equilibre.js 300 [escalator]` joue 300 parties complètes (moins d'une minute). Au 01/01/2027 : victoire à la 28e visite (25 à 31), environ 1 h 35 ; étage 3 vers la 10e visite, étage 5 vers la 22e.
+`node jeux/tests/outils/skan-dal-equilibre.js 300 [escalator]` joue 300 parties complètes (moins d'une minute). Au 01/01/2027 : victoire à la 29e visite (26 à 32), environ 1 h 35 ; étage 3 vers la 11e visite, étage 5 vers la 23e.
 Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera sans doute un peu plus long. Pour raccourcir, monter `escalator` (Pas rendus à chaque étage) : +1 donne 24 visites, +2 en donne 20.
 
 ## Affichage
-- Post-it en 3 niveaux (15, 40, 110 KR), car « la minimap aide trop » (Élise, 01/01/2027) : 1 = la grille et sa position, 2 = les salles déjà vues et « Vu » sur les flèches, 3 = les objets laissés. Un Post-it acheté avant la 0.5.0 vaut le niveau 1.
-- Avant les Post-it de niveau 2, toutes les flèches sont jaunes et vides, même à 0 Pas : rien ne dit quelle salle est déjà vue (Élise : « c'est pas une amélioration de fin ça ? »). À partir du niveau 2 :
+- Arbre en 4 branches, découpage d'Élise (01/01/2027) : Sportif (Semelles, Slalom à partir de Semelles 5, Ascenseur), Dénicheur (Post-it, Œil, Flair), Négociateur (Cabas, Remise, Annonce), Outils (Plan, Lampe 120 KR pour 1 Pas, Thermos 300 KR pour 3 Pas). Une amélioration déjà commencée continue même sans son prérequis ; `S.migrer` convertit les anciennes parties (`N.arbre`).
+- « La minimap aide trop » (Élise) : Plan 1 = la grille et sa position, Plan 2 = les salles vues et « Vu » sur les flèches. Le Post-it, à part, colle le dessin de l'objet laissé sur la flèche qui y mène, et un point sur le plan.
+- Avant le Plan de niveau 2, toutes les flèches sont jaunes et vides, même à 0 Pas : rien ne dit quelle salle est déjà vue (Élise : « c'est pas une amélioration de fin ça ? »). À partir du niveau 2 :
 - Flèches : jaune avec le prix = salle neuve, bleu pâle « Vu » = déjà visitée et gratuite, verte = celle du flair (les autres pâlissent), grise = plus de Pas. Double contour, ombre et léger mouvement, car le décor de l'étage 1 a déjà des flèches jaunes au sol.
 - La flèche « tout droit » est collée sous le compteur de Pas (demande d'Élise, 01/01/2027) : elle est dans `.hudh`, celles de côté dans `.vue`.
 - **Une blague qui parle d'une chose à lire ou à voir doit la montrer** (Élise : « y'a pas de plan, faudrait un genre de plan gribouillé pour que la blague marche »). `jeux/skan-dal-affiches.js` : titre de la salle → dessin SVG,

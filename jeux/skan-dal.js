@@ -10,13 +10,15 @@
   function melange(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(S.hasard() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
   /* ---------- Progression ---------- */
-  S.nouvelle = () => ({ v: 1, kr: 0, am: {}, paquets: {}, visites: 0, gagne: 0, record: 0, total: 0, temps: 0, vus: {} });
+  S.nouvelle = () => ({ v: 1, kr: 0, am: {}, paquets: {}, arbre: 2, visites: 0, gagne: 0, record: 0, total: 0, temps: 0, vus: {} });
+  // Arbre du 01/01/2027 : l'ancien Post-it portait aussi la carte. 1 → Plan 1, 2 → Plan 2, 3 → Plan 2 et Post-it. Rien n'est perdu.
+  S.migrer = s => { const N = Object.assign(S.nouvelle(), s); if (s.arbre !== 2) { const p = (s.am || {}).postit || 0; N.am = Object.assign({}, s.am); delete N.am.postit; if (p) N.am.plan = Math.min(p, 2); if (p > 2) N.am.postit = 1; N.arbre = 2; } return N; };
   S.niveau = (N, id) => N.am[id] || 0;
   S.pasDepart = N => D.depart.pas + S.niveau(N, 'semelles');
   S.tailleSac = N => { const n = S.niveau(N, 'cabas'); return n ? D.ameliorations.cabas.val[n - 1] : D.depart.sac; };
   S.departs = N => [1].concat(D.ameliorations.badge.val.slice(0, S.niveau(N, 'badge')));
   S.prixAm = (N, id) => D.ameliorations[id].prix[S.niveau(N, id)];            // undefined : niveau maximal
-  S.verrou = (N, id) => { const r = D.ameliorations[id].requiert; return r && S.niveau(N, r[0]) < r[1] ? r : null; };
+  S.verrou = (N, id) => { const r = D.ameliorations[id].requiert; return r && !S.niveau(N, id) && S.niveau(N, r[0]) < r[1] ? r : null; };
   S.achetable = (N, id) => { const p = S.prixAm(N, id); return p !== undefined && !S.verrou(N, id) && N.kr >= p; };
   S.acheter = (N, id) => { if (!S.achetable(N, id)) return false; N.kr -= S.prixAm(N, id); N.am[id] = S.niveau(N, id) + 1; return true; };
 
