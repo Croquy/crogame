@@ -13,11 +13,11 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.1.1';
+const VERSION = '0.2.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.1.1"></script>
-<script src="skan-dal.js?v=0.1.1"></script>
+<script src="skan-dal-donnees.js?v=0.2.0"></script>
+<script src="skan-dal.js?v=0.2.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -189,19 +189,35 @@ addEventListener('resize', () => requestAnimationFrame(() => { cale(); if (!$('s
 let N = S.nouvelle(), R = null, depart = 0;
 try { const s = JSON.parse(localStorage.getItem('skanDal')); if (s && s.N && s.N.v === 1) { N = Object.assign(S.nouvelle(), s.N); R = s.R || null; } } catch (e) {}
 function save() { try { localStorage.setItem('skanDal', JSON.stringify({ N, R })); } catch (e) {} }
-for (const k of ['Son', 'Vibration']) if (localStorage.getItem('skanDal' + k) === null) Jeu.reglage('skanDal' + k, false).set(false);   // Élise joue sans son ni vibration
-const regl = Jeu.reglagesSonVibration('skanDal');
+for (const k of ['Son', 'Vibration', 'Musique']) if (localStorage.getItem('skanDal' + k) === null) Jeu.reglage('skanDal' + k, false).set(false);   // Élise joue sans son ni vibration
+const regl = Jeu.reglagesSonVibration('skanDal'), musiqueR = Jeu.reglage('skanDalMusique', false);
 setInterval(() => { if (!document.hidden && R) R.t++; }, 1000);
 
-/* ---------- Sons (synthèse, coupés par défaut) ---------- */
-let ac = null, radioT = 0, radioN = 0;
-function bip(f, d, type, quand, vol) {
-  if (!regl.son.val) return;
-  try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); const t = ac.currentTime + (quand || 0), o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol || .12, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); } catch (e) {}
+/* ---------- Sons : fichiers CC0 (sources dans la fiche) et quelques notes de synthèse. Coupés par défaut, chargés seulement si on les active. ---------- */
+const BRUITS = ['salle1', 'salle2', 'salle3', 'escalator', 'sac', 'bois', 'metal', 'tissu', 'plastique', 'vaisselle', 'papier', 'jette', 'tourne', 'manger', 'piege', 'cafe', 'neon', 'achat', 'cloche', 'vente'];
+let ac = null, radioT = 0, radioN = 0, tampons = null;
+function audio() { try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; }
+// Les navigateurs ne laissent démarrer le son qu'après un toucher.
+function prepareSons() { if (!regl.son.val || tampons || !audio()) return; tampons = {}; BRUITS.forEach(n => fetch('son/skan-dal/' + n + '.ogg').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => ac.decodeAudioData(b)).then(b => { tampons[n] = b; }).catch(() => {})); }
+addEventListener('pointerdown', prepareSons, true);
+function joue(n, quand, vol) {
+  if (!regl.son.val || document.hidden) return; prepareSons(); const b = tampons && tampons[n]; if (!b) return;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = .94 + Math.random() * .12; g.gain.value = vol || .7; s.connect(g).connect(ac.destination); s.start(ac.currentTime + (quand || 0));   // hauteur un peu variée : moins mécanique
 }
-const SON = { porte: () => { bip(170, .09); bip(120, .12, 'triangle', .07); }, prend: () => { bip(520, .08); bip(780, .1, 'triangle', .07); }, jette: () => bip(150, .16), piege: () => { bip(190, .25, 'sawtooth', 0, .07); bip(140, .3, 'sawtooth', .14, .07); }, cafe: () => [440, 554, 659].forEach((f, i) => bip(f, .16, 'sine', i * .09)), achat: () => [660, 880, 1320].forEach((f, i) => bip(f, .12, 'square', i * .07, .04)), fin: () => [392, 330, 262].forEach((f, i) => bip(f, .4, 'sine', i * .3)), bip: () => bip(1900, .13, 'square', 0, .05), gagne: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => bip(f, .22, 'triangle', i * .13)) };
+function bip(f, d, type, quand, vol, musique) {
+  if (!(musique ? musiqueR : regl.son).val || !audio()) return;
+  const t = ac.currentTime + (quand || 0), o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol || .12, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+}
+const SON = {
+  salle: () => joue('salle' + (1 + Math.floor(Math.random() * 3)), 0, .55), escalator: () => joue('escalator', 0, .6), sac: () => joue('sac', 0, .45), tourne: () => joue('tourne'),
+  range: o => joue(D.objets[o.id].son), jette: () => joue('jette'), manger: () => { joue('manger'); joue('manger', .16); joue('manger', .32); },
+  piege: () => joue('piege'), cafe: () => { joue('cafe'); [440, 554, 659].forEach((f, i) => bip(f, .16, 'sine', .15 + i * .09, .06)); }, flair: () => [659, 880].forEach((f, i) => bip(f, .2, 'sine', i * .1, .08)),
+  achat: () => joue('achat'), neon: () => [0, .16, .5].forEach(t => joue('neon', t, .5)), annonce: () => [659, 523, 392].forEach((f, i) => bip(f, .5, 'sine', .9 + i * .32, .1)),
+  bip: () => bip(1900, .13, 'square', 0, .05), vente: n => { for (let i = 0; i < Math.min(n, 5); i++) bip(1900, .09, 'square', i * .17, .035); const t = Math.min(n, 5) * .17; joue('cloche', t, .8); joue('vente', t + .12, .8); },
+  gagne: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => bip(f, .22, 'triangle', i * .13))
+};
 const AIR = [392, 0, 494, 587, 0, 494, 440, 0, 392, 0, 330, 392, 440, 0, 0, 0, 349, 0, 440, 523, 0, 440, 392, 0, 349, 0, 294, 349, 392, 0, 0, 0];   // bossa d'ascenseur de la RÄDIO-SKÅN
-function radio() { const on = R && regl.son.val && S.dansSac(R, 'radio_magasin') && !document.hidden; if (on && !radioT) radioT = setInterval(() => { if (document.hidden) return; const f = AIR[radioN++ % AIR.length]; if (f) bip(f, .3, 'sine', 0, .035); if (radioN % 4 === 1) bip(98, .2, 'sine', 0, .05); }, 210); else if (!on && radioT) { clearInterval(radioT); radioT = 0; } }
+function radio() { const on = R && musiqueR.val && S.dansSac(R, 'radio_magasin') && !document.hidden; if (on && !radioT) radioT = setInterval(() => { if (document.hidden) return; const f = AIR[radioN++ % AIR.length]; if (f) bip(f, .3, 'sine', 0, .035, 1); if (radioN % 4 === 1) bip(98, .2, 'sine', 0, .05, 1); }, 210); else if (!on && radioT) { clearInterval(radioT); radioT = 0; } }
 
 /* ---------- Petits messages ---------- */
 let toastT; function dit(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1900); }
@@ -220,9 +236,9 @@ function aide() {
 }
 function reglages() {
   const b = (id, t, v) => `<button class="btn" id="${id}">${t} : ${v ? 'oui' : 'non'}</button>`;
-  fenetre(`<div class="fen">${croix}<h2>Réglages</h2>${b('rSon', 'Son', regl.son.val)}${b('rVib', 'Vibration', regl.vibration.val)}<button class="btn" id="rEco"></button>
+  fenetre(`<div class="fen">${croix}<h2>Réglages</h2>${b('rSon', 'Bruitages', regl.son.val)}${b('rMus', 'Musique (la RÄDIO-SKÅN)', musiqueR.val)}${b('rVib', 'Vibration', regl.vibration.val)}<button class="btn" id="rEco"></button>
   ${R ? `<button class="btn b" onclick="terminer()">${ic('car-profile')}Rentrer au parking maintenant</button>` : ''}<p style="color:var(--gris);font-size:12px;text-align:center">SKÅN-DAL ${VERSION} (prototype)</p></div>`);
-  $('rSon').onclick = () => { regl.son.bascule(); radio(); reglages(); SON.prend(); }; $('rVib').onclick = () => { regl.vibration.bascule(); Jeu.vibre(20); reglages(); }; Jeu.boutonEco($('rEco'));
+  $('rSon').onclick = () => { regl.son.bascule(); prepareSons(); reglages(); SON.bip(); }; $('rMus').onclick = () => { musiqueR.bascule(); radio(); reglages(); }; $('rVib').onclick = () => { regl.vibration.bascule(); Jeu.vibre(20); reglages(); }; Jeu.boutonEco($('rEco'));
 }
 
 /* ---------- Le magasin ---------- */
@@ -266,7 +282,7 @@ function verifieFin() { if (R && S.ferme(R) && !resteAFaire()) setTimeout(() => 
 function ouvre(dir, k) {
   if (bouge || !R) return;
   const ev = S.aller(N, R, dir); if (!ev) { dit('Plus de Pas pour une salle neuve'); return; }
-  bouge = true; SON.porte(); save();
+  bouge = true; SON.salle(); save();
   const v = $('vue'); v.style.transformOrigin = { g: '8% 50%', f: '50% 48%', d: '92% 50%' }[k]; v.classList.remove('entre'); void v.offsetWidth; v.classList.add('sort');
   setTimeout(() => {
     bouge = false; if (!R) return; dessine(true);
@@ -275,16 +291,17 @@ function ouvre(dir, k) {
     if (ev.esquive) flotte('Esquivé !', '#ffdb00');
     if (ev.lampe) setTimeout(() => dit('Tout s\'éteint. Votre lampe vous offre un dernier Pas.'), ev.perte ? 900 : 0);
     if ($('pas') && ev.neuve) $('pas').classList.add('saut');
-    if (S.ferme(R)) SON.fin(); verifieFin();
+    if (S.ferme(R) || ev.lampe) SON.neon(); verifieFin();
   }, 190);
 }
 function touche(i) { const o = S.salle(R).objets[i]; if (o) ouvreSac(o); }
-function descend() { if (bouge || !R || !S.descendre(N, R)) return; SON.porte(); save(); dessine(true); flotte('Étage ' + R.E.num, '#ffdb00'); if (S.dansSac(R, 'plant_plastik')) setTimeout(() => dit('La PLÄNT-PLASTIK a poussé : +15 KR'), 700); verifieFin(); }
-function flaire() { if (S.flairer(R)) { SON.cafe(); save(); dessine(); dit(R.E.num === 5 && !S.dansSac(R, 'bouji') ? 'Une odeur de vanille chimique… Suivez la flèche verte' : 'Suivez la flèche verte'); } }
+function descend() { if (bouge || !R || !S.descendre(N, R)) return; SON.escalator(); save(); dessine(true); flotte('Étage ' + R.E.num, '#ffdb00'); if (S.dansSac(R, 'plant_plastik')) setTimeout(() => dit('La PLÄNT-PLASTIK a poussé : +15 KR'), 700); verifieFin(); }
+function flaire() { if (S.flairer(R)) { SON.flair(); save(); dessine(); dit(R.E.num === 5 && !S.dansSac(R, 'bouji') ? 'Une odeur de vanille chimique… Suivez la flèche verte' : 'Suivez la flèche verte'); } }
 function boit() { if (S.boireThermos(R)) { SON.cafe(); save(); dessine(); flotte('+' + D.ameliorations.thermos.val + ' Pas', '#9be08a'); } }
 $('scene').addEventListener('pointermove', lueur); $('scene').addEventListener('pointerdown', lueur);
 function lueur(e) { if (!R || !R.noir) return; const r = $('scene').getBoundingClientRect(); $('scene').style.setProperty('--lx', (e.clientX - r.left) / r.width * 100 + '%'); $('scene').style.setProperty('--ly', (e.clientY - r.top) / r.height * 100 + '%'); }
 function nuit() {
+  SON.neon(); SON.annonce();
   fenetre(`${ic('megaphone')}<p>« ${D.fermeture} »</p><button class="btn j" onclick="terminer()">${ic('car-profile')}Rejoindre le parking</button>${resteAFaire() ? '<button class="btn" onclick="ferme()">Encore deux secondes</button>' : ''}`, 'nuit');
 }
 function terminer() { const b = S.terminer(N, R, false); R = null; finVisite(); ticket(b); }
@@ -294,6 +311,7 @@ function sortir() {
 }
 function finVisite() { radio(); save(); $('sac').hidden = true; montre(); }
 function ticket(b) {
+  if (b.lignes.length) SON.vente(b.lignes.length);
   fenetre(`<div class="fen">${croix}<h2>Vente sur le parking</h2><div class="ticket">${b.lignes.map(l => `<div><span>${D.objets[l.id].nom}<small>${[NOMQ(l), l.bonus.includes('vis') ? 'vis fournies ×2' : '', l.bonus.includes('annonce') ? 'comme neuf ×2' : ''].filter(Boolean).join(', ')}</small></span><span>${l.prix} KR</span></div>`).join('') || '<div><span>Cabas vide. L\'acheteur est reparti, vexé.</span></div>'}<div class="tot"><span>Total</span><span>${b.total} KR</span></div></div>
   <p>${pl(b.salles, 'salle')} ${b.salles > 1 ? 'explorées' : 'explorée'}, étage ${b.etage} atteint.</p><button class="btn j" onclick="ferme()">Empocher</button></div>`);
 }
@@ -307,7 +325,7 @@ function piece(o, c, mini, sup) {
     k += `<span class="k" style="left:${x * c}px;top:${y * c}px;width:${c + (Dr ? 1 : 0)}px;height:${c + (B ? 1 : 0)}px;border-width:${H ? 0 : b}px ${Dr ? 0 : b}px ${B ? 0 : b}px ${G ? 0 : b}px;border-radius:${H || G ? 0 : r}px ${H || Dr ? 0 : r}px ${B || Dr ? 0 : r}px ${B || G ? 0 : r}px"></span>`; }));
   return `<div class="pc ${o.q || ''} ${o.id === 'bouji' ? 'quete' : ''} ${(sup && sup.cls) || ''}" ${sup && sup.at || ''} style="width:${w * c}px;height:${h * c}px;${o.x === undefined ? '' : `left:${o.x * c}px;top:${o.y * c}px`}">${k}<img src="${img(o.id, D.objets[o.id].sac)}" alt="" style="width:${w0 * c}px;height:${h0 * c}px;left:${(w - w0) * c / 2}px;top:${(h - h0) * c / 2}px;transform:rotate(${(o.rot || 0) * 90}deg);${mini ? 'padding:1px' : ''}"></div>`;
 }
-function ouvreSac(o) { if (bouge || !R) return; sel = o || null; direct = !!o; $('sac').hidden = false; dessineSac(); }
+function ouvreSac(o) { if (bouge || !R) return; sel = o || null; direct = !!o; SON.sac(); $('sac').hidden = false; dessineSac(); }
 function fermeSac() { $('sac').hidden = true; sel = null; save(); dessine(); radio(); verifieFin(); }
 const objetsLa = () => S.salle(R).objets;
 function dessineSac() {
@@ -321,19 +339,19 @@ function dessineSac() {
   <div class="corps"><div class="grille" id="gr" style="width:${sac.w * C + 8}px;height:${sac.h * C + 8}px">${cases}${sac.objets.map((p, i) => piece(p, C, 0, { at: `data-s="${i}"`, cls: (p === sel ? 'sel ' : '') + (S.revente(N, sac, p).bonus.includes('vis') ? 'x2' : '') })).join('')}</div>
   <div class="terre" id="terre"><small>Par terre</small>${objetsLa().map((p, i) => piece(p, c2, 0, { at: `data-t="${i}"`, cls: p === sel ? 'sel' : '' })).join('') || '<span style="color:#d6e8fa">Rien. Glissez ici ce que vous abandonnez.</span>'}</div><div class="infos">${info}</div></div>`;
   $('bFer').onclick = fermeSac; if ($('bJet')) $('bJet').onclick = () => jette(sel); if ($('bRan')) $('bRan').onclick = prend; if ($('bTou')) $('bTou').onclick = () => tourne(sel);
-  if ($('bMan')) $('bMan').onclick = () => { const v = S.manger(R, sel); sel = null; SON.cafe(); save(); fermeSac(); flotte('+' + v + ' Pas', '#9be08a'); };
+  if ($('bMan')) $('bMan').onclick = () => { const v = S.manger(R, sel); sel = null; SON.manger(); save(); fermeSac(); flotte('+' + v + ' Pas', '#9be08a'); };
 }
 function prend() {
   if (S.rentreraJamais(R.sac, sel)) { dit('Trop gros pour ce cabas, même vide'); return; }
   if (!S.ranger(R, sel)) { dit('Ça ne rentre pas. Faites de la place, ou tassez'); Jeu.vibre(20); return; }
-  SON.prend(); Jeu.vibre(8); save(); if (direct && !objetsLa().length) fermeSac(); else dessineSac();
+  SON.range(sel); Jeu.vibre(8); save(); if (direct && !objetsLa().length) fermeSac(); else dessineSac();
 }
 function jette(o) { S.jeter(R, o); SON.jette(); save(); dessineSac(); }
 function tourne(o) {
   if (!o) return; const r = ((o.rot || 0) + 1) % 4;
-  if (!R.sac.objets.includes(o)) { o.rot = r; dessineSac(); return; }
+  if (!R.sac.objets.includes(o)) { o.rot = r; SON.tourne(); dessineSac(); return; }
   const t = Object.assign({}, o, { rot: r }), autres = { w: R.sac.w, h: R.sac.h, objets: R.sac.objets.filter(p => p !== o) };
-  for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1], [-2, 0], [0, -2], [2, 0], [0, 2]]) if (S.tient(autres, t, o.x + dx, o.y + dy)) { o.rot = r; o.x += dx; o.y += dy; SON.porte(); save(); dessineSac(); return; }
+  for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1], [-2, 0], [0, -2], [2, 0], [0, 2]]) if (S.tient(autres, t, o.x + dx, o.y + dy)) { o.rot = r; o.x += dx; o.y += dy; SON.tourne(); save(); dessineSac(); return; }
   dit('Pas la place de le tourner ici');
 }
 /* Glisser-déposer : la pièce volante suit le doigt, un peu au-dessus pour rester visible. */
@@ -363,7 +381,7 @@ function lache(e) {
   if (!dr || e.pointerId !== dr.id) return; const d = dr; dr = null;
   if (!d.vole) { if (e.type === 'pointerup') { if (sel === d.o) tourne(d.o); else { sel = d.o; dessineSac(); } } return; }
   if (e.type === 'pointerup') {
-    if (d.cible && d.cible.ok) { S.poser(R, d.o, d.cible.x, d.cible.y); SON.prend(); Jeu.vibre(8); }
+    if (d.cible && d.cible.ok) { S.poser(R, d.o, d.cible.x, d.cible.y); SON.range(d.o); Jeu.vibre(8); }
     else if (!d.cible && R.sac.objets.includes(d.o)) { S.jeter(R, d.o); SON.jette(); }
   }
   save(); dessineSac();
@@ -396,7 +414,7 @@ function parking() {
   <div class="det"><div><b>${a.nom}</b>${a.txt}${effetAm(am)}<br><i>${v ? `Il faut d'abord ${D.ameliorations[v[0]].nom}, niveau ${v[1]}.` : a.blague}</i></div>${p === undefined ? '' : `<button class="btn b" id="bAch" ${ok ? '' : 'disabled'}>Acheter<span>${p} KR</span></button>`}</div>
   <div class="entrer">${deps.length > 1 ? `<div class="dep">${deps.map(d => `<button class="${d === depart ? 'on' : ''}" aria-label="Commencer à l'étage ${d}" onclick="depart=${d};parking()"><small>Étage</small>${d}</button>`).join('')}</div>` : ''}<button class="btn j" id="bEnt">${ic('door')}${deps.length > 1 ? 'Entrer' : 'Entrer dans le magasin'}</button></div></div>`;
   if ($('bAch')) $('bAch').onclick = () => { if (S.acheter(N, am)) { if (am === 'badge') depart = S.departs(N).pop(); SON.achat(); Jeu.vibre(12); save(); parking(); } };
-  $('bEnt').onclick = () => { R = S.commencer(N, depart); SON.porte(); save(); montre(); if (!N.vus.aide) aide(); };
+  $('bEnt').onclick = () => { R = S.commencer(N, depart); SON.escalator(); save(); montre(); if (!N.vus.aide) aide(); };
 }
 function montre() { $('parking').hidden = !!R; $('magasin').hidden = !R; if (R) { dessine(true); verifieFin(); } else parking(); }
 document.addEventListener('visibilitychange', radio);

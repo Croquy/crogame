@@ -27,14 +27,20 @@ Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera s
 - D'après la maquette « Cartoon Catalogue » d'Élise. Palette bleu, jaune, traits noirs : voulue pour ce jeu, à la place de la charte.
 - Toucher un objet ou le mini cabas ouvre le cabas en plein écran : glisser pour ranger, toucher une deuxième fois (ou « Tourner », ou R) pour tourner, glisser sur « Par terre » pour jeter. « Prendre » trouve une place tout seul.
 - Le zoom du mode « site pour ordinateur » est compensé dans le glisser-déposer par `ech()`.
-- Son et vibration coupés par défaut.
+- Bruitages, musique et vibration : trois réglages séparés, coupés par défaut.
 
 ## Images (`jeux/img/skan-dal/`)
 Planches et décors fournis par Élise. `tools/build-skan-dal.py` (mode d'emploi en tête) : `objets`, `fonds` (la planche des 6), et `fond <nom> <image>` pour remplacer un seul décor. Les décors d'étage sont agrandis avec Real-ESRGAN.
 `<objet>-sac.webp` : version redressée pour les objets longs. Icône : `tools/build-skan-dal-icone.js`.
 
+## Sons (`jeux/son/skan-dal/`)
+- 20 petits fichiers Opus, tous CC0, pris sur OpenGameArt : `202-more-sound-effects` (OwlishMedia), `100-cc0-sfx` et `100-cc0-sfx-2` (rubberduck), `door-open-door-close-set` (qubodup), `purchasing-sound-effect` (Spring Spring).
+  Liens, découpe et niveaux dans `tools/build-skan-dal-sons.sh`. Choisis sur mesures (durée, hauteur), pas à l'oreille.
+- Chaque objet a une matière (`son` dans les données : bois, metal, tissu, plastique, vaisselle, papier, manger). Bips, annonce et victoire : notes de synthèse.
+- Chargés au premier toucher, seulement si les bruitages sont activés. Musique de fond : au choix d'Élise, rien en ligne avant.
+
 ## Sauvegarde
-`localStorage`, clé `skanDal` : `{ N, R }` (progression, visite en cours ou null). Réglages : `skanDalSon`, `skanDalVibration`.
+`localStorage`, clé `skanDal` : `{ N, R }` (progression, visite en cours ou null). Réglages : `skanDalSon` (bruitages), `skanDalMusique`, `skanDalVibration`.
 
 ## Tests
 - `jeux/tests/skan-dal.test.js` (lancé à la publication).

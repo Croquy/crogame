@@ -4,7 +4,7 @@ const S = require('../skan-dal.js'), D = S.D;
 const progres = am => Object.assign(S.nouvelle(), { am: am || {} });
 test('données : chaque objet a son dessin, une forme pleine et sert quelque part ; chaque amélioration est bien rangée', () => {
   const utilises = new Set(D.etages.flatMap(e => e.objets).concat('bouji'));
-  for (const id in D.objets) { const o = D.objets[id]; assert.ok(utilises.has(id), id); assert.ok(o.forme.every(l => l.length === o.forme[0].length) && S.taille(o.forme) > 0, id); for (const s of o.sac ? ['', '-sac'] : ['']) assert.ok(fs.existsSync(path.join(__dirname, '../img/skan-dal', id + s + '.webp')), id + s); }
+  for (const id in D.objets) { const o = D.objets[id]; assert.ok(utilises.has(id), id); assert.ok(fs.existsSync(path.join(__dirname, '../son/skan-dal', o.son + '.ogg')), 'son de ' + id); assert.ok(o.forme.every(l => l.length === o.forme[0].length) && S.taille(o.forme) > 0, id); for (const s of o.sac ? ['', '-sac'] : ['']) assert.ok(fs.existsSync(path.join(__dirname, '../img/skan-dal', id + s + '.webp')), id + s); }
   for (const id of utilises) assert.ok(D.objets[id], id);
   assert.deepStrictEqual(D.branches.flatMap(b => b.ids).sort(), Object.keys(D.ameliorations).sort());
   for (const e of D.etages) { assert.ok(D.salles[e.biome].length >= 10); if (e.piege) assert.ok(D.pieges[e.biome].length); assert.ok(fs.existsSync(path.join(__dirname, '../img/skan-dal/fond-' + e.fond + '.webp'))); }
