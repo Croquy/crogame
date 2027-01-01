@@ -98,3 +98,17 @@ test('arbre : les achats d\'avant le nouveau découpage sont gardés', () => {
 test('cabas plein : toutes les cases prises, pas une de moins', () => {
   const s = { w: 2, h: 2, objets: [{ id: 'tapis', rot: 0, x: 0, y: 0 }, { id: 'mugg', rot: 0, x: 0, y: 1 }] }; assert.ok(!S.plein(s)); s.objets.push({ id: 'krayon', rot: 0, x: 1, y: 1 }); assert.ok(S.plein(s));
 });
+
+test('salles neuves : jamais deux vides d\'affilée ; panneaux justes, environ un sur trois', () => {
+  let neuves = 0, pans = 0;
+  for (let k = 0; k < 300; k++) {
+    const N = S.nouvelle(), R = S.commencer(N, 1 + k % 6); let vide = 0;
+    for (let i = 0; i < 30; i++) {
+      R.pas = 9; const P = Object.values(S.portes(R)).filter(Boolean), q = S.panneau(R);
+      if (q) { const p = S.portes(R)[q], c = S.cible(R), avant = S.routes(R)[c].c; assert.ok(p, 'panneau vers un mur'); const copie = JSON.parse(JSON.stringify(R)); S.aller(N, copie, p.dir); assert.ok(copie.E.ici === c || S.routes(copie)[c].c < avant, 'le panneau rapproche toujours'); }
+      const ev = S.aller(N, R, P[i % P.length].dir); if (!ev.neuve) continue; neuves++; if (S.salle(R).pan) pans++;
+      const n = S.salle(R).objets.length; assert.ok(n || !vide, 'deux salles neuves vides'); vide = !n;
+    }
+  }
+  assert.ok(pans / neuves > .26 && pans / neuves < .42, 'panneaux : ' + pans / neuves);
+});

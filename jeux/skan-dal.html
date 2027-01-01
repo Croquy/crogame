@@ -13,12 +13,12 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.9.0"></script>
-<script src="skan-dal-affiches.js?v=0.9.0"></script>
-<script src="skan-dal.js?v=0.9.0"></script>
+<script src="skan-dal-donnees.js?v=0.10.0"></script>
+<script src="skan-dal-affiches.js?v=0.10.0"></script>
+<script src="skan-dal.js?v=0.10.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -83,6 +83,10 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .soir~.hudh .dir,.soir~.hudh .affiche{filter:brightness(.5)}.soir~.hudh .dir.ferme{filter:grayscale(1) brightness(.32)}
 .dir .colle{position:absolute;width:42px;height:42px;background:#fff6a8;border:2px solid var(--encre);border-radius:2px 2px 10px 2px;box-shadow:2px 3px 3px rgba(0,0,0,.35);transform:rotate(7deg);display:flex;align-items:center;justify-content:center}.dir .colle img{width:34px;height:34px;object-fit:contain}
 .dir.g .colle{right:-9px;top:-9px}.dir.d .colle{left:-9px;top:-9px}.dir.f .colle{right:-17px;bottom:2px}
+.dir .but{position:absolute;width:44px;height:44px;border-radius:10px;background:var(--bleu);border:2.5px solid var(--encre);box-shadow:0 0 0 2.5px #fff,0 3px 5px rgba(0,0,0,.4);color:var(--jaune);display:flex;align-items:center;justify-content:center}.dir .but svg{width:31px;height:31px}.dir .but img{width:36px;height:36px;object-fit:contain}
+.dir.g .but{right:-10px;bottom:-12px}.dir.d .but{left:-10px;bottom:-12px}.dir.f .but{left:-19px;bottom:0}
+.suspendu{flex:none;position:relative;margin-top:16px;display:flex;align-items:center;gap:7px;background:var(--bleu);color:var(--jaune);border:var(--trait);border-radius:8px;padding:4px 11px;font:400 17px/1.2 Lilita,sans-serif;box-shadow:0 4px 4px rgba(0,0,0,.3)}.suspendu svg{width:23px;height:23px}.suspendu.d{flex-direction:row-reverse}
+.suspendu:before,.suspendu:after{content:"";position:absolute;top:-19px;height:17px;width:3px;background:var(--encre)}.suspendu:before{left:16px}.suspendu:after{right:16px}
 .dir:active{transform:scale(.9)}
 /* Gribouillis accroché dans la salle (AFFICHES) : il prend la place libre, les flèches de côté et les objets lui en laissent. */
 .affiche{flex:0 1 230px;min-height:0;width:min(100%,400px);filter:drop-shadow(4px 5px 2px rgba(0,0,0,.35));overflow:visible}
@@ -276,6 +280,7 @@ function aide() {
   N.vus.aide = 1; save();
   fenetre(`<div class="fen">${croix}<h2>Trouver une bougie. Sortir.</h2><ul>
   <li>${ic('footprints')}<span>Suivez les flèches.<br>Une salle neuve coûte 1 Pas, une salle déjà vue est gratuite.<br>On ne fait jamais demi-tour : la salle d'où vous venez est dans votre dos.</span></li>
+  <li>${ic('stairs')}<span>Les panneaux bleus montrent le bon chemin.<br>Juste à côté du but, son dessin est sur la flèche.</span></li>
   <li>${ic('tote')}<span>Touchez un objet : il se range tout seul.<br>S'il n'y a plus de place, le cabas s'ouvre pour tasser.<br>Touchez le cabas quand vous voulez, pour ranger ou manger.</span></li>
   <li>${ic('tag')}<span>La couleur dit l'état : <b class="pu" style="background:var(--q-or)">Édition Dorée</b> <b class="pu" style="background:var(--q-normal)">normal</b> <b class="pu" style="background:var(--q-expo)">Modèle d'Expo</b> <b class="pu" style="background:var(--q-incomplet)">abîmé</b></span></li>
   <li>${ic('coins')}<span>À 0 Pas, le magasin ferme.<br>Tout le cabas est revendu sur le parking, et les couronnes paient des améliorations.</span></li>
@@ -313,17 +318,20 @@ function dessine(anim) {
   $('nEtage').textContent = 'Étage ' + E.num; $('nNom').textContent = e.nom;
   // « Vu », le prix et le gris viennent avec le Plan de niveau 2 : sans eux, toutes les flèches se ressemblent, même à 0 Pas (demande d'Élise).
   const sait = S.niveau(N, 'plan') >= 2, colle = S.niveau(N, 'postit');
-  const fleche = k => { const p = P[k]; if (!p) return ''; const cle = { g: 'À gauche', f: 'Tout droit', d: 'À droite' }[k], su = suit === p.dir, reste = colle && p.vue && E.salles[p.i].objets[0];
-    return `<button class="dir ${k} ${su ? 'suit' : suit ? 'pale' : ''} ${sait && p.vue ? 'vu' : ''} ${sait && zero && !p.vue ? 'ferme' : ''}" aria-label="${cle}${!sait ? '' : p.vue ? ', salle déjà vue, gratuit' : ', 1 Pas'}${reste ? ', un objet y est resté' : ''}${su ? ', par ici' : ''}" onclick="ouvre('${p.dir}','${k}')"><svg class="fl" viewBox="0 0 116 100"><path class="bl" d="${FL[k]}"/><path class="co" d="${FL[k]}"/></svg><span>${!sait ? '' : p.vue ? ic('check') + 'Vu' : '−1' + ic('footprints')}</span>${reste ? `<i class="colle"><img src="${img(reste.id)}" alt=""></i>` : ''}</button>`; };
+  const fleche = k => { const p = P[k]; if (!p) return ''; const cle = { g: 'À gauche', f: 'Tout droit', d: 'À droite' }[k], su = suit === p.dir, reste = colle && p.vue && E.salles[p.i].objets[0], but = S.aCote(R, p.i);
+    return `<button class="dir ${k} ${su ? 'suit' : suit ? 'pale' : ''} ${sait && p.vue ? 'vu' : ''} ${sait && zero && !p.vue ? 'ferme' : ''}" aria-label="${cle}${!sait ? '' : p.vue ? ', salle déjà vue, gratuit' : ', 1 Pas'}${but ? { bouji: ', vers la BOUJÏ', escalier: ', vers l\'escalator', caisses: ', vers les caisses' }[but] : ''}${reste ? ', un objet y est resté' : ''}${su ? ', par ici' : ''}" onclick="ouvre('${p.dir}','${k}')"><svg class="fl" viewBox="0 0 116 100"><path class="bl" d="${FL[k]}"/><path class="co" d="${FL[k]}"/></svg><span>${!sait ? '' : p.vue ? ic('check') + 'Vu' : '−1' + ic('footprints')}</span>${but ? `<i class="but">${but === 'bouji' ? `<img src="${img('bouji')}" alt="">` : ic(but === 'caisses' ? 'door' : 'stairs')}</i>` : ''}${reste ? `<i class="colle"><img src="${img(reste.id)}" alt=""></i>` : ''}</button>`; };
   const petit = s.objets.length > (AFFICHES[s.titre] ? 1 : 3) ? 'petit' : '';
   const special = s.t === 'escalier' ? `<button class="btn j special" onclick="descend()">${ic('stairs')}Descendre à l'étage ${E.num + 1}${E.num === 5 && !S.dansSac(R, 'bouji') ? '<br>sans la BOUJÏ ?!' : ''}</button>` : S.peutSortir(R) ? `<button class="btn j special" onclick="sortir()">${ic('flame')}Passer la BOUJÏ en caisse</button>` : '';
   const effet = s.t === 'piege' ? (s.evite ? 'Piège évité de justesse !' : s.perte ? `−${s.perte} Pas` : '') : '';
+  // Panneau suspendu (aide gratuite, demande d'Élise) : toujours juste, mais pas dans toutes les salles.
+  const pk = S.panneau(R), vers = S.cible(R) !== E.sortie ? 'Bougies' : E.num === 6 ? 'Caisses' : 'Escalator';
+  const panneau = pk ? `<div class="suspendu ${pk}">${ic({ g: 'arrow-left', f: 'arrow-up', d: 'arrow-right' }[pk])}<span>${vers}</span>${vers === 'Bougies' ? '' : ic(vers === 'Caisses' ? 'door' : 'stairs')}</div>` : '';
   const affiche = AFFICHES[s.titre] || ''; $('scene').classList.toggle('avec', !!affiche);
   $('scene').innerHTML = `<div class="vue ${anim ? 'entre' : ''}" id="vue"><img class="fond" src="img/skan-dal/fond-${e.fond}.webp" alt="" style="object-position:${s.cadre}% 50%;${s.miroir ? 'transform:scaleX(-1)' : ''}">${fleche('g')}${fleche('d')}
     <div class="sol ${S.niveau(N, 'flair') || S.niveau(N, 'thermos') ? 'haut' : ''}">${s.objets.map((o, i) => `<button class="obj ${petit}" style="animation-delay:${i * .07}s" onclick="touche(${i})"><img src="${img(o.id)}" alt=""><span class="et ${o.id === 'bouji' ? 'quete' : o.q || ''}">${D.objets[o.id].nom}<small>${o.q ? NOMQ(o) + ' · ' : ''}${o.id === 'bouji' ? '1,99 €' : S.revente(N, R.sac, o).prix + ' KR'}</small></span></button>`).join('')}${special}</div></div>
     ${zero ? '<div class="soir"></div>' : R.noir ? '<div class="noir"></div>' : ''}
     <div class="hudh"><div class="bulle ${s.t}"><b>${s.titre}</b>${lignes(s.txt)}${effet ? '<br><u>' + effet + '</u>' : ''}</div>
-    ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="lpas"><div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>${S.plein(R.sac) ? `<button class="finir" id="bFin" onclick="finir()">${ic('car-profile')}Finir la visite</button>` : ''}</div>`}${fleche('f')}${affiche}</div>
+    ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="lpas"><div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>${S.plein(R.sac) ? `<button class="finir" id="bFin" onclick="finir()">${ic('car-profile')}Finir la visite</button>` : ''}</div>`}${fleche('f')}${panneau}${affiche}</div>
     ${S.niveau(N, 'plan') ? `<button class="coin carte" aria-label="Agrandir la carte" onclick="grandPlan()">${plan(92)}</button>` : ''}
     <div class="coin outils">${S.niveau(N, 'flair') ? `<button class="outil" ${!R.flair || R.suit || S.cible(R) === E.ici ? 'disabled' : ''} onclick="flaire()">${ic('compass')}Flair<em>${R.flair}</em></button>` : ''}${S.niveau(N, 'thermos') ? `<button class="outil" ${R.thermos ? '' : 'disabled'} onclick="boit()">${ic('coffee')}Thermos</button>` : ''}</div>
     <button class="coin mini" aria-label="Ouvrir le cabas" onclick="ouvreSac()">${miniSac()}<span class="lg">${ic('tote')}${S.valeurSac(N, R.sac)} KR</span></button>
@@ -343,6 +351,7 @@ function ouvre(dir, k) {
     if (ev.perte) { flotte('−' + ev.perte + ' Pas', '#ff8f7c'); SON.piege(); Jeu.vibre([30, 40, 30]); $('vue').classList.remove('entre'); $('vue').classList.add('secoue'); }
     if (ev.esquive) flotte('Esquivé !', '#ffdb00');
     if (ev.lampe) setTimeout(() => dit('Tout s\'éteint. Votre lampe vous offre un dernier Pas.'), ev.perte ? 900 : 0);
+    if (!ev.neuve && !ev.gain) flotte('Déjà passé ici', '#c9dcec');
     if ($('pas') && ev.neuve) $('pas').classList.add('saut');
     if (S.ferme(R) || ev.lampe) SON.neon(); verifieFin();
   }, 190);

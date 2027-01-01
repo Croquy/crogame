@@ -12,6 +12,9 @@ Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'ex
 - Un meuble abîmé de 4 cases ou plus vaut 50 % et non 35 % (`gros`), sinon il ne valait jamais sa place.
 - La toute première salle d'une visite contient toujours un objet de 2 cases au plus, jamais à manger (`objetDepart`, demande d'Élise).
 - « Finir la visite » (demande d'Élise) : à côté du compteur de Pas dès que toutes les cases sont prises, et toujours dans l'écran du cabas et les réglages. Confirmation, avec avertissement si la BOUJÏ serait perdue.
+- Salles vides : jamais deux salles neuves d'affilée sans objet (`R.vide`). Au 01/01/2027 Élise en a vu six : pas un bug, mais seulement 45 à 55 % de salles garnies selon l'étage, plus les retours involontaires dans des salles déjà vidées (d'où le message « Déjà passé ici »).
+- Trouver le chemin, gratuit dès le départ : un panneau bleu dans environ une salle neuve sur trois (jamais plus de 3 sans, `D.panneau`), calculé par `S.fleche` donc toujours juste et jamais vers le dos ; et le dessin du but sur la flèche quand il est juste à côté (`S.aCote`). But : escalator, BOUJÏ à l'étage 5, caisses à l'étage 6.
+- Le Flair marche dans toutes les salles : sans lui la partie simulée dure 7 min de plus (`SANS=flair`).
 - Cabas de 2×2 à 4×4, rotation par quart de tour. Ce qui reste par terre est perdu en changeant d'étage.
 - Un état doit avoir du sens pour l'objet (Élise : « un mug a pas de vis ») : `abime` donne à chaque objet sans vis son nom et sa blague (Bord Ébréché, Décousu…), `expo` remplace la blague du feutre. Même prix pour tous.
 - Qualités (Expo, Vis Manquantes, Dorée), BOÎT-DE-VIS (×2 sur un meuble de 4 cases ou plus qui la touche par un côté, une seule fois par meuble), PLÄNT (+15 KR par étage), RÄDIO (+1 Pas par piège).
@@ -24,7 +27,7 @@ Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'ex
 - Décor : un seul par étage, mais recadré et parfois retourné au hasard dans chaque salle (`cadre`, `miroir`).
 
 ## Équilibrage
-`node jeux/tests/outils/skan-dal-equilibre.js 300 [escalator]` joue 300 parties complètes (moins d'une minute). Au 01/01/2027 : victoire à la 29e visite (26 à 32), environ 1 h 35 ; étage 3 vers la 11e visite, étage 5 vers la 23e.
+`node jeux/tests/outils/skan-dal-equilibre.js 300 [escalator]` joue 300 parties complètes (moins d'une minute). Au 01/01/2027 : victoire à la 24e visite (21 à 27), environ 1 h 30 ; étage 3 vers la 8e visite, étage 5 vers la 19e.
 Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera sans doute un peu plus long. Pour raccourcir, monter `escalator` (Pas rendus à chaque étage) : +1 donne 24 visites, +2 en donne 20.
 
 ## Affichage
