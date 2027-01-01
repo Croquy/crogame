@@ -1,0 +1,61 @@
+// SKÅN-DAL : données, étages, cabas, prix, visite (jeux/skan-dal.js).
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
+const S = require('../skan-dal.js'), D = S.D;
+const progres = am => Object.assign(S.nouvelle(), { am: am || {} });
+test('données : chaque objet a son dessin, une forme pleine et sert quelque part ; chaque amélioration est bien rangée', () => {
+  const utilises = new Set(D.etages.flatMap(e => e.objets).concat('bouji'));
+  for (const id in D.objets) { const o = D.objets[id]; assert.ok(utilises.has(id), id); assert.ok(o.forme.every(l => l.length === o.forme[0].length) && S.taille(o.forme) > 0, id); for (const s of o.sac ? ['', '-sac'] : ['']) assert.ok(fs.existsSync(path.join(__dirname, '../img/skan-dal', id + s + '.webp')), id + s); }
+  for (const id of utilises) assert.ok(D.objets[id], id);
+  assert.deepStrictEqual(D.branches.flatMap(b => b.ids).sort(), Object.keys(D.ameliorations).sort());
+  for (const e of D.etages) { assert.ok(D.salles[e.biome].length >= 10); if (e.piege) assert.ok(D.pieges[e.biome].length); assert.ok(fs.existsSync(path.join(__dirname, '../img/skan-dal/fond-' + e.fond + '.webp'))); }
+});
+test('étages : sortie et bougie loin de l\'entrée, toutes les salles atteignables sans demi-tour', () => {
+  for (let num = 1; num <= 6; num++) for (let k = 0; k < 60; k++) {
+    const R = S.commencer(S.nouvelle(), num), E = R.E; assert.ok(S.dist(E.n, E.entree, E.sortie) >= E.n);
+    if (num === 5) { assert.ok(S.dist(E.n, E.entree, E.bouji) >= 5); assert.ok(E.bouji !== E.sortie); }
+    assert.ok(S.routes(R).every(Boolean), 'étage ' + num); assert.ok(S.voisine(E, E.entree, S.cote(E.face, 2)) < 0, 'dos au mur');
+  }
+});
+test('portes : jamais celle du dos, toujours au moins une ; une salle vue est gratuite, une neuve coûte 1 Pas', () => {
+  for (let k = 0; k < 200; k++) {
+    const N = S.nouvelle(), R = S.commencer(N, 1); R.pas = 1000;
+    for (let i = 0; i < 40; i++) {
+      const p = Object.values(S.portes(R)).filter(Boolean); assert.ok(p.length >= 1 && p.length <= 3); assert.strictEqual(S.aller(N, R, S.cote(R.E.face, 2)), null);
+      const c = p[Math.floor(Math.random() * p.length)], avant = R.pas, ev = S.aller(N, R, c.dir); assert.strictEqual(R.E.ici, c.i); assert.strictEqual(avant - R.pas, c.vue ? 0 : 1 - (ev.gain || 0) + (ev.perte || 0));
+    }
+  }
+});
+test('les flèches du flair mènent au but, sans demi-tour', () => {
+  for (let k = 0; k < 100; k++) { const N = progres({ flair: 3 }), R = S.commencer(N, 5); R.pas = 99; assert.ok(S.flairer(R)); let g = 0; const but = S.cible(R); while (R.E.ici !== but && g++ < 30) { const d = S.fleche(R); assert.notStrictEqual(d, S.cote(R.E.face, 2)); R.pas = 99; assert.ok(S.aller(N, R, d)); } assert.strictEqual(R.E.ici, but); }
+});
+test('cabas : rotation, chevauchement, place automatique, trop gros', () => {
+  const R = { sac: { w: 2, h: 2, objets: [] }, E: { ici: 0, num: 1, salles: [{ objets: [] }] } }, L = { id: 'evier_inox', rot: 0 }, k = { id: 'krayon', rot: 0 };
+  R.E.salles[0].objets.push(L, k); assert.ok(S.ranger(R, L)); assert.ok(!S.tient(R.sac, k, 0, 0)); assert.ok(S.ranger(R, k)); assert.deepStrictEqual([k.x, k.y], [1, 0]); assert.strictEqual(R.E.salles[0].objets.length, 0);
+  assert.ok(S.rentreraJamais(R.sac, { id: 'rekin', rot: 0 })); assert.ok(!S.rentreraJamais(R.sac, { id: 'tapis', rot: 0 }));
+  S.jeter(R, L); assert.strictEqual(R.sac.objets.length, 1); assert.strictEqual(R.E.salles[0].objets[0], L);
+  let f = D.objets.buro_angle.forme; for (let i = 0; i < 4; i++) f = S.tourner(f); assert.deepStrictEqual(f, D.objets.buro_angle.forme);
+});
+test('prix : qualité, boîte de vis collée, annonce, carton d\'origine', () => {
+  const t = { id: 'lattabl', rot: 0, x: 0, y: 0 }, v = { id: 'boit_vis', rot: 0, x: 2, y: 0 }, sac = { w: 4, h: 4, objets: [t, v] }, N = progres();
+  assert.strictEqual(S.revente(N, sac, t).prix, 36); v.x = 3; assert.strictEqual(S.revente(N, sac, t).prix, 18); v.x = 2; v.y = 2; assert.strictEqual(S.revente(N, sac, t).prix, 18, 'en diagonale, rien');
+  t.q = 'or'; assert.strictEqual(S.revente(N, sac, t).prix, 45); N.am = { carton: 4, annonce: 1 }; assert.strictEqual(S.revente(N, sac, t).prix, 144);
+});
+test('pièges, radio, lampe, thermos, boulette, plante', () => {
+  const pose = (N, t) => { const R = S.commencer(N, 4), d = Object.values(S.portes(R)).find(Boolean); R.E.salles[d.i] = { t, objets: [] }; return [R, d.dir]; };
+  let N = progres(), [R, d] = pose(N, 'piege'); R.pas = 9; R.sac.objets.push({ id: 'radio_magasin', rot: 0, x: 0, y: 0 }); assert.strictEqual(S.aller(N, R, d).perte, 2); assert.strictEqual(R.pas, 6);
+  N = progres({ slalom: 3 }); [R, d] = pose(N, 'piege'); R.pas = 9; assert.ok(S.aller(N, R, d).esquive); assert.strictEqual(R.pas, 8);
+  N = progres({ slalom: 2, lampe: 1, thermos: 1 }); [R, d] = pose(N, 'normal'); R.pas = 1; assert.ok(S.aller(N, R, d).lampe); assert.strictEqual(R.pas, 1); assert.strictEqual(R.noir, 1);
+  assert.ok(S.boireThermos(R)); assert.ok(!S.boireThermos(R)); assert.strictEqual(R.pas, 4);
+  const b = { id: 'boulet', rot: 0, x: 0, y: 0 }, p = { id: 'plant_plastik', rot: 0, x: 1, y: 0 }; R.sac.objets.push(b, p); assert.strictEqual(S.manger(R, b), 2);
+  R.E.ici = R.E.sortie; assert.ok(S.descendre(N, R)); assert.strictEqual(S.prixBase(p), 35); assert.strictEqual(R.E.num, 5);
+});
+test('parking : achats, prérequis, vente, victoire seulement avec la bougie', () => {
+  const N = progres(); N.kr = 30; assert.ok(!S.acheter(N, 'cabas')); assert.ok(S.acheter(N, 'semelles')); assert.ok(!S.acheter(N, 'cabas')); N.kr = 25; assert.ok(S.acheter(N, 'cabas')); assert.deepStrictEqual(S.tailleSac(N), [3, 2]); assert.strictEqual(N.kr, 0);
+  const R = S.commencer(N, 6); R.E.ici = R.E.sortie; assert.ok(!S.peutSortir(R)); R.sac.objets.push({ id: 'bouji', rot: 0, x: 0, y: 0 }, { id: 'mugg', rot: 0, x: 1, y: 0 }); assert.ok(S.peutSortir(R));
+  const s = JSON.parse(JSON.stringify({ N, R })); assert.strictEqual(S.terminer(s.N, s.R, true).total, 7); assert.strictEqual(s.N.kr, 7); assert.strictEqual(s.N.gagne, 1);
+});
+test('blagues : aucune ne revient avant que le paquet soit vide', () => {
+  const N = S.nouvelle(), vues = []; for (let i = 0; i < 60; i++) { const R = S.commencer(N, 1); vues.push(S.salle(R).titre + S.salle(R).txt); }
+  for (let i = 1; i < vues.length; i++) assert.notStrictEqual(vues[i], vues[i - 1]);
+  const propres = vues.filter(v => D.salles.showroom.some(s => s[0] + s[1] === v)); assert.strictEqual(new Set(propres.slice(0, D.salles.showroom.length)).size, D.salles.showroom.length);
+});

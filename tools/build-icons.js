@@ -14,6 +14,7 @@ const LISTE = [
   'snowflake', 'martini', 'warning', 'umbrella', 'orange-slice', 'chat-circle', 'door', 'check-circle',
   'sparkle', 'smiley', 'smiley-meh', 'smiley-sad', 'pause', 'play', 'drop',
   'baby', 'brain', 'map-trifold', 'folders', 'users-three', 'wrench', 'laptop', 'arrow-left', 'arrow-right', 'arrow-u-up-left', 'flame', 'clock', 'backpack', 'flashlight', 'video-camera',
+  'footprints', 'stairs', 'elevator', 'coffee', 'compass', 'tag', 'eye', 'seal-check', 'package', 'note', 'baby-carriage', 'sneaker', 'tote', 'megaphone', 'receipt', 'arrow-up', 'arrow-down', 'hand-grabbing', 'fork-knife', 'map-pin', 'radio', 'car-profile', 'music-note',
 ];
 const dir = process.env.PHOSPHOR_DIR || path.join(process.cwd(), 'node_modules/@phosphor-icons/core/assets/duotone');
 const P = {};

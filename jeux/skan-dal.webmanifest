@@ -1,0 +1,31 @@
+{
+  "id": "./skan-dal.html",
+  "name": "SKÅN-DAL",
+  "short_name": "SKÅN-DAL",
+  "description": "Vous êtes entré pour une bougie. Vous ne sortirez jamais.",
+  "lang": "fr",
+  "start_url": "./skan-dal.html",
+  "scope": "./skan-dal.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b2140",
+  "theme_color": "#0b2140",
+  "icons": [
+    {
+      "src": "../icons/skan-dal-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../icons/skan-dal-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "../icons/skan-dal-mask-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
