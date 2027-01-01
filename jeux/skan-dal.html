@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SKÅN-DAL</title>
+<meta name="theme-color" content="#0b2140">
+<link rel="manifest" href="skan-dal.webmanifest">
+<link rel="apple-touch-icon" href="../icons/skan-dal-180.png">
+<link rel="icon" type="image/png" href="../icons/skan-dal-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="../icons.js"></script>
+<script src="jeu-mobile.js"></script>
+<script>
+/* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
+const VERSION = '0.1.0';
+Jeu.antiZoom('button');
+</script>
+<script src="skan-dal-donnees.js?v=0.1.0"></script>
+<script src="skan-dal.js?v=0.1.0"></script>
+<script src="../pwa.js"></script>
+<style>
+/* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
+@font-face{font-family:Lilita;src:url(../fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{--bleu:#0058a3;--bleu2:#2272bd;--nuit:#0b2140;--jaune:#ffdb00;--encre:#111;--papier:#fffdf4;--gris:#5c6470;--rouge:#d32f2f;--vert:#2e7d32;--trait:3px solid var(--encre)}
+*{box-sizing:border-box;margin:0;min-width:0;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--nuit);overflow:hidden;color:var(--encre);font:600 14px/1.35 Quicksand,'Segoe UI',system-ui,sans-serif}
+h1,h2,h3,.ti{font-family:Lilita,Quicksand,sans-serif;font-weight:400;letter-spacing:.02em}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+img{-webkit-user-drag:none;pointer-events:none;display:block}
+[hidden]{display:none!important}
+.app{position:relative;height:var(--h,100vh);max-width:520px;margin:0 auto;overflow:hidden;background:var(--nuit)}
+.ecran{position:absolute;inset:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:6px;flex:none;padding:max(5px,env(safe-area-inset-top)) 8px 5px;background:var(--bleu);border-bottom:var(--trait);color:#fff;position:relative;z-index:5}
+.top .t{flex:1;text-align:center;font-size:17px;line-height:1.1}
+.top .t small{display:block;font:700 12px/1.2 Quicksand,sans-serif;color:#d6e8fa}
+.ib{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none;background:#00447f}
+.ib svg{width:22px;height:22px}
+.btn{min-height:46px;padding:6px 16px;border:var(--trait);border-radius:12px;background:#fff;color:var(--encre);font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 3px 0 var(--encre)}
+.btn:active{transform:translateY(3px);box-shadow:none}
+.btn.j{background:var(--jaune);font-family:Lilita,sans-serif;font-weight:400;font-size:18px;letter-spacing:.02em}
+.btn.b{background:var(--bleu);color:#fff}
+.btn:disabled{background:#cfd4da;color:#69717c;box-shadow:none;transform:none}
+
+/* ---------- Le magasin ---------- */
+.scene{flex:1;min-height:0;position:relative;overflow:hidden;background:#222}
+.vue{position:absolute;inset:0;transition:none}
+.vue>.fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vue.sort{transition:transform .2s ease-in,opacity .2s ease-in;opacity:0;transform:scale(1.7)}
+.vue.entre{animation:entre .24s ease-out}
+@keyframes entre{from{opacity:0;transform:scale(.94)}}
+.secoue{animation:secoue .35s}
+@keyframes secoue{20%{transform:translateX(-9px) rotate(-1deg)}45%{transform:translateX(8px) rotate(1deg)}70%{transform:translateX(-5px)}}
+.hudh{position:absolute;left:0;right:0;top:0;padding:9px 10px;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:3;pointer-events:none}
+.bulle{width:100%;max-width:440px;background:var(--jaune);border:var(--trait);border-radius:14px;box-shadow:4px 4px 0 var(--bleu);padding:8px 12px 9px;text-align:center;font-weight:700;font-size:15px;line-height:1.28}
+.bulle b{display:block;font:400 18px/1.15 Lilita,sans-serif;margin-bottom:2px}
+.bulle.piege{background:#ffd9d2;box-shadow:4px 4px 0 var(--rouge)}.bulle.cafe{background:#dff6d8;box-shadow:4px 4px 0 var(--vert)}
+.pas{pointer-events:auto;background:#fff;border:var(--trait);border-radius:12px;padding:2px 14px;font:400 21px/1.3 Lilita,sans-serif;display:flex;align-items:center;gap:7px}
+.pas svg{width:22px;height:22px;color:var(--bleu)}.pas.peu{background:#ffd9d2}.pas.zero{background:var(--encre);color:var(--jaune)}.pas.zero svg{color:var(--jaune)}
+.pas.saut{animation:saut .4s}@keyframes saut{40%{transform:scale(1.28)}}
+.flot{position:absolute;left:50%;top:150px;z-index:9;font:400 34px/1 Lilita,sans-serif;color:#fff;-webkit-text-stroke:7px var(--encre);paint-order:stroke fill;transform:translateX(-50%);white-space:nowrap;animation:flot 1.3s forwards;pointer-events:none}
+@keyframes flot{from{opacity:0;transform:translate(-50%,24px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}75%{opacity:1}to{opacity:0;transform:translate(-50%,-44px)}}
+
+.porte{position:absolute;z-index:2;bottom:39%;width:92px;height:172px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.porte .pan{position:relative;width:100%;height:136px;background:var(--bleu2);border:var(--trait);border-bottom-width:4px;border-radius:4px 4px 0 0;box-shadow:inset 0 0 0 5px var(--bleu);transform-origin:left;transition:transform .2s}
+.porte .pan:before,.porte .pan:after{content:"";position:absolute;left:17px;right:17px;border:2px solid #0a3b68;border-radius:2px;background:#1b66ab}
+.porte .pan:before{top:16px;height:44px}.porte .pan:after{bottom:16px;height:38px}
+.porte i.pg{position:absolute;right:9px;top:64px;width:15px;height:7px;border-radius:4px;background:var(--jaune);border:2px solid var(--encre);z-index:1}
+.porte .pn{position:relative;z-index:1;margin-bottom:5px;height:30px;padding:0 9px;border:var(--trait);border-radius:7px;background:var(--jaune);font:700 13px/1 Quicksand,sans-serif;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.porte .pn svg{width:16px;height:16px}
+.porte.vu .pn{background:#fff}.porte.vu .pan{background:#6d93b6;box-shadow:inset 0 0 0 5px #547b9e}
+.porte.ferme{filter:grayscale(1) brightness(.72)}
+.porte:active .pan{transform:perspective(300px) rotateY(-28deg)}
+.porte.g{left:6px;transform:perspective(520px) rotateY(24deg);transform-origin:left}.porte.d{right:6px;transform:perspective(520px) rotateY(-24deg);transform-origin:right}
+.porte.g,.porte.d{bottom:35%;height:196px}.porte.g .pan,.porte.d .pan{height:160px}
+.porte.f{left:50%;margin-left:-46px}
+.porte.suit .pn{animation:puls .8s infinite alternate}@keyframes puls{to{transform:scale(1.22);background:#fff6a8}}
+.fleche{position:absolute;left:50%;bottom:28%;width:150px;height:80px;margin-left:-75px;z-index:2;pointer-events:none;animation:glisse 1s infinite alternate}
+.fleche svg{width:100%;height:100%;overflow:visible}@keyframes glisse{to{opacity:.72;transform:translateY(-4px)}}
+.sol{position:absolute;left:8px;right:8px;bottom:124px;display:flex;flex-wrap:wrap-reverse;justify-content:center;align-items:flex-end;gap:2px 8px;z-index:3;pointer-events:none}
+.obj{pointer-events:auto;position:relative;display:flex;flex-direction:column;align-items:center;min-width:86px;animation:pose .35s backwards}
+@keyframes pose{from{transform:translateY(-26px) scale(.8);opacity:0}}
+.obj img{height:96px;max-width:138px;object-fit:contain;filter:drop-shadow(0 5px 2px rgba(0,0,0,.35))}
+.obj .et{margin-top:-9px;background:var(--jaune);border:2.5px solid var(--encre);border-radius:6px;padding:2px 8px 3px;font:400 14px/1.1 Lilita,sans-serif;transform:rotate(-3deg);text-align:center}
+.obj .et small{display:block;font:700 12px/1.1 Quicksand,sans-serif}.obj .et.or{background:#fff3a3;box-shadow:0 0 0 3px #e0a800}.obj .et.expo{background:#dbe7f2}.obj .et.incomplet{background:#fff;border-style:dashed}
+.obj.petit img{height:66px;max-width:84px}.obj.petit{min-width:74px}.obj.petit .et{font-size:12px;padding:1px 6px 2px}
+.special{pointer-events:auto;font-size:17px;min-height:54px;margin-bottom:6px}
+.coin{position:absolute;bottom:max(8px,env(safe-area-inset-bottom));z-index:4}
+.mini{right:8px;background:#fff;border:var(--trait);border-radius:14px;padding:5px;box-shadow:0 3px 0 var(--encre);display:flex;flex-direction:column;align-items:center;gap:3px}
+.mini .lg{display:flex;align-items:center;gap:4px;font:700 12px/1.1 Quicksand,sans-serif}.mini .lg svg{width:17px;height:17px;color:var(--bleu)}
+.mini:active{transform:translateY(3px);box-shadow:none}
+.carte{left:8px;background:#fff6a8;border:var(--trait);border-radius:4px;padding:5px;box-shadow:3px 3px 0 rgba(0,0,0,.35);transform:rotate(-2deg)}
+.plan{display:grid;gap:2px}.plan span{border-radius:3px;background:rgba(0,0,0,.09);display:flex;align-items:center;justify-content:center;position:relative}
+.plan span.v{background:#fff;box-shadow:inset 0 0 0 1.5px #7a7350}.plan span.cafe{background:#9be08a}.plan span.piege{background:#ff9d8c}.plan span.sortie{background:var(--bleu2);color:#fff}
+.plan span.o:after{content:"";width:38%;height:38%;border-radius:50%;background:#e0a800;border:1.5px solid var(--encre)}
+.plan span svg{width:80%;height:80%}.plan span.ici{background:var(--rouge);color:#fff}.plan span.ici:after{display:none}
+.outils{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:flex-end}
+.outil{width:58px;height:58px;border-radius:14px;border:var(--trait);background:var(--jaune);box-shadow:0 3px 0 var(--encre);display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 11px/1.1 Quicksand,sans-serif;position:relative}
+.outil svg{width:25px;height:25px}.outil:disabled{background:#cfd4da;color:#69717c;box-shadow:none}.outil em{position:absolute;right:-6px;top:-8px;min-width:21px;height:21px;border-radius:11px;background:var(--rouge);color:#fff;border:2px solid var(--encre);font:700 12px/17px Quicksand,sans-serif}
+.noir{position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(circle 105px at var(--lx,50%) var(--ly,60%),rgba(255,236,160,.12),rgba(0,0,0,.35) 60%,rgba(0,0,8,.86))}
+.soir{position:absolute;inset:0;z-index:2;pointer-events:none;background:rgba(4,8,30,.5);animation:neon 1.6s}
+@keyframes neon{0%,18%,26%,44%{opacity:0}10%,22%,36%,60%{opacity:1}}
+.note{position:absolute;z-index:6;bottom:104px;right:30px;color:#fff;font-size:20px;pointer-events:none;animation:note 2.4s infinite linear;filter:drop-shadow(0 0 2px #000)}@keyframes note{from{opacity:0;transform:none}20%{opacity:1}to{opacity:0;transform:translate(-26px,-70px) rotate(-18deg)}}
+
+/* ---------- Le cabas en grand ---------- */
+.sac{z-index:20;background:linear-gradient(#0a65b6,#004a8a);color:#fff}
+.sac .corps{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 10px max(10px,env(safe-area-inset-bottom))}
+.grille{position:relative;flex:none;border:4px solid var(--encre);border-radius:12px;background:#003c70;box-shadow:0 0 0 5px var(--jaune),0 0 0 8px var(--encre);margin:8px}
+.grille .c{position:absolute;border:1.5px dashed rgba(255,255,255,.28);border-radius:8px}
+.grille .ok{position:absolute;background:rgba(120,235,120,.65);border-radius:6px;pointer-events:none}.grille .non{position:absolute;background:rgba(255,90,70,.6);border-radius:6px;pointer-events:none}
+.pc{position:absolute;touch-action:none}.pc *{touch-action:none}
+.pc .k{position:absolute;background:#dcebfa;border:0 solid var(--encre)}
+.pc.expo .k{background:#c3ccd6}.pc.incomplet .k{background:#f3ead9}.pc.or .k{background:#ffe27a}.pc.quete .k{background:#ffe0ef}
+.pc img{position:absolute;object-fit:contain;padding:5px;filter:drop-shadow(0 2px 1px rgba(0,0,0,.3))}
+.pc.sel{z-index:3;filter:drop-shadow(0 0 0 #fff) drop-shadow(0 0 6px var(--jaune))}.pc.sel .k{background:#fff8c4}
+.pc.x2:after{content:"×2";position:absolute;right:3px;top:3px;background:var(--rouge);color:#fff;border:2px solid var(--encre);border-radius:8px;padding:0 5px;font:400 13px/1.3 Lilita,sans-serif}
+.pc.vole{position:absolute;z-index:40;opacity:.92;pointer-events:none}.pc.cache{opacity:.25}
+.terre{width:100%;flex:none;min-height:104px;border:2px dashed rgba(255,255,255,.55);border-radius:12px;background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;padding:20px 8px 8px;position:relative;touch-action:none}
+.terre>small{position:absolute;left:10px;top:3px;font-weight:700;color:#d6e8fa}.terre .pc{position:relative;flex:none}.terre.vise{background:rgba(255,219,0,.28)}
+.infos{width:100%;flex:1;min-height:0;background:var(--papier);color:var(--encre);border:var(--trait);border-radius:14px;padding:9px 12px;display:flex;flex-direction:column;gap:5px}
+.infos .l1{display:flex;align-items:baseline;gap:8px}.infos .l1 b{font:400 20px/1.1 Lilita,sans-serif}.infos .l1 span{margin-left:auto;font:400 19px/1.1 Lilita,sans-serif;color:var(--bleu);white-space:nowrap}
+.infos p{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;font-size:14px}.infos p em{font-style:normal;color:var(--bleu);font-weight:700}
+.rang{display:flex;gap:8px;flex-wrap:wrap}.rang .btn{flex:1;padding:4px 8px;min-width:88px}
+
+/* ---------- Le parking ---------- */
+.parking>.fond{position:absolute;inset:0;width:100%;height:46%;object-fit:cover;object-position:24% 60%}
+.parking{background:#3a4250}
+.parking .top{background:rgba(11,33,64,.82)}
+.kr{font:400 20px/1 Lilita,sans-serif;color:var(--jaune);display:flex;align-items:center;gap:5px;padding:0 4px}
+.logo{position:relative;text-align:center;flex:1 1 90px;min-height:70px;padding-top:6px}
+.logo h1{display:inline-block;background:var(--bleu);color:var(--jaune);border:var(--trait);border-radius:50%/46%;padding:5px 28px 8px;font-size:34px;line-height:1.1;box-shadow:0 4px 0 var(--encre)}
+.logo p{margin:7px auto 0;color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 3px #000,0 0 6px #000}
+.bas{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;background:var(--papier);border-top:var(--trait);padding:8px 8px max(9px,env(safe-area-inset-bottom))}
+.arbre{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.br{display:flex;flex-direction:column;align-items:center}.br h3{font-size:14px;color:#fff;background:var(--c);width:100%;text-align:center;border:2px solid var(--encre);border-radius:8px;padding:2px 0;line-height:1.2}
+.br .lien{width:4px;height:9px;background:#b7bdc6}.br .lien.on{background:var(--c)}
+.am{position:relative;width:100%;height:86px;border:var(--trait);border-radius:12px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:700 12px/1.15 Quicksand,sans-serif}
+.am svg{width:25px;height:25px;color:var(--c)}.am .n{color:var(--gris);font-size:11.5px}.am .p{font:400 14px/1.1 Lilita,sans-serif}
+.am.ok{background:#fff3a3;box-shadow:0 3px 0 var(--encre)}.am.non{background:#e3e6ea;color:#5d6570}.am.non svg{color:#7d8590}.am.max{background:#e2f3dc}.am.sel{outline:3px solid var(--bleu);outline-offset:1px}
+.det{min-height:92px;display:flex;gap:10px;align-items:center;border:2px solid #c9c2a5;border-radius:12px;padding:7px 10px;background:#fff}
+.det div{flex:1;font-size:13px;line-height:1.28}.det b{font:400 16px/1.2 Lilita,sans-serif;display:block}.det i{color:var(--gris);font-style:normal}
+.det .btn{flex:none;padding:5px 12px;flex-direction:column;gap:0;line-height:1.15;min-width:92px}
+.entrer{display:flex;gap:7px}.entrer .btn.j{flex:1;min-height:52px;font-size:20px}
+.dep{display:flex;border:var(--trait);border-radius:12px;overflow:hidden;box-shadow:0 3px 0 var(--encre)}.dep button{width:44px;font:400 17px/1 Lilita,sans-serif;background:#fff}.dep button+button{border-left:2px solid var(--encre)}.dep button.on{background:var(--bleu);color:#fff}.dep button small{display:block;font:700 10px/1.2 Quicksand,sans-serif}
+
+/* ---------- Fenêtres ---------- */
+.voile{position:absolute;inset:0;z-index:50;background:rgba(5,14,32,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.fen{position:relative;width:100%;max-width:370px;max-height:100%;overflow-y:auto;touch-action:pan-y;background:var(--papier);border:var(--trait);border-radius:18px;box-shadow:6px 6px 0 var(--bleu);padding:18px;display:flex;flex-direction:column;gap:11px;animation:entre .2s}
+.fen *{touch-action:pan-y}.fen h2{font-size:23px;line-height:1.1;padding-right:34px}.fen .croix{position:absolute;right:8px;top:8px;width:42px;height:42px;display:flex;align-items:center;justify-content:center}.croix svg{width:22px;height:22px}
+.fen ul{padding-left:0;list-style:none;display:flex;flex-direction:column;gap:9px}.fen li{display:flex;gap:10px;align-items:flex-start}.fen li svg{width:24px;height:24px;color:var(--bleu);flex:none}
+.ticket{font-weight:700;font-size:14px}.ticket div{display:flex;gap:8px;padding:5px 0;border-bottom:1.5px dashed #b9b29a}.ticket div span:last-child{margin-left:auto;white-space:nowrap}.ticket small{display:block;color:var(--gris);font-weight:600}.ticket .tot{font:400 23px/1.2 Lilita,sans-serif;border:0;padding-top:9px}
+.nuit{background:#000;flex-direction:column;gap:22px;color:#fff;text-align:center;padding:28px;animation:eteint 1.5s}
+@keyframes eteint{0%{background:rgba(0,0,0,.1)}12%{background:#000}20%{background:rgba(0,0,0,.2)}34%{background:#000}42%{background:rgba(0,0,0,.35)}60%{background:#000}}
+.nuit svg{width:46px;height:46px;color:var(--jaune)}.nuit p{font:400 23px/1.35 Lilita,sans-serif;max-width:330px}.nuit>*{animation:entre .5s 1s backwards}
+.fete{background:linear-gradient(rgba(0,40,90,.35),rgba(0,30,70,.9)),url(img/skan-dal/fond-caisses.webp) center/cover;flex-direction:column;gap:14px;text-align:center;color:#fff}
+.fete img{width:130px;filter:drop-shadow(0 0 26px #ffe27a)}.fete h2{font-size:33px;line-height:1.1;color:var(--jaune);-webkit-text-stroke:6px var(--encre);paint-order:stroke fill}.fete p{font-weight:700;font-size:16px;max-width:330px;text-shadow:0 1px 4px #000}
+.toast{position:absolute;left:50%;top:27%;transform:translateX(-50%);z-index:60;background:var(--encre);color:#fff;border-radius:12px;padding:9px 15px;font-weight:700;text-align:center;width:max-content;max-width:88%;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
+.eco .fleche,.eco .porte.suit .pn,.eco .note{animation:none}
+@media(max-height:640px){.logo p{display:none}.am{height:74px}.porte .pan{height:104px}.porte.g .pan,.porte.d .pan{height:124px}.obj img{height:74px}.bulle{font-size:13.5px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="ecran" id="magasin" hidden>
+    <div class="top">
+      <button class="ib" aria-label="Tous les jeux" onclick="MT.hub()"><i data-ic="house"></i></button>
+      <button class="ib" aria-label="Recharger le jeu" onclick="MT.refresh()"><i data-ic="arrow-clockwise"></i></button>
+      <div class="t ti"><span id="nEtage"></span><small id="nNom"></small></div>
+      <button class="ib" aria-label="Comment jouer" onclick="aide()"><i data-ic="question"></i></button>
+      <button class="ib" aria-label="Réglages" onclick="reglages()"><i data-ic="gear-six"></i></button>
+    </div>
+    <div class="scene" id="scene"></div>
+  </div>
+  <div class="ecran parking" id="parking" hidden></div>
+  <div class="ecran sac" id="sac" hidden></div>
+  <div id="fen"></div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+<script>
+'use strict';
+const S = Skan, D = S.D, $ = id => document.getElementById(id), ic = n => MT.icon(n), img = (id, s) => 'img/skan-dal/' + id + (s ? '-sac' : '') + '.webp';
+const NOMQ = o => o.q ? D.qualites[o.q].nom : '', pl = (n, m) => n + ' ' + m + (Math.abs(n) > 1 && m !== 'Pas' ? 's' : '');
+/* Espaces insécables de la typographie française, posées une fois pour toutes dans les données. */
+(function typo(o) { for (const k in o) { if (typeof o[k] === 'string') o[k] = o[k].replace(/« /g, '«\u00a0').replace(/ ([»!?:;€%])/g, '\u00a0$1'); else if (o[k] && typeof o[k] === 'object') typo(o[k]); } })(D);
+const cale = () => document.documentElement.style.setProperty('--h', Jeu.hauteurUtile() + 'px');
+addEventListener('resize', () => requestAnimationFrame(() => { cale(); if (!$('sac').hidden) dessineSac(); }));
+
+/* ---------- Sauvegarde ---------- */
+let N = S.nouvelle(), R = null, depart = 0;
+try { const s = JSON.parse(localStorage.getItem('skanDal')); if (s && s.N && s.N.v === 1) { N = Object.assign(S.nouvelle(), s.N); R = s.R || null; } } catch (e) {}
+function save() { try { localStorage.setItem('skanDal', JSON.stringify({ N, R })); } catch (e) {} }
+for (const k of ['Son', 'Vibration']) if (localStorage.getItem('skanDal' + k) === null) Jeu.reglage('skanDal' + k, false).set(false);   // Élise joue sans son ni vibration
+const regl = Jeu.reglagesSonVibration('skanDal');
+setInterval(() => { if (!document.hidden && R) R.t++; }, 1000);
+
+/* ---------- Sons (synthèse, coupés par défaut) ---------- */
+let ac = null, radioT = 0, radioN = 0;
+function bip(f, d, type, quand, vol) {
+  if (!regl.son.val) return;
+  try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); const t = ac.currentTime + (quand || 0), o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol || .12, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+const SON = { porte: () => { bip(170, .09); bip(120, .12, 'triangle', .07); }, prend: () => { bip(520, .08); bip(780, .1, 'triangle', .07); }, jette: () => bip(150, .16), piege: () => { bip(190, .25, 'sawtooth', 0, .07); bip(140, .3, 'sawtooth', .14, .07); }, cafe: () => [440, 554, 659].forEach((f, i) => bip(f, .16, 'sine', i * .09)), achat: () => [660, 880, 1320].forEach((f, i) => bip(f, .12, 'square', i * .07, .04)), fin: () => [392, 330, 262].forEach((f, i) => bip(f, .4, 'sine', i * .3)), bip: () => bip(1900, .13, 'square', 0, .05), gagne: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => bip(f, .22, 'triangle', i * .13)) };
+const AIR = [392, 0, 494, 587, 0, 494, 440, 0, 392, 0, 330, 392, 440, 0, 0, 0, 349, 0, 440, 523, 0, 440, 392, 0, 349, 0, 294, 349, 392, 0, 0, 0];   // bossa d'ascenseur de la RÄDIO-SKÅN
+function radio() { const on = R && regl.son.val && S.dansSac(R, 'radio_magasin') && !document.hidden; if (on && !radioT) radioT = setInterval(() => { if (document.hidden) return; const f = AIR[radioN++ % AIR.length]; if (f) bip(f, .3, 'sine', 0, .035); if (radioN % 4 === 1) bip(98, .2, 'sine', 0, .05); }, 210); else if (!on && radioT) { clearInterval(radioT); radioT = 0; } }
+
+/* ---------- Petits messages ---------- */
+let toastT; function dit(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1900); }
+function flotte(t, c) { const e = document.createElement('div'); e.className = 'flot'; e.textContent = t; if (c) e.style.color = c; $('scene').appendChild(e); setTimeout(() => e.remove(), 1300); }
+function fenetre(html, cls) { $('fen').innerHTML = `<div class="voile ${cls || ''}">${html}</div>`; }
+const ferme = () => { $('fen').innerHTML = ''; };
+const croix = `<button class="croix" aria-label="Fermer" onclick="ferme()">${ic('x')}</button>`;
+function aide() {
+  N.vus.aide = 1; save();
+  fenetre(`<div class="fen">${croix}<h2>Trouver une bougie. Sortir.</h2><ul>
+  <li>${ic('footprints')}<span>Chaque porte neuve coûte 1 Pas. Une salle déjà vue se retraverse gratuitement, mais on ne fait jamais demi-tour : la porte d'où vous venez est dans votre dos.</span></li>
+  <li>${ic('tote')}<span>Touchez un objet pour le mettre dans le cabas. Touchez le cabas pour le ranger en grand.</span></li>
+  <li>${ic('coins')}<span>À 0 Pas, le magasin ferme. Tout le cabas est revendu sur le parking, et les couronnes paient des améliorations.</span></li>
+  <li>${ic('flame')}<span>La BOUJÏ est à l'étage 5. Les caisses sont à l'étage 6.</span></li></ul>
+  <button class="btn j" onclick="ferme()">Compris</button></div>`);
+}
+function reglages() {
+  const b = (id, t, v) => `<button class="btn" id="${id}">${t} : ${v ? 'oui' : 'non'}</button>`;
+  fenetre(`<div class="fen">${croix}<h2>Réglages</h2>${b('rSon', 'Son', regl.son.val)}${b('rVib', 'Vibration', regl.vibration.val)}<button class="btn" id="rEco"></button>
+  ${R ? `<button class="btn b" onclick="terminer()">${ic('car-profile')}Rentrer au parking maintenant</button>` : ''}<p style="color:var(--gris);font-size:12px;text-align:center">SKÅN-DAL ${VERSION} (prototype)</p></div>`);
+  $('rSon').onclick = () => { regl.son.bascule(); radio(); reglages(); SON.prend(); }; $('rVib').onclick = () => { regl.vibration.bascule(); Jeu.vibre(20); reglages(); }; Jeu.boutonEco($('rEco'));
+}
+
+/* ---------- Le magasin ---------- */
+let bouge = false;
+function plan(taille) {
+  const E = R.E, c = Math.floor((taille - 2 * (E.n - 1)) / E.n), ang = { N: 0, E: 90, S: 180, O: 270 }[E.face];
+  return `<div class="plan" style="grid-template-columns:repeat(${E.n},${c}px);grid-auto-rows:${c}px">` + E.salles.map((s, i) => {
+    if (i === E.ici) return `<span class="ici"><svg viewBox="0 0 24 24" style="transform:rotate(${ang}deg)"><path fill="currentColor" d="M12 2 21 21 12 16 3 21Z"/></svg></span>`;
+    if (!s.vue) return '<span></span>';
+    return `<span class="v ${s.t === 'cafe' || s.t === 'piege' ? s.t : s.t === 'escalier' || s.t === 'caisses' ? 'sortie' : ''} ${s.objets.length ? 'o' : ''}">${s.t === 'escalier' ? ic('stairs') : s.t === 'caisses' ? ic('door') : ''}</span>`;
+  }).join('') + '</div>';
+}
+function grandPlan() { fenetre(`<div class="fen">${croix}<h2>Mes Post-it</h2><div style="align-self:center">${plan(280)}</div><p>La flèche rouge, c'est vous et le sens où vous regardez. Point jaune : un objet est resté là. Vert : café. Rouge clair : piège.</p></div>`); }
+function miniSac() {
+  const c = Math.floor(84 / Math.max(R.sac.w, R.sac.h)), m = {}; R.sac.objets.forEach(o => S.cases(o).forEach(([x, y]) => { m[x + ',' + y] = 1; }));
+  let h = ''; for (let y = 0; y < R.sac.h; y++) for (let x = 0; x < R.sac.w; x++) h += `<div style="position:absolute;left:${x * c}px;top:${y * c}px;width:${c - 2}px;height:${c - 2}px;border-radius:4px;border:1.5px solid #8aa5bd;background:${m[x + ',' + y] ? '#bcd9f5' : '#eef3f8'}"></div>`;
+  return `<div style="position:relative;width:${R.sac.w * c}px;height:${R.sac.h * c}px">${h}${R.sac.objets.map(o => piece(o, c, 1)).join('')}</div>`;
+}
+const FL = { g: 'M4 40 50 6V24H146V56H50V74Z', d: 'M146 40 100 6V24H4V56H100V74Z', f: 'M75 2 122 40H94V80H56V40H28Z' };
+function dessine(anim) {
+  const E = R.E, e = D.etages[E.num - 1], s = S.salle(R), P = S.portes(R), zero = S.ferme(R), suit = R.suit ? S.fleche(R) : null;
+  $('nEtage').textContent = 'Étage ' + E.num; $('nNom').textContent = e.nom;
+  const porte = k => { const p = P[k]; if (!p) return ''; const cle = { g: 'à gauche', f: 'en face', d: 'à droite' }[k], su = suit === p.dir;
+    return `<button class="porte ${k} ${p.vue ? 'vu' : ''} ${zero && !p.vue ? 'ferme' : ''} ${su ? 'suit' : ''}" aria-label="Porte ${cle}${p.vue ? ', déjà visitée' : ', 1 Pas'}" onclick="ouvre('${p.dir}','${k}')"><span class="pn">${(su ? 'Par ici ' : '') + (p.vue ? ic('check') + (su ? '' : 'Visité') : '−1' + ic('footprints'))}</span><span class="pan"><i class="pg"></i></span></button>`; };
+  const fl = Object.keys(P).find(k => P[k] && P[k].dir === suit), petit = s.objets.length > 3 ? 'petit' : '';
+  const special = s.t === 'escalier' ? `<button class="btn j special" onclick="descend()">${ic('stairs')}Descendre à l'étage ${E.num + 1}${E.num === 5 && !S.dansSac(R, 'bouji') ? '<br>sans la BOUJÏ ?!' : ''}</button>` : S.peutSortir(R) ? `<button class="btn j special" onclick="sortir()">${ic('flame')}Passer la BOUJÏ en caisse</button>` : '';
+  const effet = s.t === 'piege' ? (s.evite ? 'Piège évité de justesse !' : s.perte ? `−${s.perte} Pas` : '') : '';
+  $('scene').innerHTML = `<div class="vue ${anim ? 'entre' : ''}" id="vue"><img class="fond" src="img/skan-dal/fond-${e.fond}.webp" alt="" style="object-position:${s.cadre}% 50%;${s.miroir ? 'transform:scaleX(-1)' : ''}">${porte('g')}${porte('f')}${porte('d')}
+    ${fl && !s.objets.length && !special ? `<div class="fleche"><svg viewBox="0 0 150 80"><path d="${FL[fl]}" fill="#ffdb00" stroke="#111" stroke-width="4" stroke-linejoin="round"/></svg></div>` : ''}
+    <div class="sol">${s.objets.map((o, i) => `<button class="obj ${petit}" style="animation-delay:${i * .07}s" onclick="touche(${i})"><img src="${img(o.id)}" alt=""><span class="et ${o.q || ''}">${D.objets[o.id].nom}<small>${o.q ? NOMQ(o) + ' · ' : ''}${o.id === 'bouji' ? '1,99 €' : S.revente(N, R.sac, o).prix + ' KR'}</small></span></button>`).join('')}${special}</div></div>
+    ${zero ? '<div class="soir"></div>' : R.noir ? '<div class="noir"></div>' : ''}
+    <div class="hudh"><div class="bulle ${s.t}"><b>${s.titre}</b>${s.txt}${effet ? ' <u>' + effet + '</u>' : ''}</div>
+    ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>`}</div>
+    ${S.niveau(N, 'postit') ? `<button class="coin carte" aria-label="Agrandir la carte" onclick="grandPlan()">${plan(92)}</button>` : ''}
+    <div class="coin outils">${S.niveau(N, 'flair') ? `<button class="outil" ${!R.flair || R.suit || S.cible(R) === E.ici ? 'disabled' : ''} onclick="flaire()">${ic('compass')}Flair<em>${R.flair}</em></button>` : ''}${S.niveau(N, 'thermos') ? `<button class="outil" ${R.thermos ? '' : 'disabled'} onclick="boit()">${ic('coffee')}Thermos</button>` : ''}</div>
+    <button class="coin mini" aria-label="Ouvrir le cabas" onclick="ouvreSac()">${miniSac()}<span class="lg">${ic('tote')}${S.valeurSac(N, R.sac)} KR</span></button>
+    ${S.dansSac(R, 'radio_magasin') ? '<span class="note">' + ic('music-note') + '</span>' : ''}`;
+}
+/* Reste-t-il quelque chose à faire une fois à 0 Pas ? Sinon les néons s'éteignent tout seuls. */
+const resteAFaire = () => { const s = S.salle(R); return s.objets.length || s.t === 'escalier' || S.peutSortir(R) || R.thermos || R.sac.objets.some(o => (D.objets[o.id].effet || {}).type === 'manger'); };
+function verifieFin() { if (R && S.ferme(R) && !resteAFaire()) setTimeout(() => { if (R && S.ferme(R) && !resteAFaire() && $('sac').hidden && !$('fen').innerHTML) nuit(); }, 1500); }
+function ouvre(dir, k) {
+  if (bouge || !R) return;
+  const ev = S.aller(N, R, dir); if (!ev) { dit('Plus de Pas pour une porte neuve'); return; }
+  bouge = true; SON.porte(); save();
+  const v = $('vue'); v.style.transformOrigin = { g: '8% 50%', f: '50% 48%', d: '92% 50%' }[k]; v.classList.remove('entre'); void v.offsetWidth; v.classList.add('sort');
+  setTimeout(() => {
+    bouge = false; if (!R) return; dessine(true);
+    if (ev.gain) { flotte('+' + ev.gain + ' Pas', '#9be08a'); SON.cafe(); Jeu.vibre(12); }
+    if (ev.perte) { flotte('−' + ev.perte + ' Pas', '#ff8f7c'); SON.piege(); Jeu.vibre([30, 40, 30]); $('vue').classList.remove('entre'); $('vue').classList.add('secoue'); }
+    if (ev.esquive) flotte('Esquivé !', '#ffdb00');
+    if (ev.lampe) setTimeout(() => dit('Tout s\'éteint. Votre lampe vous offre un dernier Pas.'), ev.perte ? 900 : 0);
+    if ($('pas') && ev.neuve) $('pas').classList.add('saut');
+    if (S.ferme(R)) SON.fin(); verifieFin();
+  }, 190);
+}
+function touche(i) { const o = S.salle(R).objets[i]; if (o) ouvreSac(o); }
+function descend() { if (bouge || !R || !S.descendre(N, R)) return; SON.porte(); save(); dessine(true); flotte('Étage ' + R.E.num, '#ffdb00'); if (S.dansSac(R, 'plant_plastik')) setTimeout(() => dit('La PLÄNT-PLASTIK a poussé : +15 KR'), 700); verifieFin(); }
+function flaire() { if (S.flairer(R)) { SON.cafe(); save(); dessine(); dit(R.E.num === 5 && !S.dansSac(R, 'bouji') ? 'Une odeur de vanille chimique… Suivez les flèches' : 'Suivez les flèches au sol'); } }
+function boit() { if (S.boireThermos(R)) { SON.cafe(); save(); dessine(); flotte('+' + D.ameliorations.thermos.val + ' Pas', '#9be08a'); } }
+$('scene').addEventListener('pointermove', lueur); $('scene').addEventListener('pointerdown', lueur);
+function lueur(e) { if (!R || !R.noir) return; const r = $('scene').getBoundingClientRect(); $('scene').style.setProperty('--lx', (e.clientX - r.left) / r.width * 100 + '%'); $('scene').style.setProperty('--ly', (e.clientY - r.top) / r.height * 100 + '%'); }
+function nuit() {
+  fenetre(`${ic('megaphone')}<p>« ${D.fermeture} »</p><button class="btn j" onclick="terminer()">${ic('car-profile')}Rejoindre le parking</button>${resteAFaire() ? '<button class="btn" onclick="ferme()">Encore deux secondes</button>' : ''}`, 'nuit');
+}
+function terminer() { const b = S.terminer(N, R, false); R = null; finVisite(); ticket(b); }
+function sortir() {
+  const b = S.terminer(N, R, true); R = null; finVisite(); SON.bip(); setTimeout(SON.gagne, 300);
+  fenetre(`<img src="${img('bouji')}" alt=""><h2>Vous êtes dehors !</h2><p>${D.victoire}</p><p>${N.visites} ${N.visites > 1 ? 'visites' : 'visite'}, ${Math.max(1, Math.round(N.temps / 60))} min dans le magasin, ${N.total} KR d'arnaques. Vous vouliez juste une bougie.</p><button class="btn j" id="suite">Voir le ticket</button>`, 'fete'); $('suite').onclick = () => ticket(b);
+}
+function finVisite() { radio(); save(); $('sac').hidden = true; montre(); }
+function ticket(b) {
+  fenetre(`<div class="fen">${croix}<h2>Vente sur le parking</h2><div class="ticket">${b.lignes.map(l => `<div><span>${D.objets[l.id].nom}<small>${[NOMQ(l), l.bonus.includes('vis') ? 'vis fournies ×2' : '', l.bonus.includes('annonce') ? 'comme neuf ×2' : ''].filter(Boolean).join(', ')}</small></span><span>${l.prix} KR</span></div>`).join('') || '<div><span>Cabas vide. L\'acheteur est reparti, vexé.</span></div>'}<div class="tot"><span>Total</span><span>${b.total} KR</span></div></div>
+  <p>${pl(b.salles, 'salle')} ${b.salles > 1 ? 'explorées' : 'explorée'}, étage ${b.etage} atteint.</p><button class="btn j" onclick="ferme()">Empocher</button></div>`);
+}
+
+/* ---------- Le cabas en grand ---------- */
+let sel = null, direct = false, C = 80;                        // objet choisi ; ouvert depuis un objet au sol ; taille d'une case
+// Une pièce : ses cases, puis l'image par-dessus, tournée avec elle.
+function piece(o, c, mini, sup) {
+  const f = S.forme(o), w = f[0].length, h = f.length, f0 = D.objets[o.id].forme, w0 = f0[0].length, h0 = f0.length, a = (x, y) => f[y] && f[y][x], b = mini ? 1 : 3, r = mini ? 3 : 9; let k = '';
+  f.forEach((l, y) => l.forEach((v, x) => { if (!v) return; const H = a(x, y - 1), B = a(x, y + 1), G = a(x - 1, y), Dr = a(x + 1, y);
+    k += `<span class="k" style="left:${x * c}px;top:${y * c}px;width:${c + (Dr ? 1 : 0)}px;height:${c + (B ? 1 : 0)}px;border-width:${H ? 0 : b}px ${Dr ? 0 : b}px ${B ? 0 : b}px ${G ? 0 : b}px;border-radius:${H || G ? 0 : r}px ${H || Dr ? 0 : r}px ${B || Dr ? 0 : r}px ${B || G ? 0 : r}px"></span>`; }));
+  return `<div class="pc ${o.q || ''} ${o.id === 'bouji' ? 'quete' : ''} ${(sup && sup.cls) || ''}" ${sup && sup.at || ''} style="width:${w * c}px;height:${h * c}px;${o.x === undefined ? '' : `left:${o.x * c}px;top:${o.y * c}px`}">${k}<img src="${img(o.id, D.objets[o.id].sac)}" alt="" style="width:${w0 * c}px;height:${h0 * c}px;left:${(w - w0) * c / 2}px;top:${(h - h0) * c / 2}px;transform:rotate(${(o.rot || 0) * 90}deg);${mini ? 'padding:1px' : ''}"></div>`;
+}
+function ouvreSac(o) { if (bouge || !R) return; sel = o || null; direct = !!o; $('sac').hidden = false; dessineSac(); }
+function fermeSac() { $('sac').hidden = true; sel = null; save(); dessine(); radio(); verifieFin(); }
+const objetsLa = () => S.salle(R).objets;
+function dessineSac() {
+  const sac = R.sac, H = Jeu.hauteurUtile(), L = Math.min(520, $('app').clientWidth); C = Math.floor(Math.min((L - 44) / sac.w, (H - 395) / sac.h, 92));
+  const c2 = Math.min(34, C), o = sel, dans = o && sac.objets.includes(o); let cases = ''; for (let y = 0; y < sac.h; y++) for (let x = 0; x < sac.w; x++) cases += `<div class="c" style="left:${x * C + 2}px;top:${y * C + 2}px;width:${C - 4}px;height:${C - 4}px"></div>`;
+  const rv = o && S.revente(N, sac, o), d = o && D.objets[o.id], mange = d && d.effet && d.effet.type === 'manger';
+  const info = o ? `<div class="l1"><b>${d.nom}</b><span>${o.id === 'bouji' ? 'Inestimable' : rv.prix + ' KR'}</span></div><p>${o.q ? `<em>${NOMQ(o)}.</em> ` : ''}${d.txt} ${o.q ? D.qualites[o.q].blague : ''} ${rv.bonus.includes('vis') ? '<em>Vis fournies : prix doublé.</em>' : ''}${!dans && S.rentreraJamais(sac, o) ? '<em>Ne rentrera jamais dans ce cabas.</em>' : ''}</p>
+    <div class="rang">${dans ? `<button class="btn" id="bJet">${ic('trash')}Jeter</button>` : `<button class="btn j" id="bRan">${ic('tote')}Prendre</button>`}<button class="btn" id="bTou">${ic('arrow-clockwise')}Tourner</button>${mange ? `<button class="btn b" id="bMan">${ic('fork-knife')}${d.effet.label}</button>` : ''}</div>`
+    : `<div class="l1"><b>${sac.objets.length ? 'Cabas bleu' : 'Cabas vide'}</b><span>${S.valeurSac(N, sac)} KR</span></div><p>Glissez les objets pour les ranger. Touchez-en un pour le voir, touchez-le encore pour le tourner. Ce qui reste par terre est perdu en changeant d'étage.</p>`;
+  $('sac').innerHTML = `<div class="top"><div class="t ti" style="text-align:left;padding-left:6px">Le cabas bleu<small>${sac.w} × ${sac.h} cases, ${S.valeurSac(N, sac)} KR dedans</small></div><button class="btn j" id="bFer" style="min-height:40px">${ic('check')}C'est rangé</button></div>
+  <div class="corps"><div class="grille" id="gr" style="width:${sac.w * C + 8}px;height:${sac.h * C + 8}px">${cases}${sac.objets.map((p, i) => piece(p, C, 0, { at: `data-s="${i}"`, cls: (p === sel ? 'sel ' : '') + (S.revente(N, sac, p).bonus.includes('vis') ? 'x2' : '') })).join('')}</div>
+  <div class="terre" id="terre"><small>Par terre</small>${objetsLa().map((p, i) => piece(p, c2, 0, { at: `data-t="${i}"`, cls: p === sel ? 'sel' : '' })).join('') || '<span style="color:#d6e8fa">Rien. Glissez ici ce que vous abandonnez.</span>'}</div><div class="infos">${info}</div></div>`;
+  $('bFer').onclick = fermeSac; if ($('bJet')) $('bJet').onclick = () => jette(sel); if ($('bRan')) $('bRan').onclick = prend; if ($('bTou')) $('bTou').onclick = () => tourne(sel);
+  if ($('bMan')) $('bMan').onclick = () => { const v = S.manger(R, sel); sel = null; SON.cafe(); save(); fermeSac(); flotte('+' + v + ' Pas', '#9be08a'); };
+}
+function prend() {
+  if (S.rentreraJamais(R.sac, sel)) { dit('Trop gros pour ce cabas, même vide'); return; }
+  if (!S.ranger(R, sel)) { dit('Ça ne rentre pas. Faites de la place, ou tassez'); Jeu.vibre(20); return; }
+  SON.prend(); Jeu.vibre(8); save(); if (direct && !objetsLa().length) fermeSac(); else dessineSac();
+}
+function jette(o) { S.jeter(R, o); SON.jette(); save(); dessineSac(); }
+function tourne(o) {
+  if (!o) return; const r = ((o.rot || 0) + 1) % 4;
+  if (!R.sac.objets.includes(o)) { o.rot = r; dessineSac(); return; }
+  const t = Object.assign({}, o, { rot: r }), autres = { w: R.sac.w, h: R.sac.h, objets: R.sac.objets.filter(p => p !== o) };
+  for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1], [-2, 0], [0, -2], [2, 0], [0, 2]]) if (S.tient(autres, t, o.x + dx, o.y + dy)) { o.rot = r; o.x += dx; o.y += dy; SON.porte(); save(); dessineSac(); return; }
+  dit('Pas la place de le tourner ici');
+}
+/* Glisser-déposer : la pièce volante suit le doigt, un peu au-dessus pour rester visible. */
+let dr = null;
+const ech = () => { const a = $('app'); return a.getBoundingClientRect().width / a.offsetWidth || 1; };   // zoom du mode « site pour ordinateur »
+$('sac').addEventListener('pointerdown', e => {
+  const p = e.target.closest('.pc'); if (!p || !R || dr) return;
+  const o = p.dataset.s !== undefined ? R.sac.objets[+p.dataset.s] : objetsLa()[+p.dataset.t]; if (!o) return;
+  const r = p.getBoundingClientRect(); dr = { o, el: p, id: e.pointerId, x0: e.clientX, y0: e.clientY, fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height, doigt: e.pointerType === 'mouse' ? 0 : 34, vole: null };
+  e.preventDefault();
+});
+addEventListener('pointermove', e => {
+  if (!dr || e.pointerId !== dr.id) return; const z = ech();
+  if (!dr.vole) {
+    if (Math.hypot(e.clientX - dr.x0, e.clientY - dr.y0) < 8 * z) return;
+    sel = dr.o; const d = document.createElement('div'); d.innerHTML = piece(Object.assign({}, dr.o, { x: 0, y: 0 }), C, 0, { cls: 'vole' }); dr.vole = $('sac').appendChild(d.firstChild); dr.el.classList.add('cache');
+  }
+  const a = $('sac').getBoundingClientRect(), g = $('gr').getBoundingClientRect(), v = dr.vole;
+  const x = (e.clientX - a.left) / z - dr.fx * v.offsetWidth, y = (e.clientY - a.top) / z - dr.fy * v.offsetHeight - dr.doigt; v.style.left = x + 'px'; v.style.top = y + 'px';
+  const gx = Math.round((x - (g.left - a.left) / z - 4) / C), gy = Math.round((y - (g.top - a.top) / z - 4) / C), f = S.forme(dr.o);
+  const dedans = gx > -f[0].length && gy > -f.length && gx < R.sac.w && gy < R.sac.h && y + v.offsetHeight / 2 < (g.bottom - a.top) / z + C / 2;
+  dr.cible = dedans ? { x: gx, y: gy, ok: S.tient(R.sac, dr.o, gx, gy) } : null; $('terre').classList.toggle('vise', !dedans);
+  $('gr').querySelectorAll('.ok,.non').forEach(n => n.remove());
+  if (dedans) S.cases(Object.assign({}, dr.o, { x: gx, y: gy })).forEach(([cx, cy]) => { if (cx < 0 || cy < 0 || cx >= R.sac.w || cy >= R.sac.h) return; const n = document.createElement('div'); n.className = dr.cible.ok ? 'ok' : 'non'; n.style.cssText = `left:${cx * C + 2}px;top:${cy * C + 2}px;width:${C - 4}px;height:${C - 4}px`; $('gr').appendChild(n); });
+});
+function lache(e) {
+  if (!dr || e.pointerId !== dr.id) return; const d = dr; dr = null;
+  if (!d.vole) { if (e.type === 'pointerup') { if (sel === d.o) tourne(d.o); else { sel = d.o; dessineSac(); } } return; }
+  if (e.type === 'pointerup') {
+    if (d.cible && d.cible.ok) { S.poser(R, d.o, d.cible.x, d.cible.y); SON.prend(); Jeu.vibre(8); }
+    else if (!d.cible && R.sac.objets.includes(d.o)) { S.jeter(R, d.o); SON.jette(); }
+  }
+  save(); dessineSac();
+}
+addEventListener('pointerup', lache); addEventListener('pointercancel', lache);
+addEventListener('keydown', e => {                              // ordinateur : R tourne, flèches pour les portes
+  if ($('fen').innerHTML) { if (e.key === 'Escape') ferme(); return; }
+  if (!$('sac').hidden) { if (e.key === 'r' || e.key === 'R') tourne(sel); if (e.key === 'Escape') fermeSac(); return; }
+  const k = { ArrowLeft: 'g', ArrowUp: 'f', ArrowRight: 'd' }[e.key]; if (k && R) { const p = S.portes(R)[k]; if (p) ouvre(p.dir, k); }
+});
+$('sac').addEventListener('contextmenu', e => { e.preventDefault(); if (sel) tourne(sel); });
+
+/* ---------- Le parking ---------- */
+let am = 'semelles';
+function effetAm(id) {
+  const n = S.niveau(N, id), a = D.ameliorations[id], m = a.prix.length;
+  const v = { semelles: k => D.depart.pas + k + ' Pas', cabas: k => (k ? a.val[k - 1] : D.depart.sac).join('×'), carton: k => '+' + Math.round(k * 15) + ' %', oeil: k => '+' + k * 15 + ' %', flair: k => pl(k, 'charge'), slalom: k => (k ? Math.round(a.val[k - 1] * 100) : 0) + ' %', badge: k => k ? 'étage ' + a.val[k - 1] : 'étage 1' }[id];
+  return v ? (n < m ? `<br><strong>${v(n)} → ${v(n + 1)}</strong>` : `<br><strong>${v(n)}</strong>`) : '';
+}
+function parking() {
+  const deps = S.departs(N); if (!deps.includes(depart)) depart = deps[deps.length - 1];
+  const a = D.ameliorations[am], p = S.prixAm(N, am), v = S.verrou(N, am), ok = S.achetable(N, am);
+  $('parking').innerHTML = `<img class="fond" src="img/skan-dal/fond-parking.webp" alt=""><div class="top">
+    <button class="ib" aria-label="Tous les jeux" onclick="MT.hub()">${ic('house')}</button><button class="ib" aria-label="Recharger le jeu" onclick="MT.refresh()">${ic('arrow-clockwise')}</button>
+    <div class="t ti"><span class="kr" style="justify-content:center">${ic('coins')}${N.kr} KR</span></div>
+    <button class="ib" aria-label="Comment jouer" onclick="aide()">${ic('question')}</button><button class="ib" aria-label="Réglages" onclick="reglages()">${ic('gear-six')}</button></div>
+  <div class="logo"><h1>SKÅN-DAL</h1><p>${N.visites ? `Visite ${N.visites + 1}, record : étage ${N.record}${N.gagne ? `, ${pl(N.gagne, 'bougie')} à la maison` : ''}` : 'Vous êtes entré pour une bougie. Vous ne sortirez jamais.'}</p></div>
+  <div class="bas"><div class="arbre">${D.branches.map(b => `<div class="br" style="--c:${b.couleur}"><h3>${b.nom}</h3>${b.ids.map(id => { const x = D.ameliorations[id], n = S.niveau(N, id), px = S.prixAm(N, id), ve = S.verrou(N, id);
+    return `<span class="lien ${ve ? '' : 'on'}"></span><button class="am ${px === undefined ? 'max' : ve ? 'non' : S.achetable(N, id) ? 'ok' : ''} ${id === am ? 'sel' : ''}" onclick="am='${id}';parking()">${ic(ve ? 'lock' : x.ic)}${x.court}<span class="n">${n}/${x.prix.length}</span><span class="p">${px === undefined ? 'Complet' : px + ' KR'}</span></button>`; }).join('')}</div>`).join('')}</div>
+  <div class="det"><div><b>${a.nom}</b>${a.txt}${effetAm(am)}<br><i>${v ? `Il faut d'abord ${D.ameliorations[v[0]].nom}, niveau ${v[1]}.` : a.blague}</i></div>${p === undefined ? '' : `<button class="btn b" id="bAch" ${ok ? '' : 'disabled'}>Acheter<span>${p} KR</span></button>`}</div>
+  <div class="entrer">${deps.length > 1 ? `<div class="dep">${deps.map(d => `<button class="${d === depart ? 'on' : ''}" aria-label="Commencer à l'étage ${d}" onclick="depart=${d};parking()"><small>Étage</small>${d}</button>`).join('')}</div>` : ''}<button class="btn j" id="bEnt">${ic('door')}${deps.length > 1 ? 'Entrer' : 'Entrer dans le magasin'}</button></div></div>`;
+  if ($('bAch')) $('bAch').onclick = () => { if (S.acheter(N, am)) { if (am === 'badge') depart = S.departs(N).pop(); SON.achat(); Jeu.vibre(12); save(); parking(); } };
+  $('bEnt').onclick = () => { R = S.commencer(N, depart); SON.porte(); save(); montre(); if (!N.vus.aide) aide(); };
+}
+function montre() { $('parking').hidden = !!R; $('magasin').hidden = !R; if (R) { dessine(true); verifieFin(); } else parking(); }
+document.addEventListener('visibilitychange', radio);
+/* Les dessins de l'étage et du cabas sont chargés d'avance, pour qu'aucune porte n'ouvre sur un fond vide. */
+addEventListener('load', () => D.etages.forEach(e => { new Image().src = 'img/skan-dal/fond-' + e.fond + '.webp'; }));
+addEventListener('DOMContentLoaded', () => { cale(); requestAnimationFrame(cale); montre(); radio(); });
+</script>
+</body>
+</html>
