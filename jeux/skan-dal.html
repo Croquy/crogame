@@ -13,15 +13,16 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.3.0"></script>
-<script src="skan-dal.js?v=0.3.0"></script>
+<script src="skan-dal-donnees.js?v=0.4.0"></script>
+<script src="skan-dal.js?v=0.4.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
 @font-face{font-family:Lilita;src:url(../fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Patrick;src:url(../fonts/patrick-hand-latin-400-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:Quicksand;src:url(../fonts/quicksand-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{--bleu:#0058a3;--bleu2:#2272bd;--nuit:#0b2140;--jaune:#ffdb00;--encre:#111;--papier:#fffdf4;--gris:#5c6470;--rouge:#d32f2f;--vert:#2e7d32;--trait:3px solid var(--encre)}
@@ -32,7 +33,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 button:focus-visible{outline:3px solid #fff;outline-offset:1px}
 img{-webkit-user-drag:none;pointer-events:none;display:block}
 [hidden]{display:none!important}
-.app{position:relative;height:var(--h,100vh);max-width:520px;margin:0 auto;overflow:hidden;background:var(--nuit)}
+.app{position:relative;height:var(--h,100vh);max-width:520px;margin:0 auto;overflow:hidden;overflow:clip;background:var(--nuit)}
 .ecran{position:absolute;inset:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:6px;flex:none;padding:max(5px,env(safe-area-inset-top)) 8px 5px;background:var(--bleu);border-bottom:var(--trait);color:#fff;position:relative;z-index:5}
 .top .t{flex:1;text-align:center;font-size:17px;line-height:1.1}
@@ -46,7 +47,7 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .btn:disabled{background:#cfd4da;color:#69717c;box-shadow:none;transform:none}
 
 /* ---------- Le magasin ---------- */
-.scene{flex:1;min-height:0;position:relative;overflow:hidden;background:#222}
+.scene{flex:1;min-height:0;position:relative;overflow:hidden;overflow:clip;background:#222}
 .vue{position:absolute;inset:0;transition:none}
 .vue>.fond{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .vue.sort{transition:transform .2s ease-in,opacity .2s ease-in;opacity:0;transform:scale(1.7)}
@@ -55,7 +56,7 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .secoue{animation:secoue .35s}
 @keyframes secoue{20%{transform:translateX(-9px) rotate(-1deg)}45%{transform:translateX(8px) rotate(1deg)}70%{transform:translateX(-5px)}}
 .hudh{position:absolute;left:0;right:0;top:0;padding:9px 10px;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:3;pointer-events:none}
-.bulle{width:100%;max-width:440px;background:var(--jaune);border:var(--trait);border-radius:14px;box-shadow:4px 4px 0 var(--bleu);padding:8px 12px 9px;text-align:center;font-weight:700;font-size:15px;line-height:1.28}
+.bulle{width:100%;max-width:440px;background:var(--jaune);border:var(--trait);border-radius:14px;box-shadow:4px 4px 0 var(--bleu);padding:8px 12px 9px;text-align:center;font-weight:700;font-size:15px;line-height:1.28;text-wrap:balance}
 .bulle b{display:block;font:400 18px/1.15 Lilita,sans-serif;margin-bottom:2px}
 .bulle.piege{background:#ffd9d2;box-shadow:4px 4px 0 var(--rouge)}.bulle.cafe{background:#dff6d8;box-shadow:4px 4px 0 var(--vert)}
 .pas{pointer-events:auto;background:#fff;border:var(--trait);border-radius:12px;padding:2px 14px;font:400 21px/1.3 Lilita,sans-serif;display:flex;align-items:center;gap:7px}
@@ -65,8 +66,9 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 @keyframes flot{from{opacity:0;transform:translate(-50%,24px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.1)}75%{opacity:1}to{opacity:0;transform:translate(-50%,-44px)}}
 
 /* Flèches de direction : en relief (double contour, ombre, léger mouvement) pour ne pas se confondre avec celles peintes dans le décor de l'étage 1. */
-.dir{position:absolute;z-index:2;bottom:max(268px,39%);width:116px;height:100px}
-.dir.g{left:5px;--m:-6px,0}.dir.d{right:5px;--m:6px,0}.dir.f{left:50%;margin-left:-58px;bottom:calc(max(268px,39%) + 52px);--m:0,-6px}
+.dir{position:absolute;z-index:2;bottom:min(max(268px,39%),calc(100% - 265px));width:116px;height:100px}
+.dir.g{left:5px;--m:-6px,0}.dir.d{right:5px;--m:6px,0}.dir.f{position:relative;bottom:auto;flex:none;margin-top:9px;pointer-events:auto;--m:0,-5px}   /* juste sous le compteur de Pas (demande d'Élise) */
+.vue.sort~.hudh .dir,.vue.sort~.hudh .affiche{opacity:0;transition:opacity .15s}
 .dir svg.fl{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 7px 3px rgba(0,0,0,.45));animation:pousse .9s infinite alternate ease-in-out}
 .dir .bl{fill:none;stroke:#fff;stroke-width:15;stroke-linejoin:round}.dir .co{fill:var(--jaune);stroke:var(--encre);stroke-width:6;stroke-linejoin:round}
 .dir span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3px;font:400 20px/1 Lilita,sans-serif}.dir span svg{width:20px;height:20px}
@@ -74,7 +76,11 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .dir.vu .co{fill:#c9dcec}.dir.vu span{color:#274b69;font-size:17px}.dir.vu .fl{animation:none}
 .dir.suit .co{fill:#5fe07a}.dir.suit .bl{stroke:#fff6a8;stroke-width:22}.dir.suit .fl{animation-duration:.45s}.dir.pale{opacity:.55}.dir.pale .fl{animation:none}
 .dir.ferme{filter:grayscale(1) brightness(.6)}.dir.ferme .fl{animation:none}
+.soir~.hudh .dir,.soir~.hudh .affiche{filter:brightness(.5)}.soir~.hudh .dir.ferme{filter:grayscale(1) brightness(.32)}
 .dir:active{transform:scale(.9)}
+/* Gribouillis accroché dans la salle (AFFICHES) : il prend la place libre, les flèches de côté et les objets lui en laissent. */
+.affiche{flex:0 1 230px;min-height:0;width:min(100%,400px);filter:drop-shadow(4px 5px 2px rgba(0,0,0,.35));overflow:visible}
+.avec .hudh{bottom:252px}.avec .dir.g,.avec .dir.d{bottom:min(142px,calc(100% - 265px))}.avec .sol{left:118px;right:118px;z-index:4;column-gap:3px}.avec .obj.petit{min-width:66px}
 @keyframes pousse{to{transform:translate(var(--m))}}
 .sol{position:absolute;left:8px;right:8px;bottom:124px;display:flex;flex-wrap:wrap-reverse;justify-content:center;align-items:flex-end;gap:2px 8px;z-index:3;pointer-events:none}
 .obj{pointer-events:auto;position:relative;display:flex;flex-direction:column;align-items:center;min-width:86px;animation:pose .35s backwards}
@@ -100,6 +106,9 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .soir{position:absolute;inset:0;z-index:2;pointer-events:none;background:rgba(4,8,30,.5);animation:neon 1.6s}
 @keyframes neon{0%,18%,26%,44%{opacity:0}10%,22%,36%,60%{opacity:1}}
 .note{position:absolute;z-index:6;bottom:104px;right:30px;color:#fff;font-size:20px;pointer-events:none;animation:note 2.4s infinite linear;filter:drop-shadow(0 0 2px #000)}@keyframes note{from{opacity:0;transform:none}20%{opacity:1}to{opacity:0;transform:translate(-26px,-70px) rotate(-18deg)}}
+
+.prise{position:absolute;z-index:8;left:8px;right:118px;bottom:max(8px,env(safe-area-inset-bottom));background:var(--papier);border:var(--trait);border-radius:14px;box-shadow:4px 4px 0 var(--bleu);padding:7px 11px 8px;pointer-events:none;font-size:13.5px;line-height:1.28;animation:entre .2s}
+.prise .l1{display:flex;gap:8px;align-items:baseline}.prise b{font:400 18px/1.15 Lilita,sans-serif}.prise .l1 span{margin-left:auto;font:400 17px/1.15 Lilita,sans-serif;color:var(--bleu);white-space:nowrap}.prise em{font-style:normal;font-weight:700;color:var(--bleu)}.prise.or{background:#fff3a3}
 
 /* ---------- Le cabas en grand ---------- */
 .sac{z-index:20;background:linear-gradient(#0a65b6,#004a8a);color:#fff}
@@ -150,12 +159,15 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .ticket{font-weight:700;font-size:14px}.ticket div{display:flex;gap:8px;padding:5px 0;border-bottom:1.5px dashed #b9b29a}.ticket div span:last-child{margin-left:auto;white-space:nowrap}.ticket small{display:block;color:var(--gris);font-weight:600}.ticket .tot{font:400 23px/1.2 Lilita,sans-serif;border:0;padding-top:9px}
 .nuit{background:#000;flex-direction:column;gap:22px;color:#fff;text-align:center;padding:28px;animation:eteint 1.5s}
 @keyframes eteint{0%{background:rgba(0,0,0,.1)}12%{background:#000}20%{background:rgba(0,0,0,.2)}34%{background:#000}42%{background:rgba(0,0,0,.35)}60%{background:#000}}
-.nuit svg{width:46px;height:46px;color:var(--jaune)}.nuit p{font:400 23px/1.35 Lilita,sans-serif;max-width:330px}.nuit>*{animation:entre .5s 1s backwards}
+.nuit>svg{width:46px;height:46px;color:var(--jaune)}.nuit p{font:400 23px/1.35 Lilita,sans-serif;max-width:350px;text-wrap:balance}.nuit>*{animation:entre .5s 1s backwards}
 .fete{background:linear-gradient(rgba(0,40,90,.35),rgba(0,30,70,.9)),url(img/skan-dal/fond-caisses.webp) center/cover;flex-direction:column;gap:14px;text-align:center;color:#fff}
 .fete img{width:130px;filter:drop-shadow(0 0 26px #ffe27a)}.fete h2{font-size:33px;line-height:1.1;color:var(--jaune);-webkit-text-stroke:6px var(--encre);paint-order:stroke fill}.fete p{font-weight:700;font-size:16px;max-width:330px;text-shadow:0 1px 4px #000}
 .toast{position:absolute;left:50%;top:27%;transform:translateX(-50%);z-index:60;background:var(--encre);color:#fff;border-radius:12px;padding:9px 15px;font-weight:700;text-align:center;width:max-content;max-width:88%;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
 .eco .dir .fl,.eco .note{animation:none}
-@media(max-height:640px){.logo p{display:none}.am{height:74px}.dir{transform:scale(.85)}.obj img{height:74px}.bulle{font-size:13.5px}}
+@media(max-height:640px){.logo p{display:none}.am{height:74px}.dir{width:96px;height:83px}.dir span{font-size:17px}.obj img{height:74px}.bulle{font-size:13.5px}
+  .avec .hudh{bottom:126px}.avec .affiche{width:min(calc(100% - 184px),400px)}.avec .dir.g,.avec .dir.d{bottom:150px}.avec .sol{bottom:8px}.avec .sol.haut{bottom:72px}}
+@media(max-height:560px){.hudh{padding-top:6px;gap:5px}.bulle{padding:4px 10px 5px}.bulle b{font-size:16px}.pas{font-size:18px}.dir{width:84px;height:72px;bottom:min(max(150px,39%),calc(100% - 230px))}.dir.f{margin-top:7px}
+  .sol{left:112px;right:112px;bottom:8px}.sol.haut{bottom:72px}.obj img{height:62px}.avec .hudh{bottom:104px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 </style>
 </head>
@@ -173,15 +185,25 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
   </div>
   <div class="ecran parking" id="parking" hidden></div>
   <div class="ecran sac" id="sac" hidden></div>
+  <div id="carton" role="status"></div>
   <div id="fen"></div>
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script>
 'use strict';
 const S = Skan, D = S.D, $ = id => document.getElementById(id), ic = n => MT.icon(n), img = (id, s) => 'img/skan-dal/' + id + (s ? '-sac' : '') + '.webp';
-const NOMQ = o => o.q ? D.qualites[o.q].nom : '', pl = (n, m) => n + ' ' + m + (Math.abs(n) > 1 && m !== 'Pas' ? 's' : '');
+const NOMQ = o => !o.q ? '' : (o.q === 'incomplet' && D.objets[o.id].abime || [D.qualites[o.q].nom])[0], BLAGQ = o => { const d = D.objets[o.id]; return !o.q ? '' : o.q === 'incomplet' && d.abime ? d.abime[1] : o.q === 'expo' && d.expo || D.qualites[o.q].blague; }, pl = (n, m) => n + ' ' + m + (Math.abs(n) > 1 && m !== 'Pas' ? 's' : '');
 /* Espaces insécables de la typographie française, posées une fois pour toutes dans les données. */
 (function typo(o) { for (const k in o) { if (typeof o[k] === 'string') o[k] = o[k].replace(/« /g, '«\u00a0').replace(/ ([»!?:;€%])/g, '\u00a0$1'); else if (o[k] && typeof o[k] === 'object') typo(o[k]); } })(D);
+/* Une phrase par ligne (demande d'Élise). On ne coupe pas à l'intérieur d'une citation, et un mot tout seul (« Non. ») reste avec la phrase d'avant. */
+function lignes(t) {
+  const L = ['']; let q = 0;
+  t.split(/(?<=[.!?…»]) (?=[A-ZÀÉÊÎÔŒÇ0-9«])/).forEach(m => {
+    const seul = q > 0 || m.replace(/[«».!?\s]/g, '').length < 6 || L[L.length - 1].length < 6; if (L[L.length - 1] && !seul) L.push(m); else L[L.length - 1] += (L[L.length - 1] ? ' ' : '') + m;
+    q += (m.match(/«/g) || []).length - (m.match(/»/g) || []).length;
+  });
+  return L.join('<br>');
+}
 const cale = () => document.documentElement.style.setProperty('--h', Jeu.hauteurUtile() + 'px');
 addEventListener('resize', () => requestAnimationFrame(() => { cale(); if (!$('sac').hidden) dessineSac(); }));
 
@@ -240,10 +262,10 @@ const croix = `<button class="croix" aria-label="Fermer" onclick="ferme()">${ic(
 function aide() {
   N.vus.aide = 1; save();
   fenetre(`<div class="fen">${croix}<h2>Trouver une bougie. Sortir.</h2><ul>
-  <li>${ic('footprints')}<span>Suivez les flèches. Une salle neuve coûte 1 Pas, une salle déjà vue est gratuite. On ne fait jamais demi-tour : la salle d'où vous venez est dans votre dos.</span></li>
-  <li>${ic('tote')}<span>Touchez un objet pour le mettre dans le cabas. Touchez le cabas pour le ranger en grand.</span></li>
-  <li>${ic('coins')}<span>À 0 Pas, le magasin ferme. Tout le cabas est revendu sur le parking, et les couronnes paient des améliorations.</span></li>
-  <li>${ic('flame')}<span>La BOUJÏ est à l'étage 5. Les caisses sont à l'étage 6.</span></li></ul>
+  <li>${ic('footprints')}<span>Suivez les flèches.<br>Une salle neuve coûte 1 Pas, une salle déjà vue est gratuite.<br>On ne fait jamais demi-tour : la salle d'où vous venez est dans votre dos.</span></li>
+  <li>${ic('tote')}<span>Touchez un objet : il se range tout seul.<br>S'il n'y a plus de place, le cabas s'ouvre pour tasser.<br>Touchez le cabas quand vous voulez, pour ranger ou manger.</span></li>
+  <li>${ic('coins')}<span>À 0 Pas, le magasin ferme.<br>Tout le cabas est revendu sur le parking, et les couronnes paient des améliorations.</span></li>
+  <li>${ic('flame')}<span>La BOUJÏ est à l'étage 5.<br>Les caisses sont à l'étage 6.</span></li></ul>
   <button class="btn j" onclick="ferme()">Compris</button></div>`);
 }
 function reglages() {
@@ -263,26 +285,44 @@ function plan(taille) {
     return `<span class="v ${s.t === 'cafe' || s.t === 'piege' ? s.t : s.t === 'escalier' || s.t === 'caisses' ? 'sortie' : ''} ${s.objets.length ? 'o' : ''}">${s.t === 'escalier' ? ic('stairs') : s.t === 'caisses' ? ic('door') : ''}</span>`;
   }).join('') + '</div>';
 }
-function grandPlan() { fenetre(`<div class="fen">${croix}<h2>Mes Post-it</h2><div style="align-self:center">${plan(280)}</div><p>La flèche rouge, c'est vous et le sens où vous regardez. Point jaune : un objet est resté là. Vert : café. Rouge clair : piège.</p></div>`); }
+function grandPlan() { fenetre(`<div class="fen">${croix}<h2>Mes Post-it</h2><div style="align-self:center">${plan(280)}</div><p>La flèche rouge, c'est vous et le sens où vous regardez.<br>Point jaune : un objet est resté là.<br>Vert : café. Rouge clair : piège.</p></div>`); }
 function miniSac() {
   const c = Math.floor(84 / Math.max(R.sac.w, R.sac.h)), m = {}; R.sac.objets.forEach(o => S.cases(o).forEach(([x, y]) => { m[x + ',' + y] = 1; }));
   let h = ''; for (let y = 0; y < R.sac.h; y++) for (let x = 0; x < R.sac.w; x++) h += `<div style="position:absolute;left:${x * c}px;top:${y * c}px;width:${c - 2}px;height:${c - 2}px;border-radius:4px;border:1.5px solid #8aa5bd;background:${m[x + ',' + y] ? '#bcd9f5' : '#eef3f8'}"></div>`;
   return `<div style="position:relative;width:${R.sac.w * c}px;height:${R.sac.h * c}px">${h}${R.sac.objets.map(o => piece(o, c, 1)).join('')}</div>`;
 }
+/* Blagues qui ne marchent que si on voit la chose : titre de la salle → dessin. */
+const AFFICHES = {
+  'Plan du Magasin': `<svg class="affiche" viewBox="0 0 330 224" role="img" aria-label="Plan du magasin gribouillé : vous êtes ici, pour toujours" style="transform:rotate(-1.5deg)">
+  <path d="M6 9 324 4 327 217 4 220Z" fill="#fffdf2" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M130 0 198 -3 200 13 132 15Z" fill="#ffdb00" opacity=".85"/>
+  <g fill="none" stroke="#2b3a55" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19 42Q90 38 162 41T310 38Q314 90 311 130T312 205Q230 209 160 206T18 207Q15 150 19 110T19 42M17 45Q100 43 170 43"/>
+  <path d="M84 41Q82 62 85 92M19 124Q50 121 84 125M84 125 85 160M150 206Q153 180 150 158M150 158Q180 155 212 159M212 42Q215 62 211 84M211 84Q250 87 282 83M240 206Q238 185 241 160M262 121Q290 118 311 122M118 78Q140 75 170 79"/>
+  <path d="M30 56 62 54 63 72 31 74ZM36 54 37 73M240 52 262 51 263 66 241 67ZM30 178 52 177 53 194 31 196ZM268 176 296 174 297 192 269 194ZM98 176Q108 166 118 176T98 176" stroke-width="1.8"/></g>
+  <path d="M34 101C60 90 62 112 72 108S96 104 102 100 108 60 128 58 190 52 194 70 184 100 176 102 128 92 122 108 104 140 110 146 130 150 136 142 186 138 198 142 226 142 228 124 224 104 236 102 296 92 298 104 262 104 250 112 246 140 254 146 300 138 300 152 280 164 262 160 226 150 222 168 222 188 210 190 176 192 172 178 184 168 176 168 160 172 160 186" fill="none" stroke="#2272bd" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>
+  <g fill="#2b3a55" font-family="Patrick,cursive" font-size="15"><text x="24" y="33" font-size="19" fill="#0058a3">PLAN DU MAGASIN</text><text x="27" y="92">canapés</text><text x="218" y="80">lampes</text><text x="26" y="145">encore</text><text x="26" y="160">canapés</text><text x="247" y="201">SORTIE</text></g>
+  <path d="M241 203 298 190M243 189 297 204" stroke="#d32f2f" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="150" cy="121" r="10" fill="#d32f2f" stroke="#111" stroke-width="2.5"/><path d="M168 108Q154 101 140 107 130 116 134 129 143 139 158 136 170 129 167 113" fill="none" stroke="#d32f2f" stroke-width="2.5" stroke-linecap="round"/>
+  <g transform="rotate(-2 200 100)"><rect x="174" y="90" width="118" height="24" rx="5" fill="#d32f2f" stroke="#111" stroke-width="2.2"/><text x="233" y="107.5" text-anchor="middle" font-family="Lilita,sans-serif" font-size="15.5" fill="#fff">VOUS ÊTES ICI</text></g>
+  <g transform="rotate(-5 190 145)"><text x="98" y="152" font-family="Patrick,cursive" font-size="33" fill="#111" stroke="#111" stroke-width="1.3" textLength="196" lengthAdjust="spacingAndGlyphs">POUR TOUJOURS</text><path d="M98 161Q190 155 294 160M118 167Q200 161 270 165" fill="none" stroke="#111" stroke-width="3.4" stroke-linecap="round"/></g></svg>`
+};
 const FL = { g: 'M5 50 56 7V29H113V71H56V93Z', d: 'M111 50 60 7V29H3V71H60V93Z', f: 'M58 3 110 50H85V97H31V50H6Z' };
 function dessine(anim) {
   const E = R.E, e = D.etages[E.num - 1], s = S.salle(R), P = S.portes(R), zero = S.ferme(R), suit = R.suit ? S.fleche(R) : null;
   $('nEtage').textContent = 'Étage ' + E.num; $('nNom').textContent = e.nom;
+  // « Vu », le prix et le gris viennent avec les Post-it : sans eux, toutes les flèches se ressemblent, même à 0 Pas (demande d'Élise).
+  const sait = S.niveau(N, 'postit');
   const fleche = k => { const p = P[k]; if (!p) return ''; const cle = { g: 'À gauche', f: 'Tout droit', d: 'À droite' }[k], su = suit === p.dir;
-    return `<button class="dir ${k} ${su ? 'suit' : suit ? 'pale' : ''} ${p.vue ? 'vu' : ''} ${zero && !p.vue ? 'ferme' : ''}" aria-label="${cle}${p.vue ? ', salle déjà vue, gratuit' : ', 1 Pas'}${su ? ', par ici' : ''}" onclick="ouvre('${p.dir}','${k}')"><svg class="fl" viewBox="0 0 116 100"><path class="bl" d="${FL[k]}"/><path class="co" d="${FL[k]}"/></svg><span>${p.vue ? ic('check') + 'Vu' : '−1' + ic('footprints')}</span></button>`; };
-  const petit = s.objets.length > 3 ? 'petit' : '';
+    return `<button class="dir ${k} ${su ? 'suit' : suit ? 'pale' : ''} ${sait && p.vue ? 'vu' : ''} ${sait && zero && !p.vue ? 'ferme' : ''}" aria-label="${cle}${!sait ? '' : p.vue ? ', salle déjà vue, gratuit' : ', 1 Pas'}${su ? ', par ici' : ''}" onclick="ouvre('${p.dir}','${k}')"><svg class="fl" viewBox="0 0 116 100"><path class="bl" d="${FL[k]}"/><path class="co" d="${FL[k]}"/></svg><span>${!sait ? '' : p.vue ? ic('check') + 'Vu' : '−1' + ic('footprints')}</span></button>`; };
+  const petit = s.objets.length > (AFFICHES[s.titre] ? 1 : 3) ? 'petit' : '';
   const special = s.t === 'escalier' ? `<button class="btn j special" onclick="descend()">${ic('stairs')}Descendre à l'étage ${E.num + 1}${E.num === 5 && !S.dansSac(R, 'bouji') ? '<br>sans la BOUJÏ ?!' : ''}</button>` : S.peutSortir(R) ? `<button class="btn j special" onclick="sortir()">${ic('flame')}Passer la BOUJÏ en caisse</button>` : '';
   const effet = s.t === 'piege' ? (s.evite ? 'Piège évité de justesse !' : s.perte ? `−${s.perte} Pas` : '') : '';
-  $('scene').innerHTML = `<div class="vue ${anim ? 'entre' : ''}" id="vue"><img class="fond" src="img/skan-dal/fond-${e.fond}.webp" alt="" style="object-position:${s.cadre}% 50%;${s.miroir ? 'transform:scaleX(-1)' : ''}">${fleche('g')}${fleche('f')}${fleche('d')}
-    <div class="sol">${s.objets.map((o, i) => `<button class="obj ${petit}" style="animation-delay:${i * .07}s" onclick="touche(${i})"><img src="${img(o.id)}" alt=""><span class="et ${o.q || ''}">${D.objets[o.id].nom}<small>${o.q ? NOMQ(o) + ' · ' : ''}${o.id === 'bouji' ? '1,99 €' : S.revente(N, R.sac, o).prix + ' KR'}</small></span></button>`).join('')}${special}</div></div>
+  const affiche = AFFICHES[s.titre] || ''; $('scene').classList.toggle('avec', !!affiche);
+  $('scene').innerHTML = `<div class="vue ${anim ? 'entre' : ''}" id="vue"><img class="fond" src="img/skan-dal/fond-${e.fond}.webp" alt="" style="object-position:${s.cadre}% 50%;${s.miroir ? 'transform:scaleX(-1)' : ''}">${fleche('g')}${fleche('d')}
+    <div class="sol ${S.niveau(N, 'flair') || S.niveau(N, 'thermos') ? 'haut' : ''}">${s.objets.map((o, i) => `<button class="obj ${petit}" style="animation-delay:${i * .07}s" onclick="touche(${i})"><img src="${img(o.id)}" alt=""><span class="et ${o.q || ''}">${D.objets[o.id].nom}<small>${o.q ? NOMQ(o) + ' · ' : ''}${o.id === 'bouji' ? '1,99 €' : S.revente(N, R.sac, o).prix + ' KR'}</small></span></button>`).join('')}${special}</div></div>
     ${zero ? '<div class="soir"></div>' : R.noir ? '<div class="noir"></div>' : ''}
-    <div class="hudh"><div class="bulle ${s.t}"><b>${s.titre}</b>${s.txt}${effet ? ' <u>' + effet + '</u>' : ''}</div>
-    ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>`}</div>
+    <div class="hudh"><div class="bulle ${s.t}"><b>${s.titre}</b>${lignes(s.txt)}${effet ? '<br><u>' + effet + '</u>' : ''}</div>
+    ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>`}${fleche('f')}${affiche}</div>
     ${S.niveau(N, 'postit') ? `<button class="coin carte" aria-label="Agrandir la carte" onclick="grandPlan()">${plan(92)}</button>` : ''}
     <div class="coin outils">${S.niveau(N, 'flair') ? `<button class="outil" ${!R.flair || R.suit || S.cible(R) === E.ici ? 'disabled' : ''} onclick="flaire()">${ic('compass')}Flair<em>${R.flair}</em></button>` : ''}${S.niveau(N, 'thermos') ? `<button class="outil" ${R.thermos ? '' : 'disabled'} onclick="boit()">${ic('coffee')}Thermos</button>` : ''}</div>
     <button class="coin mini" aria-label="Ouvrir le cabas" onclick="ouvreSac()">${miniSac()}<span class="lg">${ic('tote')}${S.valeurSac(N, R.sac)} KR</span></button>
@@ -306,7 +346,17 @@ function ouvre(dir, k) {
     if (S.ferme(R) || ev.lampe) SON.neon(); verifieFin();
   }, 190);
 }
-function touche(i) { const o = S.salle(R).objets[i]; if (o) ouvreSac(o); }
+/* Règle d'Élise : un toucher range l'objet tout seul, le cabas ne s'ouvre que s'il n'y a plus de place. */
+function touche(i) {
+  const o = S.salle(R).objets[i]; if (!o || bouge) return;
+  if (S.rentreraJamais(R.sac, o)) { carton(o, 'Trop gros pour ce cabas, même vide.'); Jeu.vibre(20); return; }
+  if (!S.ranger(R, o)) { ouvreSac(o); Jeu.vibre(20); return; }
+  SON.range(o); Jeu.vibre(8); save(); dessine(); radio(); const e = D.objets[o.id].effet; carton(o, e && e.type === 'manger' ? 'Touchez le cabas pour ' + e.label.split(' ')[0].toLowerCase() + '.' : ''); verifieFin();
+}
+/* Petite fiche de l'objet ramassé. Elle ne bloque rien : les touchers passent à travers, et le premier l'enlève. */
+let cartonT; function oteCarton() { clearTimeout(cartonT); $('carton').innerHTML = ''; }
+function carton(o, plus) { const d = D.objets[o.id]; oteCarton(); $('carton').innerHTML = `<div class="prise ${o.q || ''}"><div class="l1"><b>${d.nom}</b><span>${o.id === 'bouji' ? 'Inestimable' : S.revente(N, R.sac, o).prix + ' KR'}</span></div>${o.q ? `<em>${NOMQ(o)}</em>` : ''}<div>${lignes(o.q ? BLAGQ(o) : d.txt)}${plus ? `<br><em>${plus}</em>` : ''}</div></div>`; cartonT = setTimeout(oteCarton, 4500); }
+addEventListener('pointerdown', oteCarton, true);
 function descend() { if (bouge || !R || !S.descendre(N, R)) return; SON.escalator(); save(); dessine(true); flotte('Étage ' + R.E.num, '#ffdb00'); if (S.dansSac(R, 'plant_plastik')) setTimeout(() => dit('La PLÄNT-PLASTIK a poussé : +15 KR'), 700); verifieFin(); }
 function flaire() { if (S.flairer(R)) { SON.flair(); save(); dessine(); dit(R.E.num === 5 && !S.dansSac(R, 'bouji') ? 'Une odeur de vanille chimique… Suivez la flèche verte' : 'Suivez la flèche verte'); } }
 function boit() { if (S.boireThermos(R)) { SON.cafe(); save(); dessine(); flotte('+' + D.ameliorations.thermos.val + ' Pas', '#9be08a'); } }
@@ -314,18 +364,18 @@ $('scene').addEventListener('pointermove', lueur); $('scene').addEventListener('
 function lueur(e) { if (!R || !R.noir) return; const r = $('scene').getBoundingClientRect(); $('scene').style.setProperty('--lx', (e.clientX - r.left) / r.width * 100 + '%'); $('scene').style.setProperty('--ly', (e.clientY - r.top) / r.height * 100 + '%'); }
 function nuit() {
   SON.neon(); SON.annonce();
-  fenetre(`${ic('megaphone')}<p>« ${D.fermeture} »</p><button class="btn j" onclick="terminer()">${ic('car-profile')}Rejoindre le parking</button>${resteAFaire() ? '<button class="btn" onclick="ferme()">Encore deux secondes</button>' : ''}`, 'nuit');
+  fenetre(`${ic('megaphone')}<p>${lignes(D.fermeture)}</p><button class="btn j" onclick="terminer()">${ic('car-profile')}Rejoindre le parking</button>${resteAFaire() ? '<button class="btn" onclick="ferme()">Encore deux secondes</button>' : ''}`, 'nuit');
   ambiance();
 }
 function terminer() { const b = S.terminer(N, R, false); R = null; finVisite(); ticket(b); }
 function sortir() {
   const b = S.terminer(N, R, true); R = null; finVisite(); SON.bip(); setTimeout(SON.gagne, 300);
-  fenetre(`<img src="${img('bouji')}" alt=""><h2>Vous êtes dehors !</h2><p>${D.victoire}</p><p>${N.visites} ${N.visites > 1 ? 'visites' : 'visite'}, ${Math.max(1, Math.round(N.temps / 60))} min dans le magasin, ${N.total} KR d'arnaques. Vous vouliez juste une bougie.</p><button class="btn j" id="suite">Voir le ticket</button>`, 'fete'); $('suite').onclick = () => ticket(b);
+  fenetre(`<img src="${img('bouji')}" alt=""><h2>Vous êtes dehors !</h2><p>${lignes(D.victoire)}</p><p>${N.visites} ${N.visites > 1 ? 'visites' : 'visite'}, ${Math.max(1, Math.round(N.temps / 60))} min dans le magasin, ${N.total} KR d'arnaques. Vous vouliez juste une bougie.</p><button class="btn j" id="suite">Voir le ticket</button>`, 'fete'); $('suite').onclick = () => ticket(b);
 }
 function finVisite() { radio(); save(); $('sac').hidden = true; montre(); }
 function ticket(b) {
   if (b.lignes.length) SON.vente(b.lignes.length);
-  fenetre(`<div class="fen">${croix}<h2>Vente sur le parking</h2><div class="ticket">${b.lignes.map(l => `<div><span>${D.objets[l.id].nom}<small>${[NOMQ(l), l.bonus.includes('vis') ? 'vis fournies ×2' : '', l.bonus.includes('annonce') ? 'comme neuf ×2' : ''].filter(Boolean).join(', ')}</small></span><span>${l.prix} KR</span></div>`).join('') || '<div><span>Cabas vide. L\'acheteur est reparti, vexé.</span></div>'}<div class="tot"><span>Total</span><span>${b.total} KR</span></div></div>
+  fenetre(`<div class="fen">${croix}<h2>Vente sur le parking</h2><div class="ticket">${b.lignes.map(l => `<div><span>${D.objets[l.id].nom}<small>${[NOMQ(l), l.bonus.includes('vis') ? 'vis fournies ×2' : '', l.bonus.includes('annonce') ? 'comme neuf ×2' : ''].filter(Boolean).join(', ')}</small></span><span>${l.prix} KR</span></div>`).join('') || '<div><span>Cabas vide.<br>L\'acheteur est reparti, vexé.</span></div>'}<div class="tot"><span>Total</span><span>${b.total} KR</span></div></div>
   <p>${pl(b.salles, 'salle')} ${b.salles > 1 ? 'explorées' : 'explorée'}, étage ${b.etage} atteint.</p><button class="btn j" onclick="ferme()">Empocher</button></div>`);
 }
 
@@ -345,9 +395,9 @@ function dessineSac() {
   const sac = R.sac, H = Jeu.hauteurUtile(), L = Math.min(520, $('app').clientWidth); C = Math.floor(Math.min((L - 44) / sac.w, (H - 395) / sac.h, 92));
   const c2 = Math.min(34, C), o = sel, dans = o && sac.objets.includes(o); let cases = ''; for (let y = 0; y < sac.h; y++) for (let x = 0; x < sac.w; x++) cases += `<div class="c" style="left:${x * C + 2}px;top:${y * C + 2}px;width:${C - 4}px;height:${C - 4}px"></div>`;
   const rv = o && S.revente(N, sac, o), d = o && D.objets[o.id], mange = d && d.effet && d.effet.type === 'manger';
-  const info = o ? `<div class="l1"><b>${d.nom}</b><span>${o.id === 'bouji' ? 'Inestimable' : rv.prix + ' KR'}</span></div><p>${o.q ? `<em>${NOMQ(o)}.</em> ` : ''}${d.txt} ${o.q ? D.qualites[o.q].blague : ''} ${rv.bonus.includes('vis') ? '<em>Vis fournies : prix doublé.</em>' : ''}${!dans && S.rentreraJamais(sac, o) ? '<em>Ne rentrera jamais dans ce cabas.</em>' : ''}</p>
+  const info = o ? `<div class="l1"><b>${d.nom}</b><span>${o.id === 'bouji' ? 'Inestimable' : rv.prix + ' KR'}</span></div><p>${o.q ? `<em>${NOMQ(o)}.</em><br>` : ''}${lignes(d.txt)}${o.q ? '<br>' + lignes(BLAGQ(o)) : ''} ${rv.bonus.includes('vis') ? '<br><em>Vis fournies : prix doublé.</em>' : ''}${!dans && S.rentreraJamais(sac, o) ? '<br><em>Ne rentrera jamais dans ce cabas.</em>' : !dans && !S.place(sac, o) ? '<br><em>Plus de place : tassez, ou jetez quelque chose.</em>' : ''}</p>
     <div class="rang">${dans ? `<button class="btn" id="bJet">${ic('trash')}Jeter</button>` : `<button class="btn j" id="bRan">${ic('tote')}Prendre</button>`}<button class="btn" id="bTou">${ic('arrow-clockwise')}Tourner</button>${mange ? `<button class="btn b" id="bMan">${ic('fork-knife')}${d.effet.label}</button>` : ''}</div>`
-    : `<div class="l1"><b>${sac.objets.length ? 'Cabas bleu' : 'Cabas vide'}</b><span>${S.valeurSac(N, sac)} KR</span></div><p>Glissez les objets pour les ranger. Touchez-en un pour le voir, touchez-le encore pour le tourner. Ce qui reste par terre est perdu en changeant d'étage.</p>`;
+    : `<div class="l1"><b>${sac.objets.length ? 'Cabas bleu' : 'Cabas vide'}</b><span>${S.valeurSac(N, sac)} KR</span></div><p>Glissez les objets pour les ranger.<br>Touchez-en un pour le voir, touchez-le encore pour le tourner.<br>Ce qui reste par terre est perdu en changeant d'étage.</p>`;
   $('sac').innerHTML = `<div class="top"><div class="t ti" style="text-align:left;padding-left:6px">Le cabas bleu<small>${sac.w} × ${sac.h} cases, ${S.valeurSac(N, sac)} KR dedans</small></div><button class="btn j" id="bFer" style="min-height:40px">${ic('check')}C'est rangé</button></div>
   <div class="corps"><div class="grille" id="gr" style="width:${sac.w * C + 8}px;height:${sac.h * C + 8}px">${cases}${sac.objets.map((p, i) => piece(p, C, 0, { at: `data-s="${i}"`, cls: (p === sel ? 'sel ' : '') + (S.revente(N, sac, p).bonus.includes('vis') ? 'x2' : '') })).join('')}</div>
   <div class="terre" id="terre"><small>Par terre</small>${objetsLa().map((p, i) => piece(p, c2, 0, { at: `data-t="${i}"`, cls: p === sel ? 'sel' : '' })).join('') || '<span style="color:#d6e8fa">Rien. Glissez ici ce que vous abandonnez.</span>'}</div><div class="infos">${info}</div></div>`;

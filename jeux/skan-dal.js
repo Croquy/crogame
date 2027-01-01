@@ -93,9 +93,11 @@
   }
 
   /* ---------- Visite ---------- */
+  // Il y a toujours un petit objet (2 cases au plus, rien à manger) dans la toute première salle : on comprend le ramassage tout de suite.
+  const objetDepart = num => objet(de(D.etages[num - 1].objets.filter(id => S.taille(D.objets[id].forme) <= 2 && (D.objets[id].effet || {}).type !== 'manger')));
   S.commencer = (N, etage) => {
     const [w, h] = S.tailleSac(N), R = { depart: etage, pas: S.pasDepart(N), max: S.pasDepart(N), sac: { w, h, objets: [] }, flair: S.niveau(N, 'flair'), suit: 0, thermos: S.niveau(N, 'thermos'), lampe: S.niveau(N, 'lampe'), noir: 0, salles: 0, t: 0 };
-    N.visites++; N.record = Math.max(N.record, etage); S.arriver(N, R, etage); return R;
+    N.visites++; N.record = Math.max(N.record, etage); S.arriver(N, R, etage); S.salle(R).objets.push(objetDepart(etage)); return R;
   };
   // À l'entrée, on a le dos au mur extérieur.
   S.arriver = (N, R, num) => { const E = R.E = S.genererEtage(N, num); E.face = de(TOUR.filter(d => S.voisine(E, E.ici, S.cote(d, 2)) < 0)); R.suit = 0; decouvre(N, R, E.ici); };
