@@ -1,6 +1,6 @@
 # SKÅN-DAL (prototype)
 
-Page : `jeux/skan-dal.html` (affichage) · règles : `jeux/skan-dal.js` (sans affichage, testé par Node) · données : `jeux/skan-dal-donnees.js` (étages, objets, salles, améliorations) · appli : `jeux/skan-dal.webmanifest`.
+Page : `jeux/skan-dal.html` (affichage) · règles : `jeux/skan-dal.js` (sans affichage, testé par Node) · données : `jeux/skan-dal-donnees.js` (étages, objets, salles, améliorations) · dessins des blagues : `jeux/skan-dal-affiches.js` · appli : `jeux/skan-dal.webmanifest`.
 Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'exploration et de rangement : trouver la BOUJÏ à l'étage 5 d'un magasin de meubles sans fin, puis passer les caisses de l'étage 6.
 
 ## Règles
@@ -31,8 +31,8 @@ Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera s
 - Avant les Post-it de niveau 2, toutes les flèches sont jaunes et vides, même à 0 Pas : rien ne dit quelle salle est déjà vue (Élise : « c'est pas une amélioration de fin ça ? »). À partir du niveau 2 :
 - Flèches : jaune avec le prix = salle neuve, bleu pâle « Vu » = déjà visitée et gratuite, verte = celle du flair (les autres pâlissent), grise = plus de Pas. Double contour, ombre et léger mouvement, car le décor de l'étage 1 a déjà des flèches jaunes au sol.
 - La flèche « tout droit » est collée sous le compteur de Pas (demande d'Élise, 01/01/2027) : elle est dans `.hudh`, celles de côté dans `.vue`.
-- **Une blague qui parle d'une chose à lire ou à voir doit la montrer** (Élise : « y'a pas de plan, faudrait un genre de plan gribouillé pour que la blague marche »). `AFFICHES` dans la page : titre de la salle → dessin SVG,
-  posé sous la flèche du milieu. Fait : Plan du Magasin. Proposés à Élise : Tableau Blanc, Table de Coloriage, Stand Service Après-Vente, Employé du Mois, Issue de Secours, Borne Interactive, Carrefour de Flèches, Notice Géante, Faux Balcon, Salle de Réunion.
+- **Une blague qui parle d'une chose à lire ou à voir doit la montrer** (Élise : « y'a pas de plan, faudrait un genre de plan gribouillé pour que la blague marche »). `jeux/skan-dal-affiches.js` : titre de la salle → dessin SVG,
+  posé sous la flèche du milieu. Faits : Plan du Magasin, Tableau Blanc, Table de Coloriage, Stand Service Après-Vente, Employé du Mois, Issue de Secours (pour en retirer un, enlever son entrée). Idées suivantes : Borne Interactive, Carrefour de Flèches, Notice Géante, Faux Balcon, Salle de Réunion.
 - Textes : une phrase par ligne (`lignes()`), et pas de guillemets autour d'un texte entier ; on les garde pour citer un morceau (demande d'Élise).
 - Fenêtre peu haute (PC) : deux paliers en `@media(max-height)`, 640 et 560 px. Vérifié jusqu'à 430 px, où le plan devient tout petit.
 - D'après la maquette « Cartoon Catalogue » d'Élise. Palette bleu, jaune, traits noirs : voulue pour ce jeu, à la place de la charte.

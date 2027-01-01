@@ -83,3 +83,7 @@ test('prix : jamais deux objets connus au même prix, et il ne bouge plus ; list
   }
   const N = S.nouvelle(), R = S.commencer(N, 1), a = { id: 'mugg', rot: 0 }, b = { id: 'krayon', rot: 0 }; S.salle(R).objets = [a, b]; S.ranger(R, a); S.ranger(R, b); const n = a.n; S.poser(R, a, 1, 1); assert.equal(a.n, n); assert.ok(b.n > a.n);
 });
+
+test('dessins des blagues : chacun correspond à une salle', () => {
+  const titres = Object.values(D.salles).flat().map(s => s[0]); for (const t of Object.keys(require('../skan-dal-affiches.js'))) assert.ok(titres.includes(t), t);
+});
