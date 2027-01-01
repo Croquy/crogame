@@ -13,12 +13,12 @@
 <script src="jeu-mobile.js"></script>
 <script>
 /* Version du jeu : tools/publier.sh la monte à chaque publication et vérifie qu'elle est bien en ligne. */
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 Jeu.antiZoom('button');
 </script>
-<script src="skan-dal-donnees.js?v=0.10.0"></script>
-<script src="skan-dal-affiches.js?v=0.10.0"></script>
-<script src="skan-dal.js?v=0.10.0"></script>
+<script src="skan-dal-donnees.js?v=0.11.0"></script>
+<script src="skan-dal-affiches.js?v=0.11.0"></script>
+<script src="skan-dal.js?v=0.11.0"></script>
 <script src="../pwa.js"></script>
 <style>
 /* SKÅN-DAL (prototype). Règles : skan-dal.js. Données : skan-dal-donnees.js. Fiche : docs/skan-dal.md. Palette voulue par Élise (style « Cartoon Catalogue »), pas celle de la charte. */
@@ -126,15 +126,19 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 .grille{position:relative;flex:none;border:4px solid var(--encre);border-radius:12px;background:#003c70;box-shadow:0 0 0 5px var(--jaune),0 0 0 8px var(--encre);margin:8px}
 .grille .c{position:absolute;border:1.5px dashed rgba(255,255,255,.28);border-radius:8px}
 .grille .ok{position:absolute;background:rgba(120,235,120,.65);border-radius:6px;pointer-events:none}.grille .non{position:absolute;background:rgba(255,90,70,.6);border-radius:6px;pointer-events:none}
-.pc{position:absolute;touch-action:none}.pc *{touch-action:none}
-.pc .k{position:absolute;background:var(--q-normal);border:0 solid var(--encre)}
-.pc.expo .k{background:var(--q-expo)}.pc.incomplet .k{background:var(--q-incomplet)}.pc.or .k{background:var(--q-or)}.pc.quete .k{background:var(--q-quete)}
+.pc{position:absolute;touch-action:none;pointer-events:none}.pc *{touch-action:none}
+.pc .fo{position:absolute;left:0;top:0;overflow:visible}.pc .k{fill:var(--q-normal);stroke:var(--encre);pointer-events:auto;cursor:grab}.pc.vole .k{pointer-events:none}
+.pc.expo .k{fill:var(--q-expo)}.pc.incomplet .k{fill:var(--q-incomplet)}.pc.or .k{fill:var(--q-or)}.pc.quete .k{fill:var(--q-quete)}
 .pc .prix{position:absolute;transform:translate(-100%,-100%);background:#fff;border:2px solid var(--encre);border-radius:7px;padding:0 4px 1px;font:400 13px/1.15 Lilita,sans-serif;white-space:nowrap;color:var(--encre)}.terre .pc .prix{left:50%!important;top:100%!important;transform:translate(-50%,-35%);font-size:12.5px}
 .pc img{position:absolute;object-fit:contain;padding:5px;filter:drop-shadow(0 2px 1px rgba(0,0,0,.3))}
 /* Choisi : contour blanc épais qui suit la forme, le fond garde sa couleur de valeur. */
 .pc.sel{z-index:3;transform:scale(1.05);filter:drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 4px 5px rgba(0,0,0,.6))}
 .pc .dessin{position:absolute;pointer-events:none}.pc .fois{position:absolute;top:3px;transform:translateX(-100%);background:var(--rouge);color:#fff;border:2px solid var(--encre);border-radius:8px;padding:0 5px;font:400 13px/1.3 Lilita,sans-serif}
 .pc.vole{position:absolute;z-index:40;opacity:.92;pointer-events:none}.pc.cache{opacity:.25}
+.pc .plus{position:absolute;top:3px;background:var(--bleu);color:var(--jaune);border:2px solid var(--encre);border-radius:8px;padding:0 5px;font:400 14px/1.25 Lilita,sans-serif}
+.grille .ech{position:absolute;background:rgba(255,170,40,.75);border-radius:6px;pointer-events:none}.grille .fus{position:absolute;background:rgba(255,235,90,.9);border-radius:6px;pointer-events:none}
+.pc.part{opacity:.4;filter:grayscale(.6)}.pc.avec{animation:saut .5s infinite alternate}
+.annonce{position:absolute;z-index:41;transform:translate(-50%,-100%);background:var(--encre);color:#fff;border-radius:10px;padding:5px 11px;font-weight:700;font-size:14px;line-height:1.25;text-align:center;width:max-content;max-width:230px;pointer-events:none}.annonce.fusion{background:var(--jaune);color:var(--encre);border:2px solid var(--encre)}.annonce.non{background:var(--rouge)}
 .terre{width:100%;flex:none;min-height:104px;border:2px dashed rgba(255,255,255,.55);border-radius:12px;background:rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;padding:20px 8px 8px;position:relative;touch-action:none}
 .terre>small{position:absolute;left:10px;top:3px;font-weight:700;color:#d6e8fa}.terre .pc{position:relative;flex:none}.terre.vise{background:rgba(255,219,0,.28)}
 /* Liste du contenu : une ligne par objet, celle qu'on touche se déplie (état, blague, boutons). */
@@ -209,7 +213,7 @@ img{-webkit-user-drag:none;pointer-events:none;display:block}
 <script>
 'use strict';
 const S = Skan, D = S.D, $ = id => document.getElementById(id), ic = n => MT.icon(n), img = (id, s) => 'img/skan-dal/' + id + (s ? '-sac' : '') + '.webp';
-const NOMQ = o => !o.q ? '' : (o.q === 'incomplet' && D.objets[o.id].abime || [D.qualites[o.q].nom])[0], BLAGQ = o => { const d = D.objets[o.id]; return !o.q ? '' : o.q === 'incomplet' && d.abime ? d.abime[1] : o.q === 'expo' && d.expo || D.qualites[o.q].blague; }, pl = (n, m) => n + ' ' + m + (Math.abs(n) > 1 && m !== 'Pas' ? 's' : '');
+const NOMQ = o => !o.q ? '' : (o.q === 'incomplet' && D.objets[o.id].abime || [D.qualites[o.q].nom])[0], BLAGQ = o => { const d = D.objets[o.id]; return !o.q ? '' : o.q === 'incomplet' && d.abime ? d.abime[1] : o.q === 'expo' && d.expo || D.qualites[o.q].blague; }, nomO = o => D.objets[o.id].nom + (o.f ? ' +' + o.f : ''), pl = (n, m) => n + ' ' + m + (Math.abs(n) > 1 && m !== 'Pas' ? 's' : '');
 /* Espaces insécables de la typographie française, posées une fois pour toutes dans les données. */
 (function typo(o) { for (const k in o) { if (typeof o[k] === 'string') o[k] = o[k].replace(/« /g, '«\u00a0').replace(/ ([»!?:;€%])/g, '\u00a0$1'); else if (o[k] && typeof o[k] === 'object') typo(o[k]); } })(D);
 /* Une phrase par ligne (demande d'Élise). On ne coupe pas à l'intérieur d'une citation, et un mot tout seul (« Non. ») reste avec la phrase d'avant. */
@@ -281,7 +285,7 @@ function aide() {
   fenetre(`<div class="fen">${croix}<h2>Trouver une bougie. Sortir.</h2><ul>
   <li>${ic('footprints')}<span>Suivez les flèches.<br>Une salle neuve coûte 1 Pas, une salle déjà vue est gratuite.<br>On ne fait jamais demi-tour : la salle d'où vous venez est dans votre dos.</span></li>
   <li>${ic('stairs')}<span>Les panneaux bleus montrent le bon chemin.<br>Juste à côté du but, son dessin est sur la flèche.</span></li>
-  <li>${ic('tote')}<span>Touchez un objet : il se range tout seul.<br>S'il n'y a plus de place, le cabas s'ouvre pour tasser.<br>Touchez le cabas quand vous voulez, pour ranger ou manger.</span></li>
+  <li>${ic('tote')}<span>Touchez un objet : il se range tout seul.<br>S'il n'y a plus de place, le cabas s'ouvre pour tasser.<br>Dans le cabas, posez un objet sur un autre pour le remplacer, ou sur le même pour les fusionner.</span></li>
   <li>${ic('tag')}<span>La couleur dit l'état : <b class="pu" style="background:var(--q-or)">Édition Dorée</b> <b class="pu" style="background:var(--q-normal)">normal</b> <b class="pu" style="background:var(--q-expo)">Modèle d'Expo</b> <b class="pu" style="background:var(--q-incomplet)">abîmé</b></span></li>
   <li>${ic('coins')}<span>À 0 Pas, le magasin ferme.<br>Tout le cabas est revendu sur le parking, et les couronnes paient des améliorations.</span></li>
   <li>${ic('flame')}<span>La BOUJÏ est à l'étage 5.<br>Les caisses sont à l'étage 6.</span></li></ul>
@@ -328,7 +332,7 @@ function dessine(anim) {
   const panneau = pk ? `<div class="suspendu ${pk}">${ic({ g: 'arrow-left', f: 'arrow-up', d: 'arrow-right' }[pk])}<span>${vers}</span>${vers === 'Bougies' ? '' : ic(vers === 'Caisses' ? 'door' : 'stairs')}</div>` : '';
   const affiche = AFFICHES[s.titre] || ''; $('scene').classList.toggle('avec', !!affiche);
   $('scene').innerHTML = `<div class="vue ${anim ? 'entre' : ''}" id="vue"><img class="fond" src="img/skan-dal/fond-${e.fond}.webp" alt="" style="object-position:${s.cadre}% 50%;${s.miroir ? 'transform:scaleX(-1)' : ''}">${fleche('g')}${fleche('d')}
-    <div class="sol ${S.niveau(N, 'flair') || S.niveau(N, 'thermos') ? 'haut' : ''}">${s.objets.map((o, i) => `<button class="obj ${petit}" style="animation-delay:${i * .07}s" onclick="touche(${i})"><img src="${img(o.id)}" alt=""><span class="et ${o.id === 'bouji' ? 'quete' : o.q || ''}">${D.objets[o.id].nom}<small>${o.q ? NOMQ(o) + ' · ' : ''}${o.id === 'bouji' ? '1,99 €' : S.revente(N, R.sac, o).prix + ' KR'}</small></span></button>`).join('')}${special}</div></div>
+    <div class="sol ${S.niveau(N, 'flair') || S.niveau(N, 'thermos') ? 'haut' : ''}">${s.objets.map((o, i) => `<button class="obj ${petit}" style="animation-delay:${i * .07}s" onclick="touche(${i})"><img src="${img(o.id)}" alt=""><span class="et ${o.id === 'bouji' ? 'quete' : o.q || ''}">${nomO(o)}<small>${o.q ? NOMQ(o) + ' · ' : ''}${o.id === 'bouji' ? '1,99 €' : S.revente(N, R.sac, o).prix + ' KR'}</small></span></button>`).join('')}${special}</div></div>
     ${zero ? '<div class="soir"></div>' : R.noir ? '<div class="noir"></div>' : ''}
     <div class="hudh"><div class="bulle ${s.t}"><b>${s.titre}</b>${lignes(s.txt)}${effet ? '<br><u>' + effet + '</u>' : ''}</div>
     ${zero ? `<button class="pas zero" onclick="nuit()">${ic('car-profile')}0 Pas : rejoindre le parking</button>` : `<div class="lpas"><div class="pas ${R.pas <= 1 ? 'peu' : ''}" id="pas">${ic('footprints')}Pas : ${R.pas}</div>${S.plein(R.sac) ? `<button class="finir" id="bFin" onclick="finir()">${ic('car-profile')}Finir la visite</button>` : ''}</div>`}${fleche('f')}${panneau}${affiche}</div>
@@ -365,7 +369,7 @@ function touche(i) {
 }
 /* Petite fiche de l'objet ramassé. Elle ne bloque rien : les touchers passent à travers, et le premier l'enlève. */
 let cartonT; function oteCarton() { clearTimeout(cartonT); $('carton').innerHTML = ''; }
-function carton(o, plus) { const d = D.objets[o.id]; oteCarton(); $('carton').innerHTML = `<div class="prise ${o.id === 'bouji' ? 'quete' : o.q || ''}"><div class="l1"><b>${d.nom}</b><span>${o.id === 'bouji' ? 'Inestimable' : S.revente(N, R.sac, o).prix + ' KR'}</span></div>${o.q ? `<em>${NOMQ(o)}</em>` : ''}<div>${lignes(o.q ? BLAGQ(o) : d.txt)}${plus ? `<br><em>${plus}</em>` : ''}</div></div>`; cartonT = setTimeout(oteCarton, 4500); }
+function carton(o, plus) { const d = D.objets[o.id]; oteCarton(); $('carton').innerHTML = `<div class="prise ${o.id === 'bouji' ? 'quete' : o.q || ''}"><div class="l1"><b>${nomO(o)}</b><span>${o.id === 'bouji' ? 'Inestimable' : S.revente(N, R.sac, o).prix + ' KR'}</span></div>${o.q ? `<em>${NOMQ(o)}</em>` : ''}<div>${lignes(o.q ? BLAGQ(o) : d.txt)}${plus ? `<br><em>${plus}</em>` : ''}</div></div>`; cartonT = setTimeout(oteCarton, 4500); }
 addEventListener('pointerdown', oteCarton, true);
 function descend() { if (bouge || !R || !S.descendre(N, R)) return; SON.escalator(); save(); dessine(true); flotte('Étage ' + R.E.num, '#ffdb00'); if (S.dansSac(R, 'plant_plastik')) setTimeout(() => dit('La PLÄNT-PLASTIK a poussé : elle vaut plus cher'), 700); verifieFin(); }
 function flaire() { if (S.flairer(R)) { SON.flair(); save(); dessine(); dit(R.E.num === 5 && !S.dansSac(R, 'bouji') ? 'Une odeur de vanille chimique… Suivez la flèche verte' : 'Suivez la flèche verte'); } }
@@ -391,7 +395,7 @@ function sortir() {
 function finVisite() { radio(); save(); $('sac').hidden = true; montre(); }
 function ticket(b) {
   if (b.lignes.length) SON.vente(b.lignes.length);
-  fenetre(`<div class="fen">${croix}<h2>Vente sur le parking</h2><div class="ticket">${b.lignes.map(l => `<div><span>${D.objets[l.id].nom}<small>${[NOMQ(l), l.bonus.includes('vis') ? 'vis fournies ×2' : '', l.bonus.includes('annonce') ? 'comme neuf ×2' : ''].filter(Boolean).join(', ')}</small></span><span>${l.prix} KR</span></div>`).join('') || '<div><span>Cabas vide.<br>L\'acheteur est reparti, vexé.</span></div>'}<div class="tot"><span>Total</span><span>${b.total} KR</span></div></div>
+  fenetre(`<div class="fen">${croix}<h2>Vente sur le parking</h2><div class="ticket">${b.lignes.map(l => `<div><span>${nomO(l)}<small>${[NOMQ(l), l.bonus.includes('vis') ? 'vis fournies ×2' : '', l.bonus.includes('annonce') ? 'comme neuf ×2' : ''].filter(Boolean).join(', ')}</small></span><span>${l.prix} KR</span></div>`).join('') || '<div><span>Cabas vide.<br>L\'acheteur est reparti, vexé.</span></div>'}<div class="tot"><span>Total</span><span>${b.total} KR</span></div></div>
   <p>${pl(b.salles, 'salle')} ${b.salles > 1 ? 'explorées' : 'explorée'}, étage ${b.etage} atteint.</p><button class="btn j" onclick="ferme()">Empocher</button></div>`);
 }
 
@@ -399,12 +403,18 @@ function ticket(b) {
 let sel = null, direct = false, C = 80;                        // objet choisi ; ouvert depuis un objet au sol ; taille d'une case
 // Le plus grand rectangle plein d'une forme [x, y, l, h] : le dessin d'un objet en L ou en T s'y tient, sans couvrir ses voisins.
 function cadre(f) { let m = [0, 0, 0, 0]; f.forEach((_, y) => f[0].forEach((_, x) => { for (let h = 1; y + h <= f.length; h++) for (let l = 1; x + l <= f[0].length; l++) if ((l * h > m[2] * m[3] || (l * h === m[2] * m[3] && l > m[2])) && f.slice(y, y + h).every(r => r.slice(x, x + l).every(Boolean))) m = [x, y, l, h]; })); return m; }
-// Une pièce : ses cases, puis l'image par-dessus, tournée avec elle.
+// Le tour d'une forme, d'un seul trait : pas de couture entre les cases, et seules les cases pleines se touchent (le creux d'un L laisse passer le doigt).
+function contour(f, c, e, r) {
+  const a = (x, y) => f[y] && f[y][x], M = {}, T = []; f.forEach((l, y) => l.forEach((v, x) => { if (!v) return; const m = (X, Y, U, V) => { M[X + ',' + Y] = [U, V]; }; if (!a(x, y - 1)) m(x, y, x + 1, y); if (!a(x + 1, y)) m(x + 1, y, x + 1, y + 1); if (!a(x, y + 1)) m(x + 1, y + 1, x, y + 1); if (!a(x - 1, y)) m(x, y + 1, x, y); }));
+  const d0 = Object.keys(M)[0]; let p = d0; do { T.push(p.split(',').map(Number)); p = M[p].join(','); } while (p !== d0);
+  const n = T.length; let s = '';
+  T.forEach(([x, y], i) => { const [u, v] = T[(i + n - 1) % n], [U, V] = T[(i + 1) % n], ax = x - u, ay = y - v, bx = U - x, by = V - y; if (ax === bx && ay === by) return; const X = x * c + (-ay - by) * e, Y = y * c + (ax + bx) * e; s += `${s ? 'L' : 'M'}${X - ax * r} ${Y - ay * r}Q${X} ${Y} ${X + bx * r} ${Y + by * r}`; });
+  return s + 'Z';
+}
+// Une pièce : sa forme, puis l'image par-dessus, tournée avec elle.
 function piece(o, c, mini, sup) {
-  const f = S.forme(o), w = f[0].length, h = f.length, f0 = D.objets[o.id].forme, q = cadre(f0), w0 = f0[0].length, h0 = f0.length, a = (x, y) => f[y] && f[y][x], b = mini ? 1 : 3, r = mini ? 3 : 9; let k = '';
-  f.forEach((l, y) => l.forEach((v, x) => { if (!v) return; const H = a(x, y - 1), B = a(x, y + 1), G = a(x - 1, y), Dr = a(x + 1, y);
-    k += `<span class="k" style="left:${x * c}px;top:${y * c}px;width:${c + (Dr ? 1 : 0)}px;height:${c + (B ? 1 : 0)}px;border-width:${H ? 0 : b}px ${Dr ? 0 : b}px ${B ? 0 : b}px ${G ? 0 : b}px;border-radius:${H || G ? 0 : r}px ${H || Dr ? 0 : r}px ${B || Dr ? 0 : r}px ${B || G ? 0 : r}px"></span>`; }));
-  return `<div class="pc ${o.q || ''} ${o.id === 'bouji' ? 'quete' : ''} ${(sup && sup.cls) || ''}" ${sup && sup.at || ''} style="width:${w * c}px;height:${h * c}px;${o.x === undefined ? '' : `left:${o.x * c}px;top:${o.y * c}px`}">${k}<span class="dessin" style="width:${w0 * c}px;height:${h0 * c}px;left:${(w - w0) * c / 2}px;top:${(h - h0) * c / 2}px;transform:rotate(${(o.rot || 0) * 90}deg)"><img src="${img(o.id, D.objets[o.id].sac)}" alt="" style="left:${q[0] * c}px;top:${q[1] * c}px;width:${q[2] * c}px;height:${q[3] * c}px;${mini ? 'padding:1px' : ''}"></span>${sup && sup.x2 ? `<span class="fois" style="left:${(f[0].lastIndexOf(1) + 1) * c - 4}px">×2</span>` : ''}${mini || o.id === 'bouji' ? '' : `<span class="prix" style="left:${(f[h - 1].lastIndexOf(1) + 1) * c - 4}px;top:${h * c - 4}px">${S.revente(N, R.sac, (sup && sup.o) || o).prix} KR</span>`}</div>`;
+  const f = S.forme(o), w = f[0].length, h = f.length, f0 = D.objets[o.id].forme, q = cadre(f0), w0 = f0[0].length, h0 = f0.length, b = mini ? 1.5 : 3, k = `<svg class="fo" width="${w * c}" height="${h * c}"><path class="k" stroke-width="${b}" d="${contour(f, c, b / 2, mini ? 3 : 9)}"/></svg>`;
+  return `<div class="pc ${o.q || ''} ${o.id === 'bouji' ? 'quete' : ''} ${(sup && sup.cls) || ''}" ${sup && sup.at || ''} style="width:${w * c}px;height:${h * c}px;${o.x === undefined ? '' : `left:${o.x * c}px;top:${o.y * c}px`}">${k}<span class="dessin" style="width:${w0 * c}px;height:${h0 * c}px;left:${(w - w0) * c / 2}px;top:${(h - h0) * c / 2}px;transform:rotate(${(o.rot || 0) * 90}deg)"><img src="${img(o.id, D.objets[o.id].sac)}" alt="" style="left:${q[0] * c}px;top:${q[1] * c}px;width:${q[2] * c}px;height:${q[3] * c}px;${mini ? 'padding:1px' : ''}"></span>${sup && sup.x2 ? `<span class="fois" style="left:${(f[0].lastIndexOf(1) + 1) * c - 4}px">×2</span>` : ''}${o.f ? `<span class="plus" style="left:${f[0].indexOf(1) * c + 3}px;${mini ? 'top:0;font-size:9px;padding:0 2px;border-width:1px' : ''}">+${o.f}</span>` : ''}${mini || o.id === 'bouji' ? '' : `<span class="prix" style="left:${(f[h - 1].lastIndexOf(1) + 1) * c - 4}px;top:${h * c - 4}px">${S.revente(N, R.sac, (sup && sup.o) || o).prix} KR</span>`}</div>`;
 }
 function ouvreSac(o) { if (bouge || !R) return; sel = o || null; direct = !!o; SON.sac(); $('sac').hidden = false; dessineSac(); }
 function fermeSac() { $('sac').hidden = true; sel = null; save(); dessine(); radio(); verifieFin(); }
@@ -413,17 +423,19 @@ function dessineSac() {
   const sac = R.sac, H = Jeu.hauteurUtile(), L = Math.min(520, $('app').clientWidth); C = Math.floor(Math.min((L - 44) / sac.w, (H - 405) / sac.h, 92));
   const c2 = Math.min(34, C), o = sel, dans = o && sac.objets.includes(o); let cases = ''; for (let y = 0; y < sac.h; y++) for (let x = 0; x < sac.w; x++) cases += `<div class="c" style="left:${x * C + 2}px;top:${y * C + 2}px;width:${C - 4}px;height:${C - 4}px"></div>`;
   const rv = o && S.revente(N, sac, o), d = o && D.objets[o.id], mange = d && d.effet && d.effet.type === 'manger';
+  const jum = o && S.jumeau(R, o), gain = jum && S.revente(N, { w: 0, h: 0, objets: [] }, { id: o.id, val: S.valeurFusion(o, jum) }).prix;
   const det = o ? `<div class="det2">${lignes(d.txt)}${o.q ? '<br>' + lignes(BLAGQ(o)) : ''} ${rv.bonus.includes('vis') ? '<br><em>Vis fournies : prix doublé.</em>' : ''}${!dans && S.rentreraJamais(sac, o) ? '<br><em>Ne rentrera jamais dans ce cabas.</em>' : !dans && !S.place(sac, o) ? '<br><em>Plus de place : tassez, ou jetez quelque chose.</em>' : ''}
-    <div class="rang">${dans ? `<button class="btn" id="bJet">${ic('trash')}Jeter</button>` : `<button class="btn j" id="bRan">${ic('tote')}Prendre</button>`}<button class="btn" id="bTou">${ic('arrow-clockwise')}Tourner</button>${mange ? `<button class="btn b" id="bMan">${ic('fork-knife')}${d.effet.label}</button>` : ''}</div></div>` : '';
+    <div class="rang">${dans ? `<button class="btn" id="bJet">${ic('trash')}Jeter</button>` : `<button class="btn j" id="bRan">${ic('tote')}Prendre</button>`}<button class="btn" id="bTou">${ic('arrow-clockwise')}Tourner</button>${jum ? `<button class="btn b" id="bFus">${ic('plus')}Fusionner (${gain} KR)</button>` : ''}${mange ? `<button class="btn b" id="bMan">${ic('fork-knife')}${d.effet.label}</button>` : ''}</div></div>` : '';
   // Contenu du cabas, le plus récent en haut ; l'objet par terre qu'on a choisi passe devant.
-  const haut = $('liste') ? $('liste').scrollTop : 0, ligne = (p, k) => `<div class="un ${p === o ? 'sel' : ''} ${k === 't' ? 'sol1' : ''}"><button class="lg1" data-s="${k}"><img class="${p.id === 'bouji' ? 'quete' : p.q || ''}" src="${img(p.id)}" alt=""><span><b>${D.objets[p.id].nom}</b>${k === 't' ? '<small>Par terre' + (p.q ? ', ' + NOMQ(p) : '') + '</small>' : p.q ? '<small>' + NOMQ(p) + '</small>' : ''}</span><span class="px">${p.id === 'bouji' ? 'Inestimable' : S.revente(N, sac, p).prix + ' KR'}</span></button>${p === o ? det : ''}</div>`;
-  const liste = (o && !dans ? ligne(o, 't') : '') + sac.objets.map((p, i) => [p, i]).sort((a, b) => (b[0].n || 0) - (a[0].n || 0) || b[1] - a[1]).map(([p, i]) => ligne(p, i)).join('') + (o ? '' : `<small>${sac.objets.length ? '' : 'Cabas vide.<br>'}Glissez un objet pour le ranger, touchez-le deux fois pour le tourner.<br>Ce qui reste par terre est perdu en changeant d'étage.</small>`);
+  const haut = $('liste') ? $('liste').scrollTop : 0, ligne = (p, k) => `<div class="un ${p === o ? 'sel' : ''} ${k === 't' ? 'sol1' : ''}"><button class="lg1" data-s="${k}"><img class="${p.id === 'bouji' ? 'quete' : p.q || ''}" src="${img(p.id)}" alt=""><span><b>${nomO(p)}</b>${k === 't' ? '<small>Par terre' + (p.q ? ', ' + NOMQ(p) : '') + '</small>' : p.q ? '<small>' + NOMQ(p) + '</small>' : ''}</span><span class="px">${p.id === 'bouji' ? 'Inestimable' : S.revente(N, sac, p).prix + ' KR'}</span></button>${p === o ? det : ''}</div>`;
+  const liste = (o && !dans ? ligne(o, 't') : '') + sac.objets.map((p, i) => [p, i]).sort((a, b) => (b[0].n || 0) - (a[0].n || 0) || b[1] - a[1]).map(([p, i]) => ligne(p, i)).join('') + (o ? '' : `<small>${sac.objets.length ? '' : 'Cabas vide.<br>'}Glissez un objet pour le ranger, touchez-le deux fois pour le tourner.<br>Posé sur un autre, il le remplace. Posé sur le même, ils fusionnent.<br>Ce qui reste par terre est perdu en changeant d'étage.</small>`);
   $('sac').innerHTML = `<div class="top"><div class="t ti" style="text-align:left;padding-left:6px">Le cabas bleu<small>${sac.w} × ${sac.h} cases, ${S.valeurSac(N, sac)} KR</small></div><button class="ib part" aria-label="Finir la visite" onclick="finir()">${ic('car-profile')}Finir</button><button class="btn j" id="bFer" style="min-height:40px">${ic('check')}C'est rangé</button></div>
   <div class="corps"><div class="grille" id="gr" style="width:${sac.w * C + 8}px;height:${sac.h * C + 8}px">${cases}${sac.objets.map((p, i) => piece(p, C, 0, { at: `data-s="${i}"`, cls: p === sel ? 'sel' : '', x2: S.revente(N, sac, p).bonus.includes('vis') })).join('')}</div>
   <div class="terre" id="terre"><small>Par terre</small>${objetsLa().map((p, i) => piece(p, c2, 0, { at: `data-t="${i}"`, cls: p === sel ? 'sel' : '' })).join('') || '<span style="color:#d6e8fa">Rien. Glissez ici ce que vous abandonnez.</span>'}</div><div class="liste" id="liste">${liste}</div></div>`;
   const li = $('liste'), un = li.querySelector('.un.sel'); li.scrollTop = haut; if (un) { const a = un.offsetTop, z = a + un.offsetHeight; if (z > li.scrollTop + li.clientHeight) li.scrollTop = z - li.clientHeight; if (a < li.scrollTop) li.scrollTop = a; }
   li.querySelectorAll('.lg1').forEach(e => { e.onclick = () => { const x = e.dataset.s === 't' ? sel : sac.objets[+e.dataset.s]; sel = sel === x && e.dataset.s !== 't' ? null : x; dessineSac(); }; });
   $('bFer').onclick = fermeSac; if ($('bJet')) $('bJet').onclick = () => jette(sel); if ($('bRan')) $('bRan').onclick = prend; if ($('bTou')) $('bTou').onclick = () => tourne(sel);
+  if ($('bFus')) $('bFus').onclick = () => fusionne(o, jum);
   if ($('bMan')) $('bMan').onclick = () => { const v = S.manger(R, sel); sel = null; SON.manger(); save(); fermeSac(); flotte('+' + v + ' Pas', '#9be08a'); };
 }
 function prend() {
@@ -431,6 +443,7 @@ function prend() {
   if (!S.ranger(R, sel)) { dit('Ça ne rentre pas. Faites de la place, ou tassez'); Jeu.vibre(20); return; }
   SON.range(sel); Jeu.vibre(8); save(); if (direct && !objetsLa().length) fermeSac(); else dessineSac();
 }
+function fusionne(o, avec) { sel = S.fusionner(N, R, o, avec); SON.range(sel); SON.achat(); Jeu.vibre([10, 30, 10]); save(); dessineSac(); dit(nomO(sel) + ' : ' + S.revente(N, R.sac, sel).prix + ' KR'); }
 function jette(o) { S.jeter(R, o); SON.jette(); save(); dessineSac(); }
 function tourne(o) {
   if (!o) return; const r = ((o.rot || 0) + 1) % 4;
@@ -458,15 +471,25 @@ addEventListener('pointermove', e => {
   const x = (e.clientX - a.left) / z - dr.fx * v.offsetWidth, y = (e.clientY - a.top) / z - dr.fy * v.offsetHeight - dr.doigt; v.style.left = x + 'px'; v.style.top = y + 'px';
   const gx = Math.round((x - (g.left - a.left) / z - 4) / C), gy = Math.round((y - (g.top - a.top) / z - 4) / C), f = S.forme(dr.o);
   const dedans = gx > -f[0].length && gy > -f.length && gx < R.sac.w && gy < R.sac.h && y + v.offsetHeight / 2 < (g.bottom - a.top) / z + C / 2;
-  dr.cible = dedans ? { x: gx, y: gy, ok: S.tient(R.sac, dr.o, gx, gy) } : null; $('terre').classList.toggle('vise', !dedans);
-  $('gr').querySelectorAll('.ok,.non').forEach(n => n.remove());
-  if (dedans) S.cases(Object.assign({}, dr.o, { x: gx, y: gy })).forEach(([cx, cy]) => { if (cx < 0 || cy < 0 || cx >= R.sac.w || cy >= R.sac.h) return; const n = document.createElement('div'); n.className = dr.cible.ok ? 'ok' : 'non'; n.style.cssText = `left:${cx * C + 2}px;top:${cy * C + 2}px;width:${C - 4}px;height:${C - 4}px`; $('gr').appendChild(n); });
+  dr.cible = dedans ? Object.assign({ x: gx, y: gy }, S.prevoir(R, dr.o, gx, gy)) : null; $('terre').classList.toggle('vise', !dedans);
+  $('gr').querySelectorAll('.ok,.non,.ech,.fus').forEach(n => n.remove());
+  if (dedans) S.cases(Object.assign({}, dr.o, { x: gx, y: gy })).forEach(([cx, cy]) => { if (cx < 0 || cy < 0 || cx >= R.sac.w || cy >= R.sac.h) return; const n = document.createElement('div'); n.className = { ok: 'ok', non: 'non', remplace: 'ech', fusion: 'fus' }[dr.cible.t]; n.style.cssText = `left:${cx * C + 2}px;top:${cy * C + 2}px;width:${C - 4}px;height:${C - 4}px`; $('gr').appendChild(n); });
+  // Dire avant de lâcher ce qui va se passer, et montrer les objets concernés.
+  const k = dr.cible, noms = l => l.map(nomO).join(' et '); let txt = '';
+  const part = k && k.partent || [], av = k && k.avec;
+  $('gr').querySelectorAll('.pc').forEach(e => { const p = R.sac.objets[+e.dataset.s]; e.classList.toggle('part', part.includes(p)); e.classList.toggle('avec', p === av); });
+  if (av) txt = `Fusion : ${S.revente(N, { w: 0, h: 0, objets: [] }, { id: av.id, val: S.valeurFusion(dr.o, av) }).prix} KR`;
+  else if (k && k.t === 'remplace') txt = [part.length ? `${noms(part)} ${part.length > 1 ? 'iront' : 'ira'} par terre` : '', k.bougent.length ? `${noms(k.bougent.map(m => m.p))} ${k.bougent.length > 1 ? 'changent' : 'change'} de place` : ''].filter(Boolean).join('<br>');
+  if (!dr.mot) { dr.mot = document.createElement('div'); $('sac').appendChild(dr.mot); } const mo = dr.mot; mo.className = 'annonce ' + (k ? k.t : ''); mo.hidden = !txt; mo.innerHTML = txt;
+  const l2 = mo.offsetWidth / 2 + 6; mo.style.left = Math.max(l2, Math.min($('sac').offsetWidth - l2, x + v.offsetWidth / 2)) + 'px'; mo.style.top = Math.max(mo.offsetHeight + 4, y - 8) + 'px';
 });
 function lache(e) {
   if (!dr || e.pointerId !== dr.id) return; const d = dr; dr = null;
   if (!d.vole) { if (e.type === 'pointerup') { if (sel === d.o) tourne(d.o); else { sel = d.o; dessineSac(); } } return; }
   if (e.type === 'pointerup') {
-    if (d.cible && d.cible.ok) { S.poser(R, d.o, d.cible.x, d.cible.y); SON.range(d.o); Jeu.vibre(8); }
+    if (d.cible && d.cible.t === 'fusion') { fusionne(d.o, d.cible.avec); return; }
+    if (d.cible && d.cible.t === 'remplace') { S.remplacer(R, d.o, d.cible.x, d.cible.y, d.cible); SON.range(d.o); if (d.cible.partent.length) SON.jette(); Jeu.vibre(12); }
+    else if (d.cible && d.cible.t === 'ok') { S.poser(R, d.o, d.cible.x, d.cible.y); SON.range(d.o); Jeu.vibre(8); }
     else if (!d.cible && R.sac.objets.includes(d.o)) { S.jeter(R, d.o); SON.jette(); }
   }
   save(); dessineSac();

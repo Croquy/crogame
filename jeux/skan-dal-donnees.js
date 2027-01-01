@@ -16,6 +16,7 @@
     ecart: .12,            // chaque exemplaire vaut son prix à 12 % près, et jamais le même prix qu'un autre (S.tarifer)
     partObjets: .7,        // part des salles ordinaires qui contiennent un objet (environ 60 % de toutes les salles)
     panneau: { part: .2, max: 3 },   // part des salles neuves avec un panneau vers l'escalator, et jamais plus de 3 d'affilée sans : environ une sur trois
+    fusion: .5,            // fusion de deux objets identiques : le prix du plus cher + cette part du moins cher
     partDouble: .1,        // chance d'en trouver un deuxième, avant l'Œil de Brocanteur
     qualites: {
       normal: { poids: 60, mult: 1, nom: '', blague: '' },

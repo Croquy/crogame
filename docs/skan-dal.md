@@ -15,6 +15,8 @@ Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'ex
 - Salles vides : jamais deux salles neuves d'affilée sans objet (`R.vide`). Au 01/01/2027 Élise en a vu six : pas un bug, mais seulement 45 à 55 % de salles garnies selon l'étage, plus les retours involontaires dans des salles déjà vidées (d'où le message « Déjà passé ici »).
 - Trouver le chemin, gratuit dès le départ : un panneau bleu dans environ une salle neuve sur trois (jamais plus de 3 sans, `D.panneau`), calculé par `S.fleche` donc toujours juste et jamais vers le dos ; et le dessin du but sur la flèche quand il est juste à côté (`S.aCote`). But : escalator, BOUJÏ à l'étage 5, caisses à l'étage 6.
 - Le Flair marche dans toutes les salles : sans lui la partie simulée dure 7 min de plus (`SANS=flair`).
+- Poser un objet sur un autre (demandes d'Élise, 01/01/2027, `S.prevoir` puis `S.remplacer` ou `S.fusionner`) : il prend sa place. Venu du sol, il envoie l'autre par terre ; déjà dans le cabas, il échange sa place avec lui si possible. Une bulle dit avant de lâcher ce qui va se passer.
+- Fusion : deux objets identiques n'en font plus qu'un, « +1 », « +2 »… Prix du plus cher + 50 % du moins cher (`D.fusion`), état du plus cher, effets non cumulés, ni BOUJÏ ni nourriture. Jamais automatique, car deux objets séparés valent plus : ça sert à gagner de la place.
 - Cabas de 2×2 à 4×4, rotation par quart de tour. Ce qui reste par terre est perdu en changeant d'étage.
 - Un état doit avoir du sens pour l'objet (Élise : « un mug a pas de vis ») : `abime` donne à chaque objet sans vis son nom et sa blague (Bord Ébréché, Décousu…), `expo` remplace la blague du feutre. Même prix pour tous.
 - Qualités (Expo, Vis Manquantes, Dorée), BOÎT-DE-VIS (×2 sur un meuble de 4 cases ou plus qui la touche par un côté, une seule fois par meuble), PLÄNT (+15 KR par étage), RÄDIO (+1 Pas par piège).
@@ -27,7 +29,7 @@ Lancé le 01/01/2027 d'après le document de conception d'Élise. Roguelike d'ex
 - Décor : un seul par étage, mais recadré et parfois retourné au hasard dans chaque salle (`cadre`, `miroir`).
 
 ## Équilibrage
-`node jeux/tests/outils/skan-dal-equilibre.js 300 [escalator]` joue 300 parties complètes (moins d'une minute). Au 01/01/2027 : victoire à la 24e visite (21 à 27), environ 1 h 30 ; étage 3 vers la 8e visite, étage 5 vers la 19e.
+`node jeux/tests/outils/skan-dal-equilibre.js 300 [escalator]` joue 300 parties complètes (moins d'une minute). Au 01/01/2027 : victoire à la 22e visite (20 à 25), environ 1 h 25 ; étage 3 vers la 8e visite, étage 5 vers la 18e. Sans les fusions (`SANSFUSION=1`) : 24 visites, 1 h 30.
 Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera sans doute un peu plus long. Pour raccourcir, monter `escalator` (Pas rendus à chaque étage) : +1 donne 24 visites, +2 en donne 20.
 
 ## Affichage
@@ -44,6 +46,7 @@ Ce joueur simulé range bien son cabas et ne traîne pas : un vrai joueur sera s
 - Toucher un objet le range tout seul (en le tournant s'il le faut, sans déplacer les autres) ; le cabas ne s'ouvre que s'il n'y a plus de place (règle d'Élise, 01/01/2027). Une petite fiche (`carton()`) montre son nom, son état, son prix
   et sa blague pendant 4,5 s, sans bloquer. Un objet trop gros même pour un cabas vide n'ouvre rien, la fiche le dit.
 - Couleur de valeur, la même partout (variables `--q-*` : étiquette au sol, grille, liste, fiche) : or vif = Dorée, bleu = normal, gris = Expo, rouge corail = abîmé, rose = BOUJÏ. La sélection est un contour blanc, jamais un changement de fond. Le prix réel est écrit sur chaque objet de la grille (demandes d'Élise).
+- Une pièce est un seul tracé SVG (`contour`) : pas de couture entre les cases, et le creux d'un L ou d'un T laisse attraper ce qu'il y a dedans.
 - Écran du cabas : sous la grille, la liste du contenu (dessin, nom, état, prix), le plus récent en haut (`o.n`), défilante ; la ligne touchée se déplie avec la blague et les boutons (demande d'Élise, à la place du grand cadre vide).
 - Toucher le mini cabas l'ouvre en plein écran : glisser pour ranger, toucher une deuxième fois (ou « Tourner », ou R) pour tourner, glisser sur « Par terre » pour jeter. « Prendre » trouve une place tout seul.
 - Le zoom du mode « site pour ordinateur » est compensé dans le glisser-déposer par `ech()`.
