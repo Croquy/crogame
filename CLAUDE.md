@@ -11,6 +11,11 @@ Lire `PROJECT_GUIDELINES.md` du dépôt `croquy/Ref_coding` avant de coder (et `
 On y trouve aussi les règles qui valent pour tous les projets de l'utilisateur (mobile Android, emoji, dictée vocale…).
 Ce CLAUDE.md l'emporte en cas de désaccord. Le mode appli mobile est décrit là-bas (§ 9), avec `snippets/mobile-app-mode.js`.
 
+## Économie de tokens (règle de l'utilisateur, 2027-01-02)
+Consommer le moins de tokens possible : le moins de tests visuels possible, et regroupés au maximum (toutes les vues sur une seule planche, à la fin,
+au lieu d'une capture par changement). Préférer les tests qui répondent en une ligne et des sorties de commandes courtes.
+Cette règle l'emporte sur toute consigne plus ancienne qui demande des vérifications visuelles plus fréquentes.
+
 ## Sommaire
 
 | Jeu | Page | Fiche |
